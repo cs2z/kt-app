@@ -81,7 +81,7 @@ SYNC_MAX_VALUE = int(os.environ.get("KT_SYNC_MAX_VALUE", "65536"))    # egy kulc
 SYNC_MAX_KEYS = int(os.environ.get("KT_SYNC_MAX_KEYS", "80"))
 SYNC_MAX_DOCS = int(os.environ.get("KT_SYNC_MAX_DOCS", "200"))
 SYNC_MIN_GAP_SEC = float(os.environ.get("KT_SYNC_MIN_GAP", "1.0"))    # írás / azonosító
-SERVER_FEATURES = ["futar", "gtfs-rt", "fleet", "history", "auth", "sync", "lastknown", "offline", "volan-gtfs", "mavinform", "depot", "volan-extra", "volan-tt", "volan-trip", "mav-gtfs"]
+SERVER_FEATURES = ["futar", "gtfs-rt", "fleet", "history", "auth", "sync", "lastknown", "offline", "volan-gtfs", "mavinform", "depot", "volan-extra", "volan-tt", "volan-trip", "mav-gtfs", "volan-line"]
 
 # v1.22: utolsó ismert hely rendszámonként (plate_last – soha nem törlődik; a teljes nyomvonal fleet_history marad HISTORY_DAYS napig)
 LASTKNOWN_R_DEFAULT = 1500
@@ -2761,6 +2761,139 @@ def volan_trip(params: dict[str, list[str]]) -> tuple[int, dict[str, Any]]:
                  "stops": stops, "shape": shape}
 
 
+# ---- srv-line1 (v2.04, KKMD-67): egy viszonylat mai menetrendje mindkét irányban + útvonal/megállók ----
+_VLINE_CACHE: dict = {}
+
+
+def volan_line(params: dict[str, list[str]]) -> tuple[int, dict[str, Any]]:
+    """GET /api/volan/line?route=<route_id>[&date=YYYYMMDD]
+    A szolgáltatási nap (03:00-s határ, mint a /departures) MINDEN menete – a már elindultak is – irányonként,
+    az első megállós indulási idővel és célfelirattal; irányonként a leggyakoribb útvonal (shape) és megállósor.
+    Irány: a GTFS-index nem tárolja a direction_id-t, ezért a menet első/utolsó megállójának helye dönt
+    (a leggyakoribb végpont-pár = 0. irány, a fordított végű menetek = 1. irány)."""
+    import datetime as _dt
+    import zlib
+    from collections import Counter
+    from zoneinfo import ZoneInfo
+    tz = ZoneInfo("Europe/Budapest")
+    rid = (first(params, "route") or "").strip()
+    if not rid or len(rid) > 120:
+        return 400, {"status": "ERROR", "text": "route=<route id>"}
+    ymd = (first(params, "date") or "").strip()
+    if not re.fullmatch(r"\d{8}", ymd or ""):
+        n = _dt.datetime.fromtimestamp(now_ms() / 1000, tz)
+        if n.hour < 3:
+            n -= _dt.timedelta(days=1)
+        ymd = n.strftime("%Y%m%d")
+    try:
+        d0 = _dt.date(int(ymd[:4]), int(ymd[4:6]), int(ymd[6:8]))
+    except ValueError:
+        return 400, {"status": "ERROR", "text": "date=YYYYMMDD"}
+    m = gtfs_meta()
+    ck = (rid, ymd, m.get("sha256") or m.get("feed_version") or "")
+    hit = _VLINE_CACHE.get(ck)
+    if hit is not None:
+        out = dict(hit)
+        out["now"] = now_ms()
+        return 200, out
+    conn = _volan_db()
+    if conn is None:
+        return 503, {"status": "NO_DATA", "text": "volan gtfs not downloaded yet"}
+    try:
+        if not _volan_has_v4(conn):
+            return 503, {"status": "NO_DATA", "text": "volan trip index not built yet"}
+        r = conn.execute("SELECT id, short, long FROM routes WHERE id = ?", (rid,)).fetchone()
+        if not r:
+            return 404, {"status": "NOT_FOUND", "text": "unknown route"}
+        act = _volan_active(conn, ymd)
+        base = int(_dt.datetime(d0.year, d0.month, d0.day, 12, tzinfo=tz).timestamp()) - 12 * 3600
+        trips = []   # [t, hs, tid, plat, first_sid, last_sid, shape, ix]
+        for ix, tid, svc, hs, dest, shp in conn.execute(
+                "SELECT ix, id, service, hs, dest, shape FROM vtrip WHERE route = ?", (rid,)):
+            if svc not in act:
+                continue
+            z = conn.execute("SELECT z FROM vtst WHERE ix = ?", (ix,)).fetchone()
+            raw = [q.split("|") for q in (zlib.decompress(z[0]).decode("utf-8").split("\n") if z else []) if q]
+            raw = [q for q in raw if len(q) == 6]
+            if not raw:
+                continue
+            q0, q1 = raw[0], raw[-1]
+            t = q0[3] or q0[2]
+            if not t:
+                continue
+            trips.append([base + int(t), dest or hs or "", tid, "", q0[1], q1[1], shp or "", ix])
+        sids = sorted({x[4] for x in trips} | {x[5] for x in trips})
+        info: dict[str, tuple] = {}
+        for i in range(0, len(sids), 400):
+            ch = sids[i:i + 400]
+            for row in conn.execute("SELECT id, name, lat, lon, parent, platform FROM stops WHERE id IN (%s)" % ",".join("?" * len(ch)), ch):
+                info[row[0]] = row[1:]
+        for x in trips:
+            x[3] = (info.get(x[4]) or ("", 0, 0, "", ""))[4] or ""
+
+        def ll(sid: str) -> Optional[tuple]:
+            q = info.get(sid)
+            return (q[1], q[2]) if q and q[1] is not None else None
+
+        def par(sid: str) -> str:
+            q = info.get(sid)
+            return (q[3] or sid) if q else sid
+
+        dirs: list = [[], []]
+        if trips:
+            ref = Counter((par(x[4]), par(x[5])) for x in trips).most_common(1)[0][0]
+            refa = next((ll(x[4]) for x in trips if par(x[4]) == ref[0] and ll(x[4])), None)
+            refb = next((ll(x[5]) for x in trips if par(x[5]) == ref[1] and ll(x[5])), None)
+            for x in trips:
+                a, b = ll(x[4]), ll(x[5])
+                k = 0
+                if refa and refb and a and b:
+                    same = haversine_m(a[0], a[1], refa[0], refa[1]) + haversine_m(b[0], b[1], refb[0], refb[1])
+                    rev = haversine_m(a[0], a[1], refb[0], refb[1]) + haversine_m(b[0], b[1], refa[0], refa[1])
+                    k = 0 if same <= rev else 1
+                elif (par(x[4]), par(x[5])) != ref:
+                    k = 1
+                dirs[k].append(x)
+        out_dirs = []
+        for k, L in enumerate(dirs):
+            if not L:
+                continue
+            L.sort(key=lambda x: (x[0], x[2]))
+            hs = Counter(x[1] for x in L if x[1]).most_common(1)
+            shp = Counter(x[6] for x in L if x[6]).most_common(1)
+            rep = next((x for x in L if shp and x[6] == shp[0][0]), L[0])
+            shape: list = []
+            if rep[6]:
+                sh = conn.execute("SELECT poly FROM vshape WHERE id = ?", (rep[6],)).fetchone()
+                if sh and sh[0]:
+                    shape = _poly_dec(sh[0])
+            z = conn.execute("SELECT z FROM vtst WHERE ix = ?", (rep[7],)).fetchone()
+            rs = [q.split("|")[1] for q in (zlib.decompress(z[0]).decode("utf-8").split("\n") if z else []) if q.count("|") == 5]
+            st_info: dict[str, tuple] = {}
+            for i in range(0, len(rs), 400):
+                ch = rs[i:i + 400]
+                for row in conn.execute("SELECT id, name, lat, lon, parent FROM stops WHERE id IN (%s)" % ",".join("?" * len(ch)), ch):
+                    st_info[row[0]] = row[1:]
+            stops = []
+            for sid in rs:
+                q = st_info.get(sid)
+                if q and q[1] is not None:
+                    stops.append([q[3] or sid, q[0], q[1], q[2]])
+            fa = info.get(rep[4]) or ("",)
+            fb = info.get(rep[5]) or ("",)
+            out_dirs.append({"d": k, "hs": hs[0][0] if hs else "", "from": fa[0], "to": fb[0],
+                             "fields": ["t", "hs", "trip", "plat"], "list": [x[:4] for x in L],
+                             "shape": shape, "stops": stops, "rep": rep[2]})
+    finally:
+        conn.close()
+    out = {"status": "OK", "now": now_ms(), "date": ymd, "feed_version": m.get("feed_version"),
+           "route": {"id": r[0], "short": r[1], "long": r[2]}, "dirs": out_dirs}
+    if len(_VLINE_CACHE) > 128:
+        _VLINE_CACHE.clear()
+    _VLINE_CACHE[ck] = out
+    return 200, out
+
+
 def mavinform_query(params: dict[str, list[str]]) -> tuple[int, dict[str, Any]]:
     st = _json_read(MAVINFORM_STORE, {})
     items = list(st.get("items") or [])
@@ -3572,6 +3705,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send_json(*volan_departures(params))
             if path == "/api/volan/trip":  # srv-volan4
                 return self._send_json(*volan_trip(params))
+            if path == "/api/volan/line":  # srv-line1 (v2.04)
+                return self._send_json(*volan_line(params))
             if path == "/api/mav/search":  # srv-mav1
                 return self._send_json(*mav_search(params))
             if path == "/api/mav/trip":  # srv-mav1
