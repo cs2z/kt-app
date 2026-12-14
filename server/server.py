@@ -81,7 +81,7 @@ SYNC_MAX_VALUE = int(os.environ.get("KT_SYNC_MAX_VALUE", "65536"))    # egy kulc
 SYNC_MAX_KEYS = int(os.environ.get("KT_SYNC_MAX_KEYS", "80"))
 SYNC_MAX_DOCS = int(os.environ.get("KT_SYNC_MAX_DOCS", "200"))
 SYNC_MIN_GAP_SEC = float(os.environ.get("KT_SYNC_MIN_GAP", "1.0"))    # írás / azonosító
-SERVER_FEATURES = ["futar", "gtfs-rt", "fleet", "history", "auth", "sync", "lastknown", "offline", "volan-gtfs", "mavinform", "depot", "volan-extra", "volan-tt", "volan-trip", "mav-gtfs", "volan-line"]
+SERVER_FEATURES = ["futar", "gtfs-rt", "fleet", "history", "auth", "sync", "lastknown", "offline", "volan-gtfs", "mavinform", "depot", "volan-extra", "volan-tt", "volan-trip", "mav-gtfs", "volan-line", "utinform"]
 
 # v1.22: utolsó ismert hely rendszámonként (plate_last – soha nem törlődik; a teljes nyomvonal fleet_history marad HISTORY_DAYS napig)
 LASTKNOWN_R_DEFAULT = 1500
@@ -2925,6 +2925,380 @@ def mavinform_query(params: dict[str, list[str]]) -> tuple[int, dict[str, Any]]:
                  "categories": [c for c, _ in MAVINFORM_CATS], "n": min(len(items), limit), "total": len(items), "list": items[:limit]}
 
 
+# ===================== srv-utinform1 (KT v2.86): Magyar Közút NAP – Útinform DATEX II útesemények =====================
+# Forrás: NAP (napportal.kozut.hu) „Útinform datex – Pest megye” előfizetés, DATEX II v2.3 SituationPublication XML, sima GET.
+# A titkos előfizetési link (benne a GUID) SOHA nincs a kódban / repóban / naplóban / válaszban. Honnan olvassuk (ebben a sorrendben):
+#   1) NAP_UTINFORM_URL környezeti változó (pl. az /etc/kt-server/env egy sora; újraindítás kell),
+#   2) a NAP_UTINFORM_URL_FILE (alap: /etc/kt-server/nap_utinform_url) fájl első nem üres sora – ezt minden körben újraolvassuk, újraindítás nem kell.
+# Ha nincs beállítva: a /api/utinform üres listát ad "configured": false jelzéssel, semmi nem áll le.
+# 5 percenként letölt (csak ha be van állítva), xml.etree-vel elemez, a kész JSON-t memóriában tartja; hibánál az utolsó jót adja "stale": true jelzéssel.
+UTINFORM_URL_FILE = Path((os.environ.get("NAP_UTINFORM_URL_FILE") or "/etc/kt-server/nap_utinform_url").strip())
+UTINFORM_EVERY = int(os.environ.get("KT_UTINFORM_EVERY", "300"))
+UTINFORM_MAX_BYTES = int(os.environ.get("KT_UTINFORM_MAX_BYTES", str(40 * 1024 * 1024)))
+UTINFORM_STALE_SEC = 3 * UTINFORM_EVERY
+_UTI_NS = "{http://datex2.eu/schema/2/2_0}"
+_UTI_XSI = "{http://www.w3.org/2001/XMLSchema-instance}type"
+_UTI_LOCK = threading.Lock()
+UTINFORM: dict[str, Any] = {"list": [], "fetched_at": None, "last_ok": None, "last_try": None, "last_error": None,
+                            "configured": False, "pub_time": None, "feed_situations": 0, "feed_records": 0, "bytes": 0}
+
+# kategóriák (a kliens ikon / szín ezek szerint): acc baleset · obs akadály · cls lezárás / sávkorlátozás · wrk útépítés / karbantartás
+# spd sebességkorlátozás / forgalomszabályozás · evt rendezvény · oth egyéb
+UTI_CAT_HU = {"acc": "Baleset", "obs": "Akadály", "cls": "Lezárás / sávkorlátozás", "wrk": "Útépítés / karbantartás",
+              "spd": "Sebességkorlátozás / forgalomszabályozás", "evt": "Rendezvény", "oth": "Egyéb"}
+_UTI_TYPE_CAT = {
+    "Accident": "acc",
+    "VehicleObstruction": "obs", "GeneralObstruction": "obs", "EnvironmentalObstruction": "obs", "AnimalPresenceObstruction": "obs",
+    "InfrastructureDamageObstruction": "obs", "AbnormalTraffic": "obs", "PoorEnvironmentConditions": "obs", "NonWeatherRelatedRoadConditions": "obs",
+    "WeatherRelatedRoadConditions": "obs", "EquipmentOrSystemFault": "obs",
+    "RoadOrCarriagewayOrLaneManagement": "cls",
+    "ConstructionWorks": "wrk", "MaintenanceWorks": "wrk", "Roadworks": "wrk",
+    "SpeedManagement": "spd", "GeneralNetworkManagement": "spd", "ReroutingManagement": "spd", "WinterDrivingManagement": "spd",
+    "NetworkManagement": "spd",
+    "PublicEvent": "evt", "DisturbanceActivity": "evt",
+}
+_UTI_TYPE_HU = {
+    "Accident": "baleset", "VehicleObstruction": "járműakadály", "GeneralObstruction": "akadály", "EnvironmentalObstruction": "környezeti akadály",
+    "AnimalPresenceObstruction": "állat az úton", "InfrastructureDamageObstruction": "útkárosodás", "AbnormalTraffic": "rendellenes forgalom",
+    "RoadOrCarriagewayOrLaneManagement": "forgalomkorlátozás", "ConstructionWorks": "útépítés", "MaintenanceWorks": "karbantartás",
+    "SpeedManagement": "sebességkorlátozás", "GeneralNetworkManagement": "forgalomszabályozás", "ReroutingManagement": "terelés",
+    "PublicEvent": "rendezvény", "PoorEnvironmentConditions": "rossz időjárási viszonyok", "NonWeatherRelatedRoadConditions": "útviszonyok",
+    "WeatherRelatedRoadConditions": "időjárás okozta útviszonyok", "DisturbanceActivity": "rendkívüli esemény", "EquipmentOrSystemFault": "berendezés hibája",
+}
+# alt-típus kódok magyarul (DATEX II v2.3 felsorolások; ami nincs itt, az a típus magyar neve marad)
+_UTI_SUB_HU = {
+    "constructionWork": "útépítés", "roadImprovement": "útfelújítás", "roadWidening": "útszélesítés", "blastingWork": "robbantás",
+    "demolitionWork": "bontás", "constructionWorkType": "útépítés",
+    "roadsideWork": "útmenti munka", "treeAndVegetationCuttingWork": "fa- és növényzetvágás", "repairWork": "javítás", "resurfacingWork": "burkolatfelújítás",
+    "grassCuttingWork": "fűnyírás", "litterClearance": "hulladékszedés", "roadMarkingWork": "útburkolati jel festése", "maintenanceWork": "karbantartás",
+    "installationWork": "szerelési munka", "overheadWorks": "felső munkavégzés", "roadworksClearance": "munkaterület bontása", "cleaningWork": "takarítás",
+    "salting": "sózás", "snowploughsInUse": "hóeke", "winterServiceWork": "téli üzemeltetés",
+    "narrowLanes": "szűkített forgalmi sávok", "laneClosures": "sávlezárás", "contraflow": "forgalom átterelve a másik pályára",
+    "lanesDeviated": "sávok elterelve", "roadClosed": "útlezárás", "carriagewayClosures": "pályalezárás",
+    "singleAlternateLineTraffic": "váltakozó irányú forgalom egy sávon", "hardShoulderRunningInOperation": "leállósáv forgalomnak megnyitva",
+    "intermittentShortTermClosures": "időszakos rövid lezárások", "useOfSpecifiedLanesOrCarriagewaysAllowed": "kijelölt sávok használata",
+    "keepToTheRight": "jobbra tartás", "keepToTheLeft": "balra tartás", "overtakingProhibited": "előzési tilalom",
+    "obstacleSignalling": "akadály jelzése", "trafficBeingManuallyDirected": "kézi forgalomirányítás", "temporaryTrafficLights": "ideiglenes jelzőlámpa",
+    "trafficHeld": "forgalom feltartva", "convoyServiceInOperation": "konvojkísérés", "trafficHeldUpUntilFurtherNotice": "forgalom további intézkedésig feltartva",
+    "speedRestrictionInOperation": "sebességkorlátozás",
+    "brokenDownVehicle": "lerobbant jármű", "vehicleOnFire": "égő jármű", "abandonedVehicle": "elhagyott jármű", "vehicleStuck": "elakadt jármű",
+    "vehicleOnWrongCarriageway": "szembe közlekedő jármű", "slowVehicle": "lassú jármű", "unlitVehicleOnTheRoad": "kivilágítatlan jármű",
+    "obstructionOnTheRoad": "akadály az úton", "objectOnTheRoad": "tárgy az úton", "spillageOnTheRoad": "kiömlött anyag az úton",
+    "fallenTrees": "kidőlt fa", "flooding": "elöntött út", "rockfalls": "kőomlás", "landslips": "földcsuszamlás", "mudSlide": "sárfolyás",
+    "slowTraffic": "lassú forgalom", "stationaryTraffic": "álló forgalom", "queuingTraffic": "torlódás", "heavyTraffic": "erős forgalom",
+    "majorEvent": "nagyrendezvény", "culturalEvent": "kulturális rendezvény", "sportsMeeting": "sportesemény", "market": "vásár",
+    "parade": "felvonulás", "procession": "körmenet", "demonstration": "tüntetés", "exhibition": "kiállítás", "concert": "koncert", "fair": "vásár",
+    "accident": "baleset", "accidentInvolvingHeavyLorries": "kamionbaleset", "collision": "ütközés", "multivehicleAccident": "tömeges baleset",
+}
+_UTI_LANE_HU = {"hardShoulder": "leállósáv", "rightHandTurningLane": "jobbra kanyarodó sáv", "leftHandTurningLane": "balra kanyarodó sáv",
+                "busLane": "buszsáv", "busStop": "buszmegálló", "allLanesCompleteCarriageway": "a teljes pálya", "emergencyLane": "leállósáv",
+                "middleLane": "középső sáv", "rightLane": "jobb sáv", "leftLane": "bal sáv", "overtakingLane": "előzősáv", "lane1": "1. sáv",
+                "lane2": "2. sáv", "lane3": "3. sáv", "lane4": "4. sáv"}
+_UTI_CONSTR_HU = {"lanesBlocked": "sáv elzárva", "roadPartiallyObstructed": "út részben elzárva", "carriagewayPartiallyObstructed": "pálya részben elzárva",
+                  "roadBlocked": "út elzárva", "carriagewayBlocked": "pálya elzárva", "lanesPartiallyObstructed": "sáv részben elzárva"}
+_UTI_DIR_HU = {"aligned": "a szelvényezés irányában", "opposite": "a szelvényezéssel szemben", "both": "mindkét irányban"}
+# ikon-elsőbbség egy helyzeten belül (több rekord): teljes lezárás a lánc elején, mert a buszforgalmat az akasztja meg leginkább
+_UTI_FULL_CLOSE = {"roadClosed", "carriagewayClosures"}
+
+
+def _uti_t(el: Any, path: str) -> str:
+    x = el.find(path)
+    return (x.text or "").strip() if x is not None and x.text else ""
+
+
+def _uti_ts(s: str) -> Optional[int]:
+    if not s:
+        return None
+    try:
+        import datetime as _dt
+        d = _dt.datetime.fromisoformat(s.strip().replace("Z", "+00:00"))
+        if d.tzinfo is None:
+            from zoneinfo import ZoneInfo
+            d = d.replace(tzinfo=ZoneInfo("Europe/Budapest"))
+        return int(d.timestamp() * 1000)
+    except Exception:
+        return None
+
+
+def _uti_pt(el: Any) -> Optional[list]:
+    if el is None:
+        return None
+    pc = el.find(".//" + _UTI_NS + "pointCoordinates")
+    if pc is None:
+        return None
+    try:
+        la = float(_uti_t(pc, _UTI_NS + "latitude"))
+        lo = float(_uti_t(pc, _UTI_NS + "longitude"))
+    except ValueError:
+        return None
+    if not (-90 <= la <= 90 and -180 <= lo <= 180) or (la == 0 and lo == 0):
+        return None
+    return [round(la, 6), round(lo, 6)]
+
+
+def _uti_km(el: Any) -> str:
+    """fromPoint / toPoint: referenciapont (km-szelvény) + távolság méterben → „17+100”."""
+    if el is None:
+        return ""
+    ref = _uti_t(el, ".//" + _UTI_NS + "referentIdentifier")
+    dist = _uti_t(el, _UTI_NS + "distanceAlong")
+    if not ref:
+        return ""
+    try:
+        m = int(round(float(dist or 0)))
+        return "%s+%03d" % (ref, m) if m < 1000 else "%s+%d" % (ref, m)
+    except ValueError:
+        return ref
+
+
+def _uti_record(rec: Any) -> dict[str, Any]:
+    t = (rec.get(_UTI_XSI) or "").split(":")[-1]
+    cat = _UTI_TYPE_CAT.get(t, "oth")
+    subs: list[str] = []
+    for tag in ("constructionWorkType", "roadMaintenanceType", "roadOrCarriagewayOrLaneManagementType", "generalNetworkManagementType",
+                "speedManagementType", "vehicleObstructionType", "obstructionType", "environmentalObstructionType", "abnormalTrafficType",
+                "publicEventType", "accidentType", "animalPresenceType", "reroutingManagementType"):
+        for e in rec.findall(_UTI_NS + tag):
+            if e.text and e.text.strip():
+                subs.append(e.text.strip())
+    parts: list[str] = []
+    seen: set = set()
+    for s in subs:
+        hu = _UTI_SUB_HU.get(s) or (_UTI_TYPE_HU.get(t, "") if s == "other" else s)
+        if hu and hu not in seen:
+            seen.add(hu)
+            parts.append(hu)
+    if not parts and _UTI_TYPE_HU.get(t):
+        parts.append(_UTI_TYPE_HU[t])
+    txt = ", ".join(parts)
+    lim = _uti_t(rec, _UTI_NS + "temporarySpeedLimit")
+    if lim:
+        try:
+            txt += (": " if txt else "") + "%d km/h" % int(round(float(lim)))
+        except ValueError:
+            pass
+    md = _uti_t(rec, _UTI_NS + "trafficManuallyDirectedBy")
+    if md == "policeman":
+        txt += " (rendőr)"
+    elif md:
+        txt += " (" + md + ")"
+    imp = rec.find(_UTI_NS + "impact")
+    extra: list[str] = []
+    if imp is not None:
+        c = _uti_t(imp, _UTI_NS + "trafficConstrictionType")
+        if c:
+            extra.append(_UTI_CONSTR_HU.get(c, c))
+        op = _uti_t(imp, _UTI_NS + "numberOfOperationalLanes")
+        orig = _uti_t(imp, _UTI_NS + "originalNumberOfLanes")
+        rs = _uti_t(imp, _UTI_NS + "numberOfLanesRestricted")
+        try:
+            if orig and op and int(op) < int(orig):
+                extra.append("járható sáv: %d / %d" % (int(op), int(orig)))
+            elif rs and int(rs) > 0 and orig:
+                extra.append("korlátozott sáv: %d / %d" % (int(rs), int(orig)))
+        except ValueError:
+            pass
+    lanes = []
+    for e in rec.iter(_UTI_NS + "lane"):
+        if e.text and e.text.strip():
+            v = _UTI_LANE_HU.get(e.text.strip(), e.text.strip())
+            if v not in lanes:
+                lanes.append(v)
+    if lanes:
+        extra.append("érintett: " + ", ".join(lanes))
+    if extra:
+        txt += " – " + "; ".join(extra)
+    full = any(s in _UTI_FULL_CLOSE for s in subs)
+    com = ""
+    for gc in rec.findall(_UTI_NS + "generalPublicComment"):
+        for v in gc.iter(_UTI_NS + "value"):
+            if v.text and v.text.strip():
+                com = (com + " " + v.text.strip()).strip()
+    return {"type": t, "cat": cat, "full": full, "txt": txt, "comment": com[:1500]}
+
+
+def utinform_parse(raw: bytes) -> dict[str, Any]:
+    """DATEX II SituationPublication → kompakt eseménylista (helyzetenként egy esemény, a rekordok szövege összefűzve)."""
+    import xml.etree.ElementTree as ET
+    if b"<!ENTITY" in raw[:8192].upper() or b"<!DOCTYPE" in raw[:8192].upper():
+        raise RuntimeError("datex_dtd_refused")
+    root = ET.fromstring(raw)
+    pub = None
+    pp = root.find(_UTI_NS + "payloadPublication")
+    if pp is not None:
+        pub = _uti_ts(_uti_t(pp, _UTI_NS + "publicationTime"))
+    out: list[dict[str, Any]] = []
+    n_rec = 0
+    n_sit = 0
+    prio = ["acc", "obs", "cls!", "wrk", "evt", "cls", "spd", "oth"]
+    for sit in root.iter(_UTI_NS + "situation"):
+        n_sit += 1
+        recs = sit.findall(_UTI_NS + "situationRecord")
+        n_rec += len(recs)
+        if not recs:
+            continue
+        items = []
+        cats: list[str] = []
+        a = b = None
+        road = road_name = dirc = km_a = km_b = src = ""
+        t_from: Optional[int] = None
+        t_to: Optional[int] = None
+        upd = _uti_ts(_uti_t(sit, _UTI_NS + "situationVersionTime"))
+        coms: list[str] = []
+        ranks: list[str] = []
+        for rec in recs:
+            r = _uti_record(rec)
+            items.append(r)
+            if r["cat"] not in cats:
+                cats.append(r["cat"])
+            ranks.append("cls!" if (r["cat"] == "cls" and r["full"]) else r["cat"])
+            if r["comment"] and r["comment"] not in coms:
+                coms.append(r["comment"])
+            vts = rec.find(_UTI_NS + "validity/" + _UTI_NS + "validityTimeSpecification")
+            if vts is not None:
+                f = _uti_ts(_uti_t(vts, _UTI_NS + "overallStartTime"))
+                e = _uti_ts(_uti_t(vts, _UTI_NS + "overallEndTime"))
+                if f is not None and (t_from is None or f < t_from):
+                    t_from = f
+                if e is not None and (t_to is None or e > t_to):
+                    t_to = e
+            u = _uti_ts(_uti_t(rec, _UTI_NS + "situationRecordVersionTime"))
+            if u is not None and (upd is None or u > upd):
+                upd = u
+            if not src:
+                src = _uti_t(rec, _UTI_NS + "source/" + _UTI_NS + "sourceName//" + _UTI_NS + "value")
+            loc = rec.find(_UTI_NS + "groupOfLocations")
+            if loc is None or a is not None:
+                continue
+            le = loc.find(".//" + _UTI_NS + "linearElement")
+            if le is not None:
+                road = _uti_t(le, _UTI_NS + "roadNumber")
+                road_name = _uti_t(le, _UTI_NS + "roadName//" + _UTI_NS + "value")
+            dirc = _uti_t(loc, ".//" + _UTI_NS + "directionRelativeOnLinearSection") or _uti_t(loc, ".//" + _UTI_NS + "tpegDirection")
+            fp = loc.find(".//" + _UTI_NS + "fromPoint")
+            tp = loc.find(".//" + _UTI_NS + "toPoint")
+            pa = _uti_pt(fp)
+            pb = _uti_pt(tp)
+            if pa is None and le is not None:
+                pa = _uti_pt(le.find(_UTI_NS + "startPointOfLinearElement"))
+            if pb is None and le is not None:
+                pb = _uti_pt(le.find(_UTI_NS + "endPointOfLinearElement"))
+            if pa is None:
+                pa = _uti_pt(loc)   # pont-hely (Point / pointByCoordinates)
+            if pa is not None:
+                a = pa
+                b = pb if (pb is not None and pb != pa) else None
+                km_a = _uti_km(fp)
+                km_b = _uti_km(tp)
+        if a is None:
+            continue
+        top = min(ranks, key=lambda c: prio.index(c) if c in prio else len(prio))
+        cat = "cls" if top == "cls!" else top
+        lines = [x["txt"] for x in items if x["txt"]]
+        uniq: list[str] = []
+        for x in lines:
+            if x not in uniq:
+                uniq.append(x)
+        desc = "; ".join(uniq)
+        km = (km_a + (" – " + km_b if km_b and km_b != km_a else "")) if km_a else ""
+        out.append({
+            "id": sit.get("id") or "", "ver": sit.get("version") or "", "cat": cat, "cat_hu": UTI_CAT_HU.get(cat, ""),
+            "cats": cats, "full": any(x["full"] for x in items), "road": road, "road_name": road_name if road_name != road else "",
+            "dir": _UTI_DIR_HU.get(dirc, dirc), "km": km, "a": a, "b": b, "pts": [a, b] if b else [a],
+            "desc": desc, "comment": " | ".join(coms)[:2000], "src": src, "from": t_from, "to": t_to, "upd": upd,
+        })
+    out.sort(key=lambda x: (x["road"], x["id"]))
+    return {"list": out, "pub_time": pub, "situations": n_sit, "records": n_rec}
+
+
+def utinform_url() -> str:
+    """A titkos link: környezeti változó, különben a fájl első nem üres sora. Soha ne írjuk ki / naplózzuk."""
+    u = (os.environ.get("NAP_UTINFORM_URL") or "").strip()
+    if not u:
+        try:
+            for ln in UTINFORM_URL_FILE.read_text(encoding="utf-8").splitlines():
+                ln = ln.strip()
+                if ln and not ln.startswith("#"):
+                    u = ln
+                    break
+        except Exception:
+            u = ""
+    return u if re.match(r"^https?://[^\s]+$", u) else ""
+
+
+def utinform_poll() -> bool:
+    url = utinform_url()
+    t_now = now_ms()
+    with _UTI_LOCK:
+        UTINFORM["configured"] = bool(url)
+        UTINFORM["last_try"] = t_now
+    if not url:
+        return False
+    try:
+        import gzip as _gz
+        req = urllib.request.Request(url, headers={"User-Agent": VOLAN_UA, "Accept": "application/xml, text/xml;q=0.9", "Accept-Encoding": "gzip"})
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            raw = resp.read(UTINFORM_MAX_BYTES + 1)
+            enc = (resp.headers.get("Content-Encoding") or "").lower()
+        if len(raw) > UTINFORM_MAX_BYTES:
+            raise RuntimeError("datex_too_large")
+        if "gzip" in enc or raw[:2] == b"\x1f\x8b":
+            raw = _gz.decompress(raw)
+            if len(raw) > UTINFORM_MAX_BYTES:
+                raise RuntimeError("datex_too_large")
+        res = utinform_parse(raw)
+        with _UTI_LOCK:
+            UTINFORM.update({"list": res["list"], "fetched_at": t_now, "last_ok": t_now, "last_error": None, "pub_time": res["pub_time"],
+                             "feed_situations": res["situations"], "feed_records": res["records"], "bytes": len(raw)})
+        log("utinform ok events=%s situations=%s records=%s bytes=%s" % (len(res["list"]), res["situations"], res["records"], len(raw)))
+        return True
+    except Exception as e:
+        code = getattr(e, "code", None)
+        err = type(e).__name__ + (" %s" % code if isinstance(code, int) else "")
+        with _UTI_LOCK:
+            UTINFORM["last_error"] = err
+        log("utinform_error err=%s" % err)   # a link (GUID) soha nem kerül naplóba
+        return False
+
+
+def utinform_worker() -> None:
+    assert STATE is not None
+    while not STATE.stop.is_set():
+        ok = False
+        try:
+            ok = utinform_poll()
+        except Exception as e:
+            log("utinform_worker_error err=%s" % type(e).__name__)
+        # beállítva: 5 percenként; nincs beállítva: percenként csak a fájlt nézzük meg (hálózati hívás nincs)
+        wait = UTINFORM_EVERY if (ok or UTINFORM.get("configured")) else 60
+        STATE.stop.wait(wait)
+
+
+def utinform_health() -> str:
+    with _UTI_LOCK:
+        if not UTINFORM.get("configured"):
+            return "not-configured"
+        if UTINFORM.get("last_ok") is None:
+            return "error:" + str(UTINFORM.get("last_error")) if UTINFORM.get("last_error") else "starting"
+        stale = bool(UTINFORM.get("last_error")) or (now_ms() - int(UTINFORM["last_ok"])) > UTINFORM_STALE_SEC * 1000
+        return "stale" if stale else "ok"
+
+
+def utinform_query(params: dict[str, list[str]]) -> tuple[int, dict[str, Any]]:
+    with _UTI_LOCK:
+        st = dict(UTINFORM)
+        lst = list(st.get("list") or [])
+    t_now = now_ms()
+    stale = bool(st.get("last_ok")) and (bool(st.get("last_error")) or (t_now - int(st["last_ok"])) > UTINFORM_STALE_SEC * 1000)
+    if not st.get("configured") and not st.get("last_ok"):
+        return 200, {"status": "OK", "configured": False, "stale": False, "now": t_now, "text": "Útinform nincs beállítva a szerveren",
+                     "n": 0, "list": [], "categories": UTI_CAT_HU}
+    return 200, {"status": "OK", "configured": bool(st.get("configured")), "stale": stale, "now": t_now, "fetched_at": st.get("fetched_at"),
+                 "last_ok": st.get("last_ok"), "last_try": st.get("last_try"), "last_error": st.get("last_error"), "pub_time": st.get("pub_time"),
+                 "every_sec": UTINFORM_EVERY, "feed_situations": st.get("feed_situations"), "feed_records": st.get("feed_records"),
+                 "categories": UTI_CAT_HU, "n": len(lst), "list": lst}
+
+
 def extract_token(handler: BaseHTTPRequestHandler, params: dict[str, list[str]]) -> str:
     h = handler.headers
     tok = h.get("X-KT-Token") or ""
@@ -3717,6 +4091,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send_json(*mav_departures(params))
             if path == "/api/mavinform":
                 return self._send_json(*mavinform_query(params))
+            if path == "/api/utinform":  # srv-utinform1 (v2.86)
+                return self._send_json(*utinform_query(params))
 
             futar_ep = match_futar(path)
             if futar_ep:
@@ -3845,6 +4221,7 @@ class Handler(BaseHTTPRequestHandler):
                 "backoff": bo,
                 "key_configured": bool(STATE.api_key),
                 "mav-gtfs": mav_health(),
+                "utinform": utinform_health(),
                 "features": SERVER_FEATURES,
             },
         )
@@ -4109,6 +4486,8 @@ def main() -> int:
     vw.start()
     mw = threading.Thread(target=mav_worker, name="kt-mav", daemon=True)
     mw.start()
+    uw = threading.Thread(target=utinform_worker, name="kt-utinform", daemon=True)
+    uw.start()
     httpd = ThreadingHTTPServer((BIND, PORT), Handler)
     log("listening http://%s:%s" % (BIND, PORT))
     try:
