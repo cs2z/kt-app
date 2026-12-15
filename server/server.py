@@ -26,6 +26,9 @@ from collections import defaultdict, deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Optional
+import gzip  # v2.88 KKMD-255
+from collections import OrderedDict  # v2.88 KKMD-255
+from concurrent.futures import ThreadPoolExecutor  # v2.88 KKMD-255
 
 ROOT = Path(__file__).resolve().parent
 
@@ -71,6 +74,22 @@ TTL_BY_ENDPOINT = {
     "vehicles.json": 10,
     "gtfs-rt": 60,
 }
+# v2.88 KKMD-255 (Zoltán jóváhagyása, 2026-12-15 16:38): a BKK adat minden felhasználóhoz a KT-szerveren át jut (a kliens server módban
+# minden FUTÁR-hívást ide küld; közvetlen FUTÁR csak visszaesésként). A schedule-for-stop (napi menetrend) NEM a közös 4000 elemes
+# tárba kerül (ott TTL_DEFAULT = 20 mp volt), hanem külön, gzip-pel tömörített, bájtra korlátos LRU tárba, helyi éjfélig (Europe/Budapest).
+# Az élő indulások (arrivals-and-departures-for-stop) maradnak 15 mp-en a közös tárban.
+SCHED_EP = "schedule-for-stop.json"
+SCHED_CACHE_MAX_BYTES = max(4, int(os.environ.get("KT_SCHED_CACHE_MB", "64"))) * 1024 * 1024
+STOPDAY_MAX = 40          # egy /api/bkk/stopday kérésben legfeljebb ennyi (megálló, nap) pár
+STOPDAY_WORKERS = 6       # egyszerre ennyi FUTÁR-lekérés (csak a tárban nem lévőkhöz)
+STOPDAY_ID_RE = re.compile(r"^[A-Za-z0-9_.\-]{1,64}$")
+STOPDAY_DATE_RE = re.compile(r"^20\d{6}$")
+# a kliens sehol nem olvassa ezeket, ezért a tömör válaszból kimaradnak
+STOPDAY_ST_DROP = {"groupIds", "alertIds", "wheelchairAccessible", "mayRequireBooking", "pickupAllowed", "dropOffAllowed", "requiresFirstDoorBoarding"}
+# élő előrejelzés-mezők: a schedule-for-stop válaszba a FUTÁR az aznapi becsült időket is beleteszi; a tárba (helyi éjfélig) csak a statikus menetrend kerül,
+# különben elavult „becsült” idő maradna benne (a kliens sehol nem olvassa; az élő idő az arrivals-and-departures-for-stop-ból jön, 15 mp)
+SCHED_LIVE_KEYS = ("predictedArrivalTime", "predictedDepartureTime", "uncertain")
+STOPDAY_ST_KEYS = ("departureTime", "arrivalTime", "tripId", "stopHeadsign", "serviceDate", "canceled", "stopSequence")
 
 # Eszközszinkron (bejelentkezés nélkül): a kliens véletlen szinkron-azonosítója + a kliens token.
 SYNC_ID_RE = re.compile(r"^[A-Za-z0-9_-]{16,64}$")
@@ -81,7 +100,7 @@ SYNC_MAX_VALUE = int(os.environ.get("KT_SYNC_MAX_VALUE", "65536"))    # egy kulc
 SYNC_MAX_KEYS = int(os.environ.get("KT_SYNC_MAX_KEYS", "80"))
 SYNC_MAX_DOCS = int(os.environ.get("KT_SYNC_MAX_DOCS", "200"))
 SYNC_MIN_GAP_SEC = float(os.environ.get("KT_SYNC_MIN_GAP", "1.0"))    # írás / azonosító
-SERVER_FEATURES = ["futar", "gtfs-rt", "fleet", "history", "auth", "sync", "lastknown", "offline", "volan-gtfs", "mavinform", "depot", "volan-extra", "volan-tt", "volan-trip", "mav-gtfs", "volan-line", "utinform"]
+SERVER_FEATURES = ["futar", "gtfs-rt", "fleet", "history", "auth", "sync", "lastknown", "offline", "volan-gtfs", "mavinform", "depot", "volan-extra", "volan-tt", "volan-trip", "mav-gtfs", "volan-line", "utinform", "bkk-stopday"]
 
 # v1.22: utolsó ismert hely rendszámonként (plate_last – soha nem törlődik; a teljes nyomvonal fleet_history marad HISTORY_DAYS napig)
 LASTKNOWN_R_DEFAULT = 1500
@@ -608,6 +627,7 @@ class State:
         self.inflight_box: dict[str, Any] = {}
         self.inflight_lock = threading.Lock()
         self.last_bkk: dict[str, float] = {}
+        self.sched = SchedStore(SCHED_CACHE_MAX_BYTES)  # v2.88 KKMD-255
         self.last_client_at = 0.0
         self.client_lock = threading.Lock()
         self.db_lock = threading.Lock()
@@ -955,9 +975,209 @@ def inflight_wait(ev: threading.Event, ck: str, timeout: float = 35.0) -> Any:
         return STATE.inflight_box.get(ck)
 
 
+# ---------------- v2.88 KKMD-255: menetrend-tár (schedule-for-stop) ----------------
+def next_local_midnight(t: Optional[float] = None) -> float:
+    """A következő helyi éjfél (Europe/Budapest) unix időben."""
+    import datetime as _dt
+    from zoneinfo import ZoneInfo
+    tz = ZoneInfo("Europe/Budapest")
+    d = _dt.datetime.fromtimestamp(time.time() if t is None else t, tz)
+    nd = d.date() + _dt.timedelta(days=1)
+    return _dt.datetime(nd.year, nd.month, nd.day, tzinfo=tz).timestamp()
+
+
+class SchedStore:
+    """gzip-pel tárolt FUTÁR schedule-for-stop válaszok, bájtra korlátos LRU; egy elem helyi éjfélig friss."""
+
+    def __init__(self, max_bytes: int) -> None:
+        self.max_bytes = int(max_bytes)
+        self.lock = threading.Lock()
+        self.d: "OrderedDict[str, tuple[bytes, int, float, float, int]]" = OrderedDict()  # gz, http, fetched_at, expires_at, raw_len
+        self.bytes = 0
+        self.hits = 0
+        self.misses = 0
+        self.evicted = 0
+
+    def get(self, ck: str) -> Optional[tuple[bytes, int, float, float, int]]:
+        with self.lock:
+            it = self.d.get(ck)
+            if it is not None:
+                self.d.move_to_end(ck)
+            return it
+
+    def put(self, ck: str, http: int, body: Any) -> None:
+        raw = json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        gz = gzip.compress(raw, 6)
+        t = time.time()
+        it = (gz, int(http), t, next_local_midnight(t), len(raw))
+        with self.lock:
+            old = self.d.pop(ck, None)
+            if old is not None:
+                self.bytes -= len(old[0])
+            if len(gz) > self.max_bytes:
+                return
+            self.d[ck] = it
+            self.bytes += len(gz)
+            while self.bytes > self.max_bytes and self.d:
+                _, o = self.d.popitem(last=False)
+                self.bytes -= len(o[0])
+                self.evicted += 1
+
+    def count(self, hit: bool) -> None:
+        with self.lock:
+            if hit:
+                self.hits += 1
+            else:
+                self.misses += 1
+
+    def info(self) -> dict[str, Any]:
+        with self.lock:
+            return {"n": len(self.d), "bytes": self.bytes, "max_bytes": self.max_bytes, "raw_bytes": sum(x[4] for x in self.d.values()),
+                    "hits": self.hits, "misses": self.misses, "evicted": self.evicted}
+
+
+def sched_strip_live(body: Any) -> Any:
+    """A schedule-for-stop válaszból az élő előrejelzés-mezők törlése (helyben)."""
+    try:
+        for sc in ((body.get("data") or {}).get("entry") or {}).get("schedules") or []:
+            for dd in sc.get("directions") or []:
+                for x in dd.get("stopTimes") or []:
+                    for k in SCHED_LIVE_KEYS:
+                        x.pop(k, None)
+    except Exception:
+        pass
+    return body
+
+
+def sched_fresh(it: tuple[bytes, int, float, float, int]) -> bool:
+    return time.time() < it[3]
+
+
+def sched_body(it: tuple[bytes, int, float, float, int]) -> Any:
+    return json.loads(gzip.decompress(it[0]))
+
+
+def fetch_sched_cached(params: dict[str, list[str]]) -> tuple[int, Any, str, bool]:
+    """schedule-for-stop a menetrend-tárból (helyi éjfélig friss); különben FUTÁR (közös in-flight összevonással, 5 mp-es réssel, backoff-fal)."""
+    assert STATE is not None
+    st = STATE.sched
+    ck = cache_key("sched", SCHED_EP, params)
+    fk = cache_key("futar", SCHED_EP, params)
+    it = st.get(ck)
+    if it and sched_fresh(it):
+        st.count(True)
+        STATE.stats.add_cache("hit")
+        return it[1], sched_body(it), "hit", False
+    if STATE.backoff.active() and it:
+        STATE.stats.add_cache("stale")
+        return it[1], sched_body(it), "stale", True
+    ev = inflight_join_or_begin(ck)
+    if ev is not None:
+        STATE.stats.add_cache("inflight")
+        boxed = inflight_wait(ev, ck)
+        if boxed is not None:
+            http, body, cs, stale = boxed
+            return http, body, cs if cs == "miss" else "inflight", stale
+        if it:
+            STATE.stats.add_cache("stale")
+            return it[1], sched_body(it), "stale", True
+        return 503, {"status": "ERROR", "text": "in-flight timeout"}, "miss", True
+    try:
+        respect_min_gap(fk)
+        if STATE.backoff.active():
+            if it:
+                STATE.stats.add_cache("stale")
+                res = (it[1], sched_body(it), "stale", True)
+                inflight_finish(ck, res)
+                return res
+            res = (503, {"status": "BACKOFF", "text": "BKK LIMIT_EXCEEDED backoff"}, "miss", True)
+            inflight_finish(ck, res)
+            return res
+        st.count(False)
+        STATE.stats.add_cache("miss")
+        http, body = bkk_get_json(SCHED_EP, params)
+        stale = is_limit_exceeded(http, body)
+        if not stale and http == 200 and isinstance(body, dict) and body.get("status") == "OK":
+            sched_strip_live(body)
+            st.put(ck, http, body)
+        elif it:
+            res = (it[1], sched_body(it), "stale", True)
+            inflight_finish(ck, res)
+            return res
+        inflight_finish(ck, (http, body, "miss", stale))
+        return http, body, "miss", stale
+    except Exception as e:
+        log("fetch_sched_failed err=%s" % type(e).__name__)
+        if it:
+            STATE.stats.add_cache("stale")
+            res = (it[1], sched_body(it), "stale", True)
+            inflight_finish(ck, res)
+            return res
+        body = {"status": "ERROR", "text": "upstream error"}
+        inflight_finish(ck, (502, body, "miss", True))
+        return 502, body, "miss", True
+
+
+def stopday_compact(items: list[tuple[str, str, int, Any, str, bool]]) -> dict[str, Any]:
+    """Több schedule-for-stop válasz egy tömör, összevont válaszba: közös route/trip referenciák, közös célállomás-szótár,
+    a stopTime-ok tömbként [dep, arr, tripId, célIdx, serviceDate, canceled, stopSequence, {egyéb}]. A kliens (k288Build) visszabontja."""
+    hs: list[str] = []
+    hsi: dict[str, int] = {}
+    routes: dict[str, Any] = {}
+    trips: dict[str, Any] = {}
+    out: list[dict[str, Any]] = []
+
+    def H(x: Any) -> Optional[int]:
+        if x is None:
+            return None
+        x = str(x)
+        i = hsi.get(x)
+        if i is None:
+            i = hsi[x] = len(hs)
+            hs.append(x)
+        return i
+
+    for sid, d, http, body, cs, stale in items:
+        if http != 200 or not isinstance(body, dict) or body.get("status") != "OK":
+            out.append({"id": sid, "d": d, "err": "%s %s" % (http, (body or {}).get("status") if isinstance(body, dict) else "?")})
+            continue
+        D = body.get("data") or {}
+        e = D.get("entry") or {}
+        refs = D.get("references") or {}
+        rr = refs.get("routes") or {}
+        tt = refs.get("trips") or {}
+        routes.update(rr)
+        trips.update(tt)
+        sc = []
+        for s in e.get("schedules") or []:
+            dirs = []
+            for dd in s.get("directions") or []:
+                rows = []
+                for x in dd.get("stopTimes") or []:
+                    row: list[Any] = [x.get("departureTime"), x.get("arrivalTime"), x.get("tripId"),
+                                      H(x["stopHeadsign"]) if "stopHeadsign" in x else None, x.get("serviceDate"),
+                                      (1 if x["canceled"] else 0) if "canceled" in x else None, x.get("stopSequence")]
+                    ex = {k: v for k, v in x.items() if k not in STOPDAY_ST_KEYS and k not in STOPDAY_ST_DROP}
+                    if ex:
+                        row.append(ex)
+                    rows.append(row)
+                dx = {k: v for k, v in dd.items() if k not in ("directionId", "groups", "stopTimes")}
+                dirs.append([dd.get("directionId"), rows] + ([dx] if dx else []))
+            sx = {k: v for k, v in s.items() if k not in ("routeId", "alertIds", "directions")}
+            sc.append([s.get("routeId"), dirs] + ([sx] if sx else []))
+        E = {k: v for k, v in e.items() if k not in ("schedules", "nearbyStopIds", "alertIds")}
+        o = {"id": sid, "d": d, "e": E, "r": sorted(rr), "t": sorted(tt), "sc": sc}
+        if stale:
+            o["stale"] = True
+        out.append(o)
+    return {"status": "OK", "v": 1, "now": now_ms(), "hs": hs, "routes": routes, "trips": trips, "stops": out}
+
+
 def fetch_futar_cached(endpoint: str, params: dict[str, list[str]]) -> tuple[int, Any, str, bool]:
     """Return (http, body, cache_status, stale). cache_status in hit/stale/miss/inflight."""
     assert STATE is not None
+    if endpoint == SCHED_EP:  # v2.88 KKMD-255: menetrend-tár, helyi éjfélig
+        return fetch_sched_cached(params)
     ttl = TTL_BY_ENDPOINT.get(endpoint, TTL_DEFAULT)
     ck = cache_key("futar", endpoint, params)
     ent = cache_get(ck)
@@ -4094,6 +4314,8 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/utinform":  # srv-utinform1 (v2.86)
                 return self._send_json(*utinform_query(params))
 
+            if path == "/api/bkk/stopday":  # v2.88 KKMD-255
+                return self._send_stopday(params)
             futar_ep = match_futar(path)
             if futar_ep:
                 return self._proxy_futar(futar_ep, params)
@@ -4222,6 +4444,7 @@ class Handler(BaseHTTPRequestHandler):
                 "key_configured": bool(STATE.api_key),
                 "mav-gtfs": mav_health(),
                 "utinform": utinform_health(),
+                "sched_cache": STATE.sched.info(),  # v2.88 KKMD-255
                 "features": SERVER_FEATURES,
             },
         )
@@ -4359,6 +4582,41 @@ class Handler(BaseHTTPRequestHandler):
             since = STATE.db.execute("SELECT MIN(first_seen) FROM plate_last").fetchone()[0]
         rows = offline_query(minage)
         self._send_json(200, {"status": "OK", "now": now_ms(), "minage": minage, "since": since, "n": len(rows), "list": rows})
+
+    def _send_stopday(self, params: dict[str, list[str]]) -> None:
+        """v2.88 KKMD-255: GET /api/bkk/stopday?q=STOPID:YYYYMMDD,... – a megálló ablak egész napos menetrendje egy tömör, összevont válaszban."""
+        assert STATE is not None
+        pairs: list[tuple[str, str]] = []
+        for part in ",".join(params.get("q") or []).split(","):
+            part = part.strip()
+            if not part:
+                continue
+            sid, _, d = part.rpartition(":")
+            if not STOPDAY_ID_RE.match(sid) or not STOPDAY_DATE_RE.match(d):
+                return self._send_json(400, {"status": "BAD_REQUEST", "text": "q: STOPID:YYYYMMDD,..."})
+            if (sid, d) not in pairs:
+                pairs.append((sid, d))
+        if not pairs or len(pairs) > STOPDAY_MAX:
+            return self._send_json(400, {"status": "BAD_REQUEST", "text": "1..%d pairs" % STOPDAY_MAX})
+
+        def one(p: tuple[str, str]) -> tuple[str, str, int, Any, str, bool]:
+            sid, d = p
+            prm = {"stopId": [sid], "date": [d], "onlyDepartures": ["true"], "includeReferences": ["routes,trips"]}
+            try:
+                http, body, cs, stale = fetch_sched_cached(prm)
+            except Exception as e:
+                log("stopday_failed err=%s" % type(e).__name__)
+                http, body, cs, stale = 502, {"status": "ERROR"}, "miss", True
+            return sid, d, http, body, cs, stale
+
+        with ThreadPoolExecutor(max_workers=min(STOPDAY_WORKERS, len(pairs))) as ex:
+            res = list(ex.map(one, pairs))
+        raw = json.dumps(stopday_compact(res), ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        extra = {"X-KT-Cache": ",".join(sorted(set(r[4] for r in res)))}
+        if "gzip" in (self.headers.get("Accept-Encoding") or "").lower() and len(raw) > 1024:
+            raw = gzip.compress(raw, 6)
+            extra["Content-Encoding"] = "gzip"
+        self._send(200, raw, "application/json; charset=utf-8", extra)
 
     def _proxy_futar(self, endpoint: str, params: dict[str, list[str]]) -> None:
         if endpoint == "vehicles-for-location.json":
