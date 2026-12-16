@@ -27,6 +27,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Optional
 import gzip  # v2.88 KKMD-255
+import hashlib  # v2.89
 from collections import OrderedDict  # v2.88 KKMD-255
 from concurrent.futures import ThreadPoolExecutor  # v2.88 KKMD-255
 
@@ -80,7 +81,9 @@ TTL_BY_ENDPOINT = {
 # Az élő indulások (arrivals-and-departures-for-stop) maradnak 15 mp-en a közös tárban.
 SCHED_EP = "schedule-for-stop.json"
 SCHED_CACHE_MAX_BYTES = max(4, int(os.environ.get("KT_SCHED_CACHE_MB", "64"))) * 1024 * 1024
-STOPDAY_MAX = 40          # egy /api/bkk/stopday kérésben legfeljebb ennyi (megálló, nap) pár
+STOPDAY_MAX = 80          # egy /api/bkk/stopday kérésben legfeljebb ennyi (megálló, nap) pár (v2.89: 40 -> 80, hogy a mai + másnapi ablak párok egy kötegben elférjenek)
+STOPDAY_WIN_MAX_H = 12    # v2.89: STOPID:NAP~H – a nap első H órája (Europe/Budapest), 1..12
+STOPDAY_WIN_RE = re.compile(r"^\d{1,2}$")
 STOPDAY_WORKERS = 6       # egyszerre ennyi FUTÁR-lekérés (csak a tárban nem lévőkhöz)
 STOPDAY_ID_RE = re.compile(r"^[A-Za-z0-9_.\-]{1,64}$")
 STOPDAY_DATE_RE = re.compile(r"^20\d{6}$")
@@ -100,7 +103,7 @@ SYNC_MAX_VALUE = int(os.environ.get("KT_SYNC_MAX_VALUE", "65536"))    # egy kulc
 SYNC_MAX_KEYS = int(os.environ.get("KT_SYNC_MAX_KEYS", "80"))
 SYNC_MAX_DOCS = int(os.environ.get("KT_SYNC_MAX_DOCS", "200"))
 SYNC_MIN_GAP_SEC = float(os.environ.get("KT_SYNC_MIN_GAP", "1.0"))    # írás / azonosító
-SERVER_FEATURES = ["futar", "gtfs-rt", "fleet", "history", "auth", "sync", "lastknown", "offline", "volan-gtfs", "mavinform", "depot", "volan-extra", "volan-tt", "volan-trip", "mav-gtfs", "volan-line", "utinform", "bkk-stopday"]
+SERVER_FEATURES = ["futar", "gtfs-rt", "fleet", "history", "auth", "sync", "lastknown", "offline", "volan-gtfs", "mavinform", "depot", "volan-extra", "volan-tt", "volan-trip", "mav-gtfs", "volan-line", "utinform", "bkk-stopday", "bkk-stopday-win"]
 
 # v1.22: utolsó ismert hely rendszámonként (plate_last – soha nem törlődik; a teljes nyomvonal fleet_history marad HISTORY_DAYS napig)
 LASTKNOWN_R_DEFAULT = 1500
@@ -627,7 +630,7 @@ class State:
         self.inflight_box: dict[str, Any] = {}
         self.inflight_lock = threading.Lock()
         self.last_bkk: dict[str, float] = {}
-        self.sched = SchedStore(SCHED_CACHE_MAX_BYTES)  # v2.88 KKMD-255
+        self.sched = SchedStore(SCHED_CACHE_MAX_BYTES, sched_pick_dir())  # v2.88 KKMD-255; v2.89: lemezre mentve
         self.last_client_at = 0.0
         self.client_lock = threading.Lock()
         self.db_lock = threading.Lock()
@@ -986,10 +989,43 @@ def next_local_midnight(t: Optional[float] = None) -> float:
     return _dt.datetime(nd.year, nd.month, nd.day, tzinfo=tz).timestamp()
 
 
-class SchedStore:
-    """gzip-pel tárolt FUTÁR schedule-for-stop válaszok, bájtra korlátos LRU; egy elem helyi éjfélig friss."""
+def sched_pick_dir() -> Optional[Path]:
+    """v2.89: a menetrend-tár lemezes könyvtára. KT_SCHED_CACHE_DIR (ha meg van adva; „off” = kikapcsolva), különben DATA_DIR/sched-cache,
+    VAR_DIR/sched-cache, ROOT/sched-cache – az első, amelyik létrehozható és írható. Ha egyik sem: csak memória (a szolgáltatás így is fut)."""
+    env = (os.environ.get("KT_SCHED_CACHE_DIR") or "").strip()
+    if env.lower() in {"off", "0", "none", "false"}:
+        log("sched_cache persistence off (KT_SCHED_CACHE_DIR=off)")
+        return None
+    cands: list[Path] = []
+    if env:
+        cands.append(Path(env))
+    cands += [DATA_DIR / "sched-cache", VAR_DIR / "sched-cache", ROOT / "sched-cache"]
+    for c in cands:
+        try:
+            c.mkdir(parents=True, exist_ok=True, mode=0o700)
+            try:
+                os.chmod(str(c), 0o700)
+            except OSError:
+                pass
+            probe = c / (".probe-%d" % os.getpid())
+            probe.write_bytes(b"x")
+            probe.unlink()
+            log("sched_cache dir=%s" % c)
+            return c
+        except OSError:
+            continue
+    log("sched_cache persistence off (no writable dir)")
+    return None
 
-    def __init__(self, max_bytes: int) -> None:
+
+class SchedStore:
+    """gzip-pel tárolt FUTÁR schedule-for-stop válaszok, bájtra korlátos LRU; egy elem helyi éjfélig friss.
+    v2.89: ha van könyvtár, minden elem egy fájl (fejléc-sor JSON + gzip törzs; sha256-tal ellenőrzött, atomi írással: tmp + fsync + rename);
+    induláskor a lejárt, sérült, részleges vagy idegen alakú fájlok kimaradnak (és törlődnek), a többi betöltődik a bájtkorlátig (a legfrissebbek)."""
+
+    EXT = ".kts"
+
+    def __init__(self, max_bytes: int, persist_dir: Optional[Path] = None) -> None:
         self.max_bytes = int(max_bytes)
         self.lock = threading.Lock()
         self.d: "OrderedDict[str, tuple[bytes, int, float, float, int]]" = OrderedDict()  # gz, http, fetched_at, expires_at, raw_len
@@ -997,7 +1033,144 @@ class SchedStore:
         self.hits = 0
         self.misses = 0
         self.evicted = 0
+        self.dir = persist_dir
+        self.p_loaded = 0
+        self.p_bad = 0
+        self.p_expired = 0
+        self.p_writes = 0
+        self.p_werr = 0
+        self.last_purge = time.time()
+        if self.dir is not None:
+            try:
+                self._load()
+            except Exception as e:  # a betöltés hibája soha nem akadályozhatja a szerver indulását
+                log("sched_cache load_failed err=%s" % type(e).__name__)
 
+    # ---- lemez ----
+    def _fname(self, ck: str) -> str:
+        return hashlib.sha256(ck.encode("utf-8")).hexdigest()[:40] + self.EXT
+
+    def _write_file(self, ck: str, it: tuple[bytes, int, float, float, int]) -> None:
+        if self.dir is None:
+            return
+        tmp = None
+        try:
+            gz, http, t, x, rawn = it
+            hdr = (json.dumps({"v": 1, "ck": ck, "http": http, "t": t, "x": x, "raw": rawn, "n": len(gz), "h": hashlib.sha256(gz).hexdigest()},
+                              separators=(",", ":")) + "\n").encode("utf-8")
+            data = hdr + gz
+            tmp = self.dir / (".tmp-%d-%d" % (os.getpid(), threading.get_ident()))
+            fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            try:
+                mv = memoryview(data)
+                while mv:
+                    k = os.write(fd, mv)
+                    mv = mv[k:]
+                os.fsync(fd)
+            finally:
+                os.close(fd)
+            os.replace(str(tmp), str(self.dir / self._fname(ck)))
+            tmp = None
+            with self.lock:
+                self.p_writes += 1
+        except Exception as e:
+            with self.lock:
+                self.p_werr += 1
+                n = self.p_werr
+            if n <= 3:
+                log("sched_cache write_failed err=%s" % type(e).__name__)
+            if tmp is not None:
+                try:
+                    os.unlink(str(tmp))
+                except OSError:
+                    pass
+
+    def _remove_file(self, ck: str) -> None:
+        if self.dir is None:
+            return
+        try:
+            os.unlink(str(self.dir / self._fname(ck)))
+        except OSError:
+            pass
+
+    def _read_file(self, path: Path, now: float) -> Any:
+        """(ck, item) vagy „bad” / „expired”."""
+        try:
+            if path.stat().st_size > self.max_bytes + 8192:
+                return "bad"
+            data = path.read_bytes()
+        except OSError:
+            return "bad"
+        k = data.find(b"\n", 0, 4097)
+        if k < 0:
+            return "bad"
+        try:
+            h = json.loads(data[:k].decode("utf-8"))
+            ck, http, t, x, rawn, n, sh = h["ck"], h["http"], h["t"], h["x"], h["raw"], h["n"], h["h"]
+            if h.get("v") != 1 or not isinstance(ck, str) or not ck.startswith("sched|" + SCHED_EP + "|") or len(ck) > 2000:
+                return "bad"
+            if isinstance(http, bool) or not isinstance(http, int) or http != 200:
+                return "bad"
+            for v in (t, x):
+                if isinstance(v, bool) or not isinstance(v, (int, float)):
+                    return "bad"
+            for v in (rawn, n):
+                if isinstance(v, bool) or not isinstance(v, int) or v < 0:
+                    return "bad"
+            if not isinstance(sh, str) or path.name != self._fname(ck):
+                return "bad"
+        except Exception:
+            return "bad"
+        payload = data[k + 1:]
+        if len(payload) != n or hashlib.sha256(payload).hexdigest() != sh:
+            return "bad"
+        if t > now + 300 or x < t or x - t > 3 * 86400:
+            return "bad"
+        if x <= now:
+            return "expired"
+        return ck, (payload, 200, float(t), float(x), int(rawn))
+
+    def _load(self) -> None:
+        assert self.dir is not None
+        now = time.time()
+        found = []
+        for nm in os.listdir(str(self.dir)):
+            p = self.dir / nm
+            if nm.startswith(".tmp-") or nm.startswith(".probe-"):
+                try:
+                    os.unlink(str(p))
+                except OSError:
+                    pass
+                continue
+            if not nm.endswith(self.EXT):
+                continue  # idegen fájlhoz nem nyúlunk
+            r = self._read_file(p, now)
+            if r == "bad" or r == "expired":
+                if r == "bad":
+                    self.p_bad += 1
+                else:
+                    self.p_expired += 1
+                try:
+                    os.unlink(str(p))
+                except OSError:
+                    pass
+                continue
+            found.append(r)
+        found.sort(key=lambda r: r[1][2])  # legrégebbi elöl: a LRU-sorrend
+        for ck, it in found:
+            if ck in self.d:
+                continue
+            self.d[ck] = it
+            self.bytes += len(it[0])
+        while self.bytes > self.max_bytes and self.d:
+            ck, o = self.d.popitem(last=False)
+            self.bytes -= len(o[0])
+            self.evicted += 1
+            self._remove_file(ck)
+        self.p_loaded = len(self.d)
+        log("sched_cache loaded n=%d bytes=%d bad=%d expired=%d" % (self.p_loaded, self.bytes, self.p_bad, self.p_expired))
+
+    # ---- tár ----
     def get(self, ck: str) -> Optional[tuple[bytes, int, float, float, int]]:
         with self.lock:
             it = self.d.get(ck)
@@ -1005,23 +1178,55 @@ class SchedStore:
                 self.d.move_to_end(ck)
             return it
 
+    def drop(self, ck: str) -> None:
+        with self.lock:
+            o = self.d.pop(ck, None)
+            if o is not None:
+                self.bytes -= len(o[0])
+        self._remove_file(ck)
+
     def put(self, ck: str, http: int, body: Any) -> None:
         raw = json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
         gz = gzip.compress(raw, 6)
         t = time.time()
         it = (gz, int(http), t, next_local_midnight(t), len(raw))
+        gone: list[str] = []
+        stored = False
         with self.lock:
             old = self.d.pop(ck, None)
             if old is not None:
                 self.bytes -= len(old[0])
-            if len(gz) > self.max_bytes:
-                return
-            self.d[ck] = it
-            self.bytes += len(gz)
-            while self.bytes > self.max_bytes and self.d:
-                _, o = self.d.popitem(last=False)
+            if len(gz) <= self.max_bytes:
+                self.d[ck] = it
+                self.bytes += len(gz)
+                stored = True
+                while self.bytes > self.max_bytes and self.d:
+                    k, o = self.d.popitem(last=False)
+                    self.bytes -= len(o[0])
+                    self.evicted += 1
+                    gone.append(k)
+        if stored and ck not in gone:
+            self._write_file(ck, it)
+        for k in gone:
+            if k != ck:
+                self._remove_file(k)
+        if not stored:
+            self._remove_file(ck)
+        if t - self.last_purge > 3600:
+            self.purge_expired()
+
+    def purge_expired(self, grace: float = 7200.0) -> int:
+        """A lejárat (helyi éjfél) után grace másodperccel az elem (és a fájlja) törlődik; addig tartalék (backoff alatt) maradhat."""
+        now = time.time()
+        with self.lock:
+            self.last_purge = now
+            dead = [ck for ck, it in self.d.items() if it[3] < now - grace]
+            for ck in dead:
+                o = self.d.pop(ck)
                 self.bytes -= len(o[0])
-                self.evicted += 1
+        for ck in dead:
+            self._remove_file(ck)
+        return len(dead)
 
     def count(self, hit: bool) -> None:
         with self.lock:
@@ -1033,7 +1238,9 @@ class SchedStore:
     def info(self) -> dict[str, Any]:
         with self.lock:
             return {"n": len(self.d), "bytes": self.bytes, "max_bytes": self.max_bytes, "raw_bytes": sum(x[4] for x in self.d.values()),
-                    "hits": self.hits, "misses": self.misses, "evicted": self.evicted}
+                    "hits": self.hits, "misses": self.misses, "evicted": self.evicted,
+                    "persist": {"on": self.dir is not None, "loaded": self.p_loaded, "bad": self.p_bad, "expired": self.p_expired,
+                                "writes": self.p_writes, "write_errors": self.p_werr}}
 
 
 def sched_strip_live(body: Any) -> Any:
@@ -1065,9 +1272,16 @@ def fetch_sched_cached(params: dict[str, list[str]]) -> tuple[int, Any, str, boo
     fk = cache_key("futar", SCHED_EP, params)
     it = st.get(ck)
     if it and sched_fresh(it):
-        st.count(True)
-        STATE.stats.add_cache("hit")
-        return it[1], sched_body(it), "hit", False
+        try:
+            body0 = sched_body(it)
+        except Exception:  # v2.89: sérült elem (pl. lemezről betöltött) – eldobjuk, és újra lekérjük
+            st.drop(ck)
+            it = None
+            body0 = None
+        if it is not None:
+            st.count(True)
+            STATE.stats.add_cache("hit")
+            return it[1], body0, "hit", False
     if STATE.backoff.active() and it:
         STATE.stats.add_cache("stale")
         return it[1], sched_body(it), "stale", True
@@ -1118,9 +1332,18 @@ def fetch_sched_cached(params: dict[str, list[str]]) -> tuple[int, Any, str, boo
         return 502, body, "miss", True
 
 
-def stopday_compact(items: list[tuple[str, str, int, Any, str, bool]]) -> dict[str, Any]:
+def stopday_win_limit(d: str, h: int) -> float:
+    """v2.89: a DATE nap (Europe/Budapest) h. órájának unix ideje (a kliens new Date(y, m, d, h) megfelelője)."""
+    import datetime as _dt
+    from zoneinfo import ZoneInfo
+    return _dt.datetime(int(d[:4]), int(d[4:6]), int(d[6:8]), h, tzinfo=ZoneInfo("Europe/Budapest")).timestamp()
+
+
+def stopday_compact(items: list[tuple[str, str, int, Any, str, bool, int]]) -> dict[str, Any]:
     """Több schedule-for-stop válasz egy tömör, összevont válaszba: közös route/trip referenciák, közös célállomás-szótár,
-    a stopTime-ok tömbként [dep, arr, tripId, célIdx, serviceDate, canceled, stopSequence, {egyéb}]. A kliens (k288Build) visszabontja."""
+    a stopTime-ok tömbként [dep, arr, tripId, célIdx, serviceDate, canceled, stopSequence, {egyéb}]. A kliens (k288Build) visszabontja.
+    v2.89: ha a pár ablakos (wh > 0), csak a DATE nap wh. óráját megelőző indulások maradnak (departureTime < limit); a menetrend nélkül maradt
+    schedule-ok, a nem használt route-ok és a trips elmarad, a bejegyzés „w”: wh jelzést kap. Ablak nélkül (wh = 0) a válasz bájtra a v2.88-é."""
     hs: list[str] = []
     hsi: dict[str, int] = {}
     routes: dict[str, Any] = {}
@@ -1137,7 +1360,7 @@ def stopday_compact(items: list[tuple[str, str, int, Any, str, bool]]) -> dict[s
             hs.append(x)
         return i
 
-    for sid, d, http, body, cs, stale in items:
+    for sid, d, http, body, cs, stale, wh in items:
         if http != 200 or not isinstance(body, dict) or body.get("status") != "OK":
             out.append({"id": sid, "d": d, "err": "%s %s" % (http, (body or {}).get("status") if isinstance(body, dict) else "?")})
             continue
@@ -1146,14 +1369,20 @@ def stopday_compact(items: list[tuple[str, str, int, Any, str, bool]]) -> dict[s
         refs = D.get("references") or {}
         rr = refs.get("routes") or {}
         tt = refs.get("trips") or {}
-        routes.update(rr)
-        trips.update(tt)
+        lim = stopday_win_limit(d, wh) if wh else None
+        if not wh:
+            routes.update(rr)
+            trips.update(tt)
         sc = []
         for s in e.get("schedules") or []:
             dirs = []
             for dd in s.get("directions") or []:
                 rows = []
                 for x in dd.get("stopTimes") or []:
+                    if lim is not None:
+                        dt = x.get("departureTime")
+                        if dt is None or dt >= lim:
+                            continue
                     row: list[Any] = [x.get("departureTime"), x.get("arrivalTime"), x.get("tripId"),
                                       H(x["stopHeadsign"]) if "stopHeadsign" in x else None, x.get("serviceDate"),
                                       (1 if x["canceled"] else 0) if "canceled" in x else None, x.get("stopSequence")]
@@ -1161,12 +1390,24 @@ def stopday_compact(items: list[tuple[str, str, int, Any, str, bool]]) -> dict[s
                     if ex:
                         row.append(ex)
                     rows.append(row)
+                if lim is not None and not rows:
+                    continue
                 dx = {k: v for k, v in dd.items() if k not in ("directionId", "groups", "stopTimes")}
                 dirs.append([dd.get("directionId"), rows] + ([dx] if dx else []))
+            if lim is not None and not dirs:
+                continue
             sx = {k: v for k, v in s.items() if k not in ("routeId", "alertIds", "directions")}
             sc.append([s.get("routeId"), dirs] + ([sx] if sx else []))
         E = {k: v for k, v in e.items() if k not in ("schedules", "nearbyStopIds", "alertIds")}
-        o = {"id": sid, "d": d, "e": E, "r": sorted(rr), "t": sorted(tt), "sc": sc}
+        if lim is None:
+            o = {"id": sid, "d": d, "e": E, "r": sorted(rr), "t": sorted(tt), "sc": sc}
+        else:
+            used = sorted({x[0] for x in sc if x[0] in rr})
+            for k in used:
+                routes[k] = rr[k]
+            if isinstance(E.get("routeIds"), list):
+                E["routeIds"] = [x for x in E["routeIds"] if x in used]
+            o = {"id": sid, "d": d, "e": E, "r": used, "t": [], "sc": sc, "w": wh}
         if stale:
             o["stale"] = True
         out.append(o)
@@ -4584,30 +4825,42 @@ class Handler(BaseHTTPRequestHandler):
         self._send_json(200, {"status": "OK", "now": now_ms(), "minage": minage, "since": since, "n": len(rows), "list": rows})
 
     def _send_stopday(self, params: dict[str, list[str]]) -> None:
-        """v2.88 KKMD-255: GET /api/bkk/stopday?q=STOPID:YYYYMMDD,... – a megálló ablak egész napos menetrendje egy tömör, összevont válaszban."""
+        """v2.88 KKMD-255: GET /api/bkk/stopday?q=STOPID:YYYYMMDD,... – a megálló ablak egész napos menetrendje egy tömör, összevont válaszban.
+        v2.89: STOPID:YYYYMMDD~H – csak a nap első H órája (Europe/Budapest, 1..12); opció nélkül a válasz változatlan."""
         assert STATE is not None
-        pairs: list[tuple[str, str]] = []
+        pairs: list[tuple[str, str, int]] = []
         for part in ",".join(params.get("q") or []).split(","):
             part = part.strip()
             if not part:
                 continue
             sid, _, d = part.rpartition(":")
+            wh = 0
+            if "~" in d:
+                d, _, hh = d.partition("~")
+                if not STOPDAY_WIN_RE.match(hh) or not 1 <= int(hh) <= STOPDAY_WIN_MAX_H:
+                    return self._send_json(400, {"status": "BAD_REQUEST", "text": "q: STOPID:YYYYMMDD,..."})
+                wh = int(hh)
             if not STOPDAY_ID_RE.match(sid) or not STOPDAY_DATE_RE.match(d):
                 return self._send_json(400, {"status": "BAD_REQUEST", "text": "q: STOPID:YYYYMMDD,..."})
-            if (sid, d) not in pairs:
-                pairs.append((sid, d))
+            if wh:
+                try:
+                    stopday_win_limit(d, wh)
+                except ValueError:
+                    return self._send_json(400, {"status": "BAD_REQUEST", "text": "q: STOPID:YYYYMMDD,..."})
+            if (sid, d, wh) not in pairs:
+                pairs.append((sid, d, wh))
         if not pairs or len(pairs) > STOPDAY_MAX:
             return self._send_json(400, {"status": "BAD_REQUEST", "text": "1..%d pairs" % STOPDAY_MAX})
 
-        def one(p: tuple[str, str]) -> tuple[str, str, int, Any, str, bool]:
-            sid, d = p
+        def one(p: tuple[str, str, int]) -> tuple[str, str, int, Any, str, bool, int]:
+            sid, d, wh = p
             prm = {"stopId": [sid], "date": [d], "onlyDepartures": ["true"], "includeReferences": ["routes,trips"]}
             try:
                 http, body, cs, stale = fetch_sched_cached(prm)
             except Exception as e:
                 log("stopday_failed err=%s" % type(e).__name__)
                 http, body, cs, stale = 502, {"status": "ERROR"}, "miss", True
-            return sid, d, http, body, cs, stale
+            return sid, d, http, body, cs, stale, wh
 
         with ThreadPoolExecutor(max_workers=min(STOPDAY_WORKERS, len(pairs))) as ex:
             res = list(ex.map(one, pairs))
