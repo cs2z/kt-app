@@ -103,7 +103,7 @@ SYNC_MAX_VALUE = int(os.environ.get("KT_SYNC_MAX_VALUE", "65536"))    # egy kulc
 SYNC_MAX_KEYS = int(os.environ.get("KT_SYNC_MAX_KEYS", "80"))
 SYNC_MAX_DOCS = int(os.environ.get("KT_SYNC_MAX_DOCS", "200"))
 SYNC_MIN_GAP_SEC = float(os.environ.get("KT_SYNC_MIN_GAP", "1.0"))    # írás / azonosító
-SERVER_FEATURES = ["futar", "gtfs-rt", "fleet", "history", "auth", "sync", "lastknown", "offline", "volan-gtfs", "mavinform", "depot", "volan-extra", "volan-tt", "volan-trip", "mav-gtfs", "volan-line", "utinform", "bkk-stopday", "bkk-stopday-win"]
+SERVER_FEATURES = ["futar", "gtfs-rt", "fleet", "history", "auth", "sync", "lastknown", "offline", "volan-gtfs", "mavinform", "depot", "volan-extra", "volan-tt", "volan-trip", "mav-gtfs", "volan-line", "utinform", "bkk-stopday", "bkk-stopday-win", "utinform-geo", "accounts", "acct-password", "acct-delete", "login-gate"]
 
 # v1.22: utolsó ismert hely rendszámonként (plate_last – soha nem törlődik; a teljes nyomvonal fleet_history marad HISTORY_DAYS napig)
 LASTKNOWN_R_DEFAULT = 1500
@@ -3757,7 +3757,541 @@ def utinform_query(params: dict[str, list[str]]) -> tuple[int, dict[str, Any]]:
     return 200, {"status": "OK", "configured": bool(st.get("configured")), "stale": stale, "now": t_now, "fetched_at": st.get("fetched_at"),
                  "last_ok": st.get("last_ok"), "last_try": st.get("last_try"), "last_error": st.get("last_error"), "pub_time": st.get("pub_time"),
                  "every_sec": UTINFORM_EVERY, "feed_situations": st.get("feed_situations"), "feed_records": st.get("feed_records"),
-                 "categories": UTI_CAT_HU, "n": len(lst), "list": lst}
+                 "categories": UTI_CAT_HU, "n": len(lst), "list": uti_geo_annotate(lst)}
+
+
+# ===================== v2.91 KKMD-241: Útinform út menti geometria (szerver, automatikus) =====================
+# A DATEX II feed (NAP Útinform) csak pontokat ad (fromPoint / toPoint km-szelvény + koordináta, LinearElementByPoints);
+# vonal-geometria (gml posList, OpenLR, linearCoordinates) nincs benne (ellenőrizve a 2026-12-14-i mintán, v2.91).
+# Ezért minden új vonalas eseményre (a != b) a szerver útvonalat kér a kezdő- és végpont között (OSRM, mindkét irányban, a rövidebb),
+# és lemezen gyorsítótárazza (kulcs: esemény-azonosító + a két pont). Ha a tervezés nem sikerül, vagy az út sokkal hosszabb a
+# légvonalnál (rossz út, pl. 1-es főút az M1 helyett, vagy visszafordulás a másik pályán), az esemény csak a két ponttal jelenik meg.
+UTI_GEO_URL = (os.environ.get("KT_UTI_ROUTE_URL") or "https://router.project-osrm.org/route/v1/driving/").strip()
+UTI_GEO_ON = (os.environ.get("KT_UTI_ROUTE") or "1").strip() not in {"0", "off", "no", "false"}
+UTI_GEO_RATIO = float(os.environ.get("KT_UTI_ROUTE_RATIO", "1.6"))     # útvonal / légvonal felső korlát
+UTI_GEO_SLACK = float(os.environ.get("KT_UTI_ROUTE_SLACK", "150"))     # m, rövid szakaszok ráhagyása
+UTI_GEO_GAP = float(os.environ.get("KT_UTI_ROUTE_GAP", "1.1"))         # mp két kérés között (OSRM demo: max 1 kérés / mp)
+UTI_GEO_PER_LOOP = int(os.environ.get("KT_UTI_ROUTE_PER_LOOP", "25"))
+UTI_GEO_RETRY_SEC = int(os.environ.get("KT_UTI_ROUTE_RETRY", "21600"))  # hálózati hiba után 6 óra múlva újra
+UTI_GEO_REFMIN = float(os.environ.get("KT_UTI_ROUTE_REFMIN", "0.5"))   # (Zoltán 18:49, 1.) az útvonal legalább ekkora hossz-aránya az esemény útszámán
+UTI_GEO_VER = 2   # 2: útszám-ellenőrzés (OSM ref az OSRM lépésekből); a régebbi gyorsítótár-bejegyzések újratervezve
+UTI_GEO_PATH = DATA_DIR / "utinform_geo.json"
+_UTI_GEO_LOCK = threading.Lock()
+_UTI_GEO: dict[str, Any] = {}
+_UTI_GEO_STAT: dict[str, Any] = {"routed": 0, "fallback": 0, "errors": 0, "last_error": None}
+
+
+def uti_geo_key(ev: dict[str, Any]) -> str:
+    a = ev.get("a") or []
+    b = ev.get("b") or []
+    return "%s|%s,%s|%s,%s" % (ev.get("id") or "", a[0] if a else "", a[1] if a else "", b[0] if b else "", b[1] if b else "")
+
+
+def uti_geo_load() -> None:
+    d = _json_read(UTI_GEO_PATH, {})
+    with _UTI_GEO_LOCK:
+        _UTI_GEO.clear()
+        if isinstance(d, dict):
+            for k, v in d.items():
+                if isinstance(v, dict) and v.get("st") in ("ok", "pts") and v.get("v") == UTI_GEO_VER:
+                    _UTI_GEO[k] = v
+
+
+def uti_geo_save() -> None:
+    with _UTI_GEO_LOCK:
+        snap = dict(_UTI_GEO)
+    try:
+        _json_write_atomic(UTI_GEO_PATH, snap)
+    except Exception as e:
+        log("utinform_geo_save_error err=%s" % type(e).__name__)
+
+
+def uti_road_norm(s: Any) -> str:
+    return re.sub(r"\s+", "", str(s or "")).upper()
+
+
+def uti_ref_share(road: str, steps: list) -> float:
+    """Az útvonal hosszának mekkora része megy az esemény útszámán (OSM ref, pl. "M1;E60;E75" → M1, E60, E75)."""
+    tot = sum(float(d) for _, d in steps) or 0.0
+    if tot <= 0:
+        return 1.0   # nulla hosszú útvonal: nincs mit ellenőrizni
+    m = sum(float(d) for ref, d in steps if road in [uti_road_norm(x) for x in str(ref or "").split(";") if x.strip()])
+    return m / tot
+
+
+def _uti_osrm(p: list, q: list) -> Optional[tuple[float, list, list]]:
+    u = UTI_GEO_URL + "%.6f,%.6f;%.6f,%.6f?overview=full&geometries=geojson&alternatives=false&steps=true" % (p[1], p[0], q[1], q[0])
+    req = urllib.request.Request(u, headers={"User-Agent": VOLAN_UA, "Accept": "application/json"})
+    with urllib.request.urlopen(req, timeout=20) as resp:
+        j = json.loads(resp.read(4 * 1024 * 1024).decode("utf-8"))
+    if not isinstance(j, dict) or j.get("code") != "Ok" or not j.get("routes"):
+        return None
+    r0 = j["routes"][0]
+    co = ((r0.get("geometry") or {}).get("coordinates")) or []
+    pts = [[float(c[1]), float(c[0])] for c in co if isinstance(c, list) and len(c) >= 2]
+    if len(pts) < 2:
+        return None
+    steps = [(str(st.get("ref") or ""), float(st.get("distance") or 0)) for lg in (r0.get("legs") or []) for st in (lg.get("steps") or []) if isinstance(st, dict)]
+    return float(r0.get("distance") or 0), pts, steps
+
+
+def uti_geo_route(a: list, b: list, road: str = "") -> dict[str, Any]:
+    """Egy vonalas esemény útvonala. Eredmény: {"st": "ok", "g": [[lat,lon],...], "len", "straight"} vagy {"st": "pts", "why": ...}.
+    Útszám-ellenőrzés (v2.91, Zoltán 18:49): ha az eseménynek van útszáma (roadNumber), az útvonal hosszának legalább UTI_GEO_REFMIN része
+    ezen az úton (OSM ref, az OSRM lépések "ref" mezője) kell menjen – különben rossz úton jár (pl. 1-es főút az M1 helyett): csak a két pont."""
+    straight = haversine_m(a[0], a[1], b[0], b[1])
+    road = uti_road_norm(road)
+    cands: list[tuple[float, list, bool, float]] = []
+    errs = 0
+    for k, (p, q) in enumerate(((a, b), (b, a))):
+        if k:
+            time.sleep(UTI_GEO_GAP)
+        try:
+            r = _uti_osrm(p, q)
+        except Exception:
+            r = None
+            errs += 1
+        if r is not None:
+            cands.append((r[0], r[1], k == 1, uti_ref_share(road, r[2]) if road else 1.0))
+    t = now_ms()
+    if not cands:
+        return {"st": "pts", "why": "hiba" if errs else "nincs útvonal", "straight": int(straight), "t": t, "err": errs > 0, "v": UTI_GEO_VER}
+    lim = straight * UTI_GEO_RATIO + UTI_GEO_SLACK
+    short = [c for c in cands if c[0] <= lim]
+    if not short:
+        return {"st": "pts", "why": "hosszú útvonal", "len": int(min(c[0] for c in cands)), "straight": int(straight), "t": t, "v": UTI_GEO_VER}
+    good = [c for c in short if c[3] >= UTI_GEO_REFMIN]
+    if not good:
+        bs = max(c[3] for c in short)
+        return {"st": "pts", "why": "más úton menne (útszám: %s)" % road, "road": road, "ref_share": round(bs, 2),
+                "len": int(min(c[0] for c in short)), "straight": int(straight), "t": t, "v": UTI_GEO_VER}
+    L, pts, rev, share = min(good, key=lambda c: c[0])
+    if rev:
+        pts = pts[::-1]
+    pts = _dp_simplify(pts, 8.0)
+    pts = [[round(x[0], 5), round(x[1], 5)] for x in pts]
+    out = {"st": "ok", "g": pts, "len": int(L), "straight": int(straight), "t": t, "v": UTI_GEO_VER}
+    if road:
+        out["road"] = road
+        out["ref_share"] = round(share, 2)
+    return out
+
+
+def uti_geo_pass() -> int:
+    """Az aktuális esemény-lista még nem tervezett vonalas eseményei (legfeljebb UTI_GEO_PER_LOOP / kör)."""
+    if not UTI_GEO_ON or not UTI_GEO_URL:
+        return 0
+    with _UTI_LOCK:
+        lst = list(UTINFORM.get("list") or [])
+    t_now = now_ms()
+    todo = []
+    with _UTI_GEO_LOCK:
+        for ev in lst:
+            if not ev.get("b") or not ev.get("a"):
+                continue
+            k = uti_geo_key(ev)
+            g = _UTI_GEO.get(k)
+            if g is not None:
+                g["seen"] = t_now
+                if not (g.get("err") and t_now - int(g.get("t") or 0) > UTI_GEO_RETRY_SEC * 1000):
+                    continue
+            todo.append((k, ev["a"], ev["b"], ev.get("road") or ""))
+    n = 0
+    for k, a, b, road in todo[:UTI_GEO_PER_LOOP]:
+        if STATE is not None and STATE.stop.is_set():
+            break
+        g = uti_geo_route(a, b, road)
+        g["seen"] = t_now
+        with _UTI_GEO_LOCK:
+            _UTI_GEO[k] = g
+            if g["st"] == "ok":
+                _UTI_GEO_STAT["routed"] += 1
+            else:
+                _UTI_GEO_STAT["fallback"] += 1
+                if g.get("err"):
+                    _UTI_GEO_STAT["errors"] += 1
+        n += 1
+        time.sleep(UTI_GEO_GAP)
+    # takarítás: 7 napja nem látott események
+    with _UTI_GEO_LOCK:
+        for k in [k for k, v in _UTI_GEO.items() if t_now - int(v.get("seen") or v.get("t") or 0) > 7 * 86400 * 1000]:
+            _UTI_GEO.pop(k, None)
+    if n:
+        uti_geo_save()
+        log("utinform_geo routed=%s pending=%s" % (n, max(0, len(todo) - n)))
+    return n
+
+
+def uti_geo_worker() -> None:
+    assert STATE is not None
+    uti_geo_load()
+    while not STATE.stop.is_set():
+        n = 0
+        try:
+            n = uti_geo_pass()
+        except Exception as e:
+            log("utinform_geo_worker_error err=%s" % type(e).__name__)
+        STATE.stop.wait(2 if n >= UTI_GEO_PER_LOOP else 15)
+
+
+def uti_geo_annotate(lst: list) -> list:
+    """Az /api/utinform válasz eseményei kiegészítve: geo_st = "ok" (geo: út menti vonal) | "pts" (csak a két pont) |
+    "wait" (még nincs tervezve: csak a két pont) | "pt" (pont-esemény). A régi "pts" mező változatlan (a régi kliensekért)."""
+    out = []
+    with _UTI_GEO_LOCK:
+        for ev in lst:
+            e = dict(ev)
+            if not ev.get("b"):
+                e["geo_st"] = "pt"
+            else:
+                g = _UTI_GEO.get(uti_geo_key(ev))
+                if g is None or not UTI_GEO_ON:
+                    e["geo_st"] = "wait" if UTI_GEO_ON else "pts"
+                elif g.get("st") == "ok":
+                    e["geo_st"] = "ok"
+                    e["geo"] = g.get("g")
+                    e["geo_len"] = g.get("len")
+                else:
+                    e["geo_st"] = "pts"
+                    e["geo_why"] = g.get("why")
+            out.append(e)
+    return out
+
+
+# ===================== v2.91 KKMD-250 1. szakasz: felhasználói fiókok (meghívásos regisztráció) =====================
+# Külön SQLite-fájl (accounts.sqlite). Jelszó: scrypt (só + hash), a meghívó-, munkamenet- és visszaállító kódokból csak SHA-256 hash
+# tárolódik. Kódok, jelszavak, tokenek soha nem kerülnek naplóba. A meglévő végpontok (és az éles oldalak) változatlanok:
+# a /acct/* végpontok is kérik a meglévő KT kliens-tokent, a munkamenetet az X-KT-Session fejléc hordozza.
+# Fiókonkénti szinkron: minden fiókhoz egy véletlen szinkron-azonosító tartozik, a kliens ezzel a meglévő /sync/<id> tárat használja.
+ACCT_DB_PATH = DATA_DIR / "accounts.sqlite"
+ACCT_SESSION_DAYS = int(os.environ.get("KT_ACCT_SESSION_DAYS", "30"))
+ACCT_INVITE_HOURS = int(os.environ.get("KT_ACCT_INVITE_HOURS", "72"))
+ACCT_CONSENT_VER = "2026-12-16"
+ACCT_USER_RE = re.compile(r"^[a-z0-9._-]{3,32}$")
+# jelszó (Zoltán 18:49, 3.): legalább 8 karakter, felső korlát csak technikai (1024); bármilyen karakter (speciális, ékezetes, unicode),
+# nincs levágás (trim). Unicode NFC-normalizálás, hogy ugyanaz az ékezetes jelszó minden eszközön ugyanaz legyen.
+ACCT_PW_MIN = 8
+ACCT_PW_MAX = 1024
+ACCT_LOGIN_REQUIRED = (os.environ.get("KT_REQUIRE_LOGIN") or "0").strip().lower() in {"1", "on", "yes", "true"}   # (Zoltán 18:49, 2.) alapból KI
+
+
+def acct_pw_norm(pw: Any) -> Optional[str]:
+    if not isinstance(pw, str):
+        return None
+    import unicodedata
+    return unicodedata.normalize("NFC", pw)
+
+
+def acct_pw_valid(pw: Any) -> str:
+    p = acct_pw_norm(pw)
+    if p is None or not (ACCT_PW_MIN <= len(p) <= ACCT_PW_MAX):
+        raise AcctError(400, "BAD_PASSWORD", "a jelszó legalább %d karakter (legfeljebb %d)" % (ACCT_PW_MIN, ACCT_PW_MAX))
+    return p
+_ACCT_B32 = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"   # összetéveszthető karakterek nélkül (0/O, 1/I)
+
+
+def acct_code(groups: int, prefix: str = "") -> str:
+    s = "".join(secrets.choice(_ACCT_B32) for _ in range(groups * 4))
+    return prefix + "-".join(s[i:i + 4] for i in range(0, len(s), 4))
+
+
+def acct_norm_code(s: Any) -> str:
+    return re.sub(r"[^A-Z0-9]", "", str(s or "").upper())
+
+
+def acct_h(s: str) -> str:
+    return hashlib.sha256(("kt-acct:" + s).encode("utf-8")).hexdigest()
+
+
+def acct_pw_hash(pw: str) -> str:
+    salt = secrets.token_bytes(16)
+    d = hashlib.scrypt(pw.encode("utf-8"), salt=salt, n=2 ** 14, r=8, p=1, dklen=32)
+    return "s1$%s$%s" % (salt.hex(), d.hex())
+
+
+def acct_pw_ok(pw: str, stored: str) -> bool:
+    try:
+        tag, salt, dh = stored.split("$")
+        if tag != "s1":
+            return False
+        d = hashlib.scrypt(pw.encode("utf-8"), salt=bytes.fromhex(salt), n=2 ** 14, r=8, p=1, dklen=32)
+        return secrets.compare_digest(d.hex(), dh)
+    except Exception:
+        return False
+
+
+class AcctError(Exception):
+    def __init__(self, code: int, status: str, text: str) -> None:
+        super().__init__(text)
+        self.code = code
+        self.status = status
+        self.text = text
+
+
+class AcctStore:
+    def __init__(self, path: Path) -> None:
+        self.lock = threading.Lock()
+        self.fails: dict[str, list[float]] = {}
+        self.conn = sqlite3.connect(path, check_same_thread=False, timeout=10)
+        self.conn.execute("PRAGMA journal_mode=WAL")
+        self.conn.execute("PRAGMA synchronous=NORMAL")
+        self.conn.executescript(
+            "CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE NOT NULL, pw TEXT NOT NULL, rc TEXT NOT NULL,"
+            " role TEXT NOT NULL DEFAULT 'user', sync_id TEXT NOT NULL, created INTEGER NOT NULL, consent INTEGER NOT NULL, consent_ver TEXT NOT NULL,"
+            " disabled INTEGER NOT NULL DEFAULT 0, last_login INTEGER);"
+            "CREATE TABLE IF NOT EXISTS invites (h TEXT PRIMARY KEY, role TEXT NOT NULL, created INTEGER NOT NULL, expires INTEGER NOT NULL,"
+            " created_by TEXT NOT NULL, used_by TEXT, used_at INTEGER);"
+            "CREATE TABLE IF NOT EXISTS sessions (h TEXT PRIMARY KEY, uid INTEGER NOT NULL, created INTEGER NOT NULL, seen INTEGER NOT NULL, expires INTEGER NOT NULL);"
+        )
+        self.conn.commit()
+
+    # --- túl sok hibás próbálkozás (felhasználónév és IP szerint): 5 hiba / 15 perc → 15 perc tiltás ---
+    def _limited(self, keys: list[str]) -> bool:
+        t = now()
+        for k in keys:
+            lst = [x for x in self.fails.get(k, []) if t - x < 900]
+            self.fails[k] = lst
+            if len(lst) >= 5:
+                return True
+        return False
+
+    def _fail(self, keys: list[str]) -> None:
+        t = now()
+        for k in keys:
+            self.fails.setdefault(k, []).append(t)
+        if len(self.fails) > 5000:
+            self.fails.clear()
+
+    def has_admin(self) -> bool:
+        with self.lock:
+            return self.conn.execute("SELECT COUNT(*) FROM users WHERE role='admin' AND disabled=0").fetchone()[0] > 0
+
+    def make_invite(self, role: str, by: str, hours: int = ACCT_INVITE_HOURS) -> tuple[str, int]:
+        if role not in ("user", "admin"):
+            raise AcctError(400, "ERROR", "invalid role")
+        code = acct_code(4, "KT-")
+        t = now_ms()
+        exp = t + hours * 3600 * 1000
+        with self.lock:
+            self.conn.execute("INSERT INTO invites(h,role,created,expires,created_by) VALUES(?,?,?,?,?)", (acct_h(acct_norm_code(code)), role, t, exp, by))
+            self.conn.commit()
+        return code, exp
+
+    def _new_session(self, uid: int) -> str:
+        tok = secrets.token_urlsafe(32)
+        t = now_ms()
+        self.conn.execute("INSERT INTO sessions(h,uid,created,seen,expires) VALUES(?,?,?,?,?)", (acct_h(tok), uid, t, t, t + ACCT_SESSION_DAYS * 86400 * 1000))
+        self.conn.execute("DELETE FROM sessions WHERE expires<?", (t,))
+        return tok
+
+    def _user_obj(self, row: Any) -> dict[str, Any]:
+        return {"name": row[1], "role": row[2], "created": row[3], "consent_ver": row[4]}
+
+    def register(self, body: dict[str, Any], ip: str) -> dict[str, Any]:
+        name = str(body.get("username") or "").strip().lower()
+        pw = body.get("password")
+        inv = acct_norm_code(body.get("invite"))
+        if body.get("consent") is not True:
+            raise AcctError(400, "CONSENT", "a hozzájárulás kötelező")
+        if not ACCT_USER_RE.match(name):
+            raise AcctError(400, "BAD_USERNAME", "felhasználónév: 3–32 karakter (a–z, 0–9, pont, kötőjel, aláhúzás)")
+        pw = acct_pw_valid(pw)
+        keys = ["ip:" + ip, "reg"]
+        with self.lock:
+            if self._limited(["ip:" + ip]):
+                raise AcctError(429, "LIMIT", "túl sok próbálkozás, próbáld 15 perc múlva")
+            t = now_ms()
+            row = self.conn.execute("SELECT role, expires, used_by FROM invites WHERE h=?", (acct_h(inv),)).fetchone() if inv else None
+            if not row or row[2] or int(row[1]) < t:
+                self._fail(keys[:1])
+                raise AcctError(403, "BAD_INVITE", "érvénytelen vagy lejárt meghívó")
+            if self.conn.execute("SELECT 1 FROM users WHERE name=?", (name,)).fetchone():
+                raise AcctError(409, "TAKEN", "ez a felhasználónév foglalt")
+            rc = acct_code(5)
+            sid = secrets.token_urlsafe(18)
+            cur = self.conn.execute(
+                "INSERT INTO users(name,pw,rc,role,sync_id,created,consent,consent_ver) VALUES(?,?,?,?,?,?,?,?)",
+                (name, acct_pw_hash(pw), acct_h(acct_norm_code(rc)), row[0], sid, t, t, ACCT_CONSENT_VER))
+            uid = int(cur.lastrowid)
+            self.conn.execute("UPDATE invites SET used_by=?, used_at=? WHERE h=?", (name, t, acct_h(inv)))
+            tok = self._new_session(uid)
+            self.conn.execute("UPDATE users SET last_login=? WHERE id=?", (t, uid))
+            self.conn.commit()
+        log("acct_register role=%s" % row[0])
+        return {"session": tok, "recovery": rc, "sync_id": sid, "user": {"name": name, "role": row[0], "created": t, "consent_ver": ACCT_CONSENT_VER}}
+
+    def login(self, body: dict[str, Any], ip: str) -> dict[str, Any]:
+        name = str(body.get("username") or "").strip().lower()
+        pw = acct_pw_norm(body.get("password"))
+        if pw is not None and len(pw) > ACCT_PW_MAX:
+            pw = None
+        keys = ["ip:" + ip, "u:" + name]
+        with self.lock:
+            if self._limited(keys):
+                raise AcctError(429, "LIMIT", "túl sok próbálkozás, próbáld 15 perc múlva")
+            row = self.conn.execute("SELECT id,name,role,created,consent_ver,pw,disabled,sync_id FROM users WHERE name=?", (name,)).fetchone()
+        ok = bool(row) and isinstance(pw, str) and acct_pw_ok(pw, row[5])
+        with self.lock:
+            if not ok:
+                self._fail(keys)
+                raise AcctError(401, "BAD_LOGIN", "hibás felhasználónév vagy jelszó")
+            if row[6]:
+                raise AcctError(403, "DISABLED", "a fiók le van tiltva")
+            tok = self._new_session(int(row[0]))
+            self.conn.execute("UPDATE users SET last_login=? WHERE id=?", (now_ms(), row[0]))
+            self.conn.commit()
+        return {"session": tok, "sync_id": row[7], "user": self._user_obj(row)}
+
+    def reset(self, body: dict[str, Any], ip: str) -> dict[str, Any]:
+        name = str(body.get("username") or "").strip().lower()
+        rc = acct_norm_code(body.get("recovery"))
+        pw = body.get("password")
+        pw = acct_pw_valid(pw)
+        keys = ["ip:" + ip, "u:" + name]
+        with self.lock:
+            if self._limited(keys):
+                raise AcctError(429, "LIMIT", "túl sok próbálkozás, próbáld 15 perc múlva")
+            row = self.conn.execute("SELECT id,name,role,created,consent_ver,rc,disabled,sync_id FROM users WHERE name=?", (name,)).fetchone()
+            if not row or not rc or not secrets.compare_digest(acct_h(rc), row[5]):
+                self._fail(keys)
+                raise AcctError(401, "BAD_RECOVERY", "hibás felhasználónév vagy visszaállító kód")
+            if row[6]:
+                raise AcctError(403, "DISABLED", "a fiók le van tiltva")
+            nrc = acct_code(5)
+            self.conn.execute("UPDATE users SET pw=?, rc=? WHERE id=?", (acct_pw_hash(pw), acct_h(acct_norm_code(nrc)), row[0]))
+            self.conn.execute("DELETE FROM sessions WHERE uid=?", (row[0],))
+            tok = self._new_session(int(row[0]))
+            self.conn.commit()
+        log("acct_reset")
+        return {"session": tok, "recovery": nrc, "sync_id": row[7], "user": self._user_obj(row)}
+
+    def session_user(self, tok: str) -> Optional[dict[str, Any]]:
+        if not tok or len(tok) > 200:
+            return None
+        t = now_ms()
+        with self.lock:
+            row = self.conn.execute(
+                "SELECT u.id,u.name,u.role,u.created,u.consent_ver,u.disabled,u.sync_id,s.seen FROM sessions s JOIN users u ON u.id=s.uid "
+                "WHERE s.h=? AND s.expires>?", (acct_h(tok), t)).fetchone()
+            if not row or row[5]:
+                return None
+            if t - int(row[7]) > 3600 * 1000:   # csúszó lejárat, óránként legfeljebb egy írás
+                self.conn.execute("UPDATE sessions SET seen=?, expires=? WHERE h=?", (t, t + ACCT_SESSION_DAYS * 86400 * 1000, acct_h(tok)))
+                self.conn.commit()
+        return {"id": row[0], "user": self._user_obj(row), "sync_id": row[6]}
+
+    def change_password(self, uid: int, tok: str, body: dict[str, Any], ip: str) -> None:
+        """Saját jelszó módosítása (bejelentkezve): jelenlegi + új jelszó. A többi munkamenet megszűnik, ez marad."""
+        cur = acct_pw_norm(body.get("current"))
+        new = acct_pw_valid(body.get("password"))
+        keys = ["ip:" + ip, "uid:%d" % uid]
+        with self.lock:
+            if self._limited(keys):
+                raise AcctError(429, "LIMIT", "túl sok próbálkozás, próbáld 15 perc múlva")
+            row = self.conn.execute("SELECT pw FROM users WHERE id=?", (uid,)).fetchone()
+        if not row or cur is None or len(cur) > ACCT_PW_MAX or not acct_pw_ok(cur, row[0]):
+            with self.lock:
+                self._fail(keys)
+            raise AcctError(403, "BAD_PASSWORD_CURRENT", "a jelenlegi jelszó hibás")
+        with self.lock:
+            self.conn.execute("UPDATE users SET pw=? WHERE id=?", (acct_pw_hash(new), uid))
+            self.conn.execute("DELETE FROM sessions WHERE uid=? AND h<>?", (uid, acct_h(tok)))
+            self.conn.commit()
+        log("acct_password_change")
+
+    def delete_self(self, uid: int, body: dict[str, Any], ip: str) -> str:
+        """Saját fiók törlése jelszó-megerősítéssel: a felhasználó, a munkamenetei és (a hívó által) a fiókhoz tartozó szinkron-adat.
+        Az utolsó (engedélyezett) rendszergazda nem törölheti magát. Visszaad: a törölt fiók szinkron-azonosítója."""
+        pw = acct_pw_norm(body.get("password"))
+        keys = ["ip:" + ip, "uid:%d" % uid]
+        with self.lock:
+            if self._limited(keys):
+                raise AcctError(429, "LIMIT", "túl sok próbálkozás, próbáld 15 perc múlva")
+            row = self.conn.execute("SELECT pw, role, sync_id, name FROM users WHERE id=?", (uid,)).fetchone()
+        if not row or pw is None or len(pw) > ACCT_PW_MAX or not acct_pw_ok(pw, row[0]):
+            with self.lock:
+                self._fail(keys)
+            raise AcctError(403, "BAD_PASSWORD_CURRENT", "a jelszó hibás")
+        with self.lock:
+            if row[1] == "admin":
+                others = self.conn.execute("SELECT COUNT(*) FROM users WHERE role='admin' AND disabled=0 AND id<>?", (uid,)).fetchone()[0]
+                if others == 0:
+                    raise AcctError(409, "LAST_ADMIN", "Te vagy az egyetlen rendszergazda, ezért a fiókod nem törölhető. "
+                                    "Előbb legyen másik rendszergazda (a szerveren: acct invite --admin), utána törölheted.")
+            self.conn.execute("DELETE FROM sessions WHERE uid=?", (uid,))
+            self.conn.execute("DELETE FROM users WHERE id=?", (uid,))
+            self.conn.execute("UPDATE invites SET used_by='(törölt)' WHERE used_by=?", (row[3],))
+            self.conn.execute("UPDATE invites SET created_by='(törölt)' WHERE created_by=?", (row[3],))
+            self.conn.commit()
+        log("acct_delete_self role=%s" % row[1])
+        return str(row[2])
+
+    def logout(self, tok: str) -> None:
+        with self.lock:
+            self.conn.execute("DELETE FROM sessions WHERE h=?", (acct_h(tok),))
+            self.conn.commit()
+
+    def users(self) -> list[dict[str, Any]]:
+        with self.lock:
+            rows = self.conn.execute("SELECT name,role,created,last_login,disabled FROM users ORDER BY name").fetchall()
+        return [{"name": r[0], "role": r[1], "created": r[2], "last_login": r[3], "disabled": bool(r[4])} for r in rows]
+
+    def set_disabled(self, name: str, dis: bool, me: str) -> None:
+        name = str(name or "").strip().lower()
+        if name == me:
+            raise AcctError(400, "ERROR", "saját fiók nem tiltható")
+        with self.lock:
+            cur = self.conn.execute("UPDATE users SET disabled=? WHERE name=?", (1 if dis else 0, name))
+            if dis:
+                self.conn.execute("DELETE FROM sessions WHERE uid IN (SELECT id FROM users WHERE name=?)", (name,))
+            self.conn.commit()
+        if not cur.rowcount:
+            raise AcctError(404, "NOT_FOUND", "nincs ilyen felhasználó")
+
+
+ACCT: Optional[AcctStore] = None
+
+
+def acct_session_ok(handler: Any) -> bool:
+    """KT_REQUIRE_LOGIN=1 esetén: érvényes X-KT-Session munkamenet van-e a kérésben (alapból a kényszer KI)."""
+    if ACCT is None:
+        return False
+    try:
+        return ACCT.session_user((handler.headers.get("X-KT-Session") or "").strip()) is not None
+    except Exception:
+        return False
+
+
+def acct_cli(argv: list[str]) -> int:
+    """Szerveren (VPS) futtatandó parancs, a szolgáltatás felhasználójaként. A kód csak a terminálon jelenik meg, sehol nem tárolódik nyíltan.
+      server.py acct invite [--admin] [--hours N]   meghívó kód (első rendszergazda: --admin)
+      server.py acct list                             felhasználók listája (kódok, jelszavak nélkül)"""
+    ensure_dirs()
+    st = AcctStore(ACCT_DB_PATH)
+    if len(argv) >= 1 and argv[0] == "invite":
+        role = "admin" if "--admin" in argv else "user"
+        hours = 24 if role == "admin" else ACCT_INVITE_HOURS
+        if "--hours" in argv:
+            try:
+                hours = max(1, min(720, int(argv[argv.index("--hours") + 1])))
+            except Exception:
+                sys.stderr.write("hibás --hours\n")
+                return 2
+        code, exp = st.make_invite(role, "cli", hours)
+        import datetime as _dt
+        from zoneinfo import ZoneInfo
+        until = _dt.datetime.fromtimestamp(exp / 1000, ZoneInfo("Europe/Budapest")).strftime("%Y-%m-%d %H:%M")
+        sys.stdout.write("KT meghívó (%s), egyszer használható, érvényes: %s (Budapest):\n\n    %s\n\n"
+                         "Írd be a KT teszt oldalon: Regisztráció → Meghívó kód. Ne küldd el chatben.\n" % (
+                             "rendszergazda" if role == "admin" else "felhasználó", until, code))
+        log("acct_invite_cli role=%s" % role)
+        return 0
+    if len(argv) >= 1 and argv[0] == "list":
+        for u in st.users():
+            sys.stdout.write("%-24s %-6s %s\n" % (u["name"], u["role"], "TILTVA" if u["disabled"] else ""))
+        return 0
+    sys.stdout.write(acct_cli.__doc__ or "")
+    return 2
 
 
 def extract_token(handler: BaseHTTPRequestHandler, params: dict[str, list[str]]) -> str:
@@ -4476,7 +5010,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Access-Control-Allow-Methods", "GET, PUT, POST, OPTIONS")
         self.send_header(
             "Access-Control-Allow-Headers",
-            "X-KT-Token, X-KT-Client, Authorization, Content-Type, Accept",
+            "X-KT-Token, X-KT-Client, X-KT-Session, Authorization, Content-Type, Accept",
         )
         self.send_header("Access-Control-Expose-Headers", "X-KT-Cache, X-KT-Stale, X-KT-Age")
         self.send_header("Access-Control-Max-Age", "86400")
@@ -4498,6 +5032,8 @@ class Handler(BaseHTTPRequestHandler):
             tok = extract_token(self, params)
             if not authorized(tok):
                 return self._send_json(401, {"status": "UNAUTHORIZED", "text": "missing or invalid token"})
+            if ACCT_LOGIN_REQUIRED and path != "/auth" and not path.startswith("/acct/") and not acct_session_ok(self):  # v2.91 login-gate
+                return self._send_json(401, {"status": "NO_SESSION", "text": "bejelentkezés szükséges"})
             STATE.mark_client()
             cid = client_id_of(self)
             # path csoportosítás statisztikához
@@ -4509,9 +5045,11 @@ class Handler(BaseHTTPRequestHandler):
             STATE.stats.add_client(sp, cid)
 
             if path == "/auth":
-                return self._send_json(200, {"status": "OK", "now": now_ms(), "features": SERVER_FEATURES})
+                return self._send_json(200, {"status": "OK", "now": now_ms(), "features": SERVER_FEATURES, "login_required": ACCT_LOGIN_REQUIRED})
             if path.startswith("/sync/"):
                 return self._sync_get(path[len("/sync/"):], params)
+            if path.startswith("/acct/"):  # v2.91 KKMD-250
+                return self._acct(path, params, b"")
 
             if path == "/stats":
                 return self._send_stats()
@@ -4594,6 +5132,8 @@ class Handler(BaseHTTPRequestHandler):
             tok = extract_token(self, params)
             if not authorized(tok):
                 return self._send_json(401, {"status": "UNAUTHORIZED", "text": "missing or invalid token"})
+            if ACCT_LOGIN_REQUIRED and not path.startswith("/acct/") and not acct_session_ok(self):  # v2.91 login-gate
+                return self._send_json(401, {"status": "NO_SESSION", "text": "bejelentkezés szükséges"})
             if path in ("/depot/approve", "/depot/rename", "/depot/delete"):  # KKMD-4 (tokenes írás)
                 STATE.mark_client()
                 try:
@@ -4605,6 +5145,9 @@ class Handler(BaseHTTPRequestHandler):
                 code, obj = ktdepot.write(STATE.db, STATE.db_lock, path, body, now_ms())
                 log("depot_write path=%s code=%s" % (path, code))
                 return self._send_json(code, obj)
+            if path.startswith("/acct/"):  # v2.91 KKMD-250
+                STATE.mark_client()
+                return self._acct(path, params, raw)
             if not path.startswith("/sync/"):
                 return self._send_json(404, {"status": "NOT_FOUND", "text": "unknown path"})
             STATE.mark_client()
@@ -4630,6 +5173,70 @@ class Handler(BaseHTTPRequestHandler):
                 self._send_json(500, {"status": "ERROR", "text": "internal error"})
             except Exception:
                 pass
+
+    def _acct(self, path: str, params: dict[str, list[str]], raw: bytes) -> None:
+        """v2.91 KKMD-250: fiók-végpontok. GET: /acct/status, /acct/me, /acct/users (admin). POST: /acct/register, /acct/login,
+        /acct/logout, /acct/reset, /acct/password, /acct/delete, /acct/invite (admin), /acct/disable (admin). Kód, jelszó, token nem kerül naplóba."""
+        assert ACCT is not None
+        ip = self.client_address[0] if self.client_address else "?"
+        if ip in ("127.0.0.1", "::1"):
+            fwd = (self.headers.get("X-Forwarded-For") or "").split(",")[0].strip()
+            if fwd:
+                ip = fwd[:64]
+        post = self.command in ("POST", "PUT")
+        body: dict[str, Any] = {}
+        if post:
+            try:
+                body = json.loads(raw.decode("utf-8") or "{}")
+            except Exception:
+                return self._send_json(400, {"status": "ERROR", "text": "invalid json"})
+            if not isinstance(body, dict):
+                return self._send_json(400, {"status": "ERROR", "text": "invalid json"})
+        name = path[len("/acct/"):]
+        sess = (self.headers.get("X-KT-Session") or "").strip()
+        try:
+            if not post and name == "status":
+                return self._send_json(200, {"status": "OK", "now": now_ms(), "accounts": True, "has_admin": ACCT.has_admin(), "consent_ver": ACCT_CONSENT_VER,
+                                            "login_required": ACCT_LOGIN_REQUIRED, "pw_min": ACCT_PW_MIN, "pw_max": ACCT_PW_MAX})
+            if post and name == "register":
+                return self._send_json(200, dict(status="OK", now=now_ms(), **ACCT.register(body, ip)))
+            if post and name == "login":
+                return self._send_json(200, dict(status="OK", now=now_ms(), **ACCT.login(body, ip)))
+            if post and name == "reset":
+                return self._send_json(200, dict(status="OK", now=now_ms(), **ACCT.reset(body, ip)))
+            u = ACCT.session_user(sess)
+            if u is None:
+                return self._send_json(401, {"status": "NO_SESSION", "text": "nincs bejelentkezve"})
+            if not post and name == "me":
+                return self._send_json(200, {"status": "OK", "now": now_ms(), "user": u["user"], "sync_id": u["sync_id"]})
+            if post and name == "logout":
+                ACCT.logout(sess)
+                return self._send_json(200, {"status": "OK", "now": now_ms()})
+            if post and name == "password":  # (Zoltán 18:49, 3.) saját jelszó módosítása
+                ACCT.change_password(int(u["id"]), sess, body, ip)
+                return self._send_json(200, {"status": "OK", "now": now_ms()})
+            if post and name == "delete":  # (Zoltán 18:49, 4.) saját fiók törlése (+ munkamenetek, fiókonkénti szinkron-adat)
+                sid = ACCT.delete_self(int(u["id"]), body, ip)
+                if SYNC is not None and sid:
+                    with SYNC.lock:
+                        SYNC.conn.execute("DELETE FROM sync_doc WHERE id=?", (sid,))
+                        SYNC.conn.commit()
+                        SYNC.last_put.pop(sid, None)
+                return self._send_json(200, {"status": "OK", "now": now_ms()})
+            if u["user"]["role"] != "admin":
+                return self._send_json(403, {"status": "FORBIDDEN", "text": "csak rendszergazda"})
+            if not post and name == "users":
+                return self._send_json(200, {"status": "OK", "now": now_ms(), "users": ACCT.users()})
+            if post and name == "invite":
+                code, exp = ACCT.make_invite(str(body.get("role") or "user"), u["user"]["name"])
+                log("acct_invite role=%s" % (body.get("role") or "user"))
+                return self._send_json(200, {"status": "OK", "now": now_ms(), "invite": code, "expires": exp})
+            if post and name == "disable":
+                ACCT.set_disabled(str(body.get("username") or ""), bool(body.get("disabled")), u["user"]["name"])
+                return self._send_json(200, {"status": "OK", "now": now_ms(), "users": ACCT.users()})
+            return self._send_json(404, {"status": "NOT_FOUND", "text": "unknown path"})
+        except AcctError as e:
+            return self._send_json(e.code, {"status": e.status, "text": e.text, "now": now_ms()})
 
     def _sync_get(self, sid: str, params: dict[str, list[str]]) -> None:
         if not SYNC_ID_RE.match(sid):
@@ -4971,7 +5578,9 @@ def match_gtfsrt(path: str) -> Optional[str]:
 
 
 def main() -> int:
-    global STATE, SYNC
+    global STATE, SYNC, ACCT
+    if len(sys.argv) > 1 and sys.argv[1] == "acct":  # v2.91: szerveren futtatott fiók-parancs (meghívó), a szolgáltatás nem indul
+        return acct_cli(sys.argv[2:])
     ensure_dirs()
     if is_mock() and not (os.environ.get("BKK_API_KEY") or "").strip():
         os.environ["BKK_API_KEY"] = "KTMOCK"
@@ -4983,6 +5592,7 @@ def main() -> int:
     if not STATE.api_key:
         return 2
     SYNC = SyncStore(SYNC_DB_PATH)
+    ACCT = AcctStore(ACCT_DB_PATH)  # v2.91 KKMD-250
     log("start bind=%s:%s poll_active=%s poll_idle=%s mock=%s" % (BIND, PORT, POLL_ACTIVE_SEC, POLL_IDLE_SEC, is_mock()))
     # pid
     try:
@@ -4999,6 +5609,8 @@ def main() -> int:
     mw.start()
     uw = threading.Thread(target=utinform_worker, name="kt-utinform", daemon=True)
     uw.start()
+    gw = threading.Thread(target=uti_geo_worker, name="kt-utinform-geo", daemon=True)  # v2.91 KKMD-241
+    gw.start()
     httpd = ThreadingHTTPServer((BIND, PORT), Handler)
     log("listening http://%s:%s" % (BIND, PORT))
     try:
