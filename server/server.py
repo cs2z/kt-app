@@ -103,7 +103,7 @@ SYNC_MAX_VALUE = int(os.environ.get("KT_SYNC_MAX_VALUE", "65536"))    # egy kulc
 SYNC_MAX_KEYS = int(os.environ.get("KT_SYNC_MAX_KEYS", "80"))
 SYNC_MAX_DOCS = int(os.environ.get("KT_SYNC_MAX_DOCS", "200"))
 SYNC_MIN_GAP_SEC = float(os.environ.get("KT_SYNC_MIN_GAP", "1.0"))    # írás / azonosító
-SERVER_FEATURES = ["futar", "gtfs-rt", "fleet", "history", "auth", "sync", "lastknown", "offline", "volan-gtfs", "mavinform", "depot", "volan-extra", "volan-tt", "volan-trip", "mav-gtfs", "volan-line", "utinform", "bkk-stopday", "bkk-stopday-win", "utinform-geo", "accounts", "acct-password", "acct-delete", "login-gate"]
+SERVER_FEATURES = ["futar", "gtfs-rt", "fleet", "history", "auth", "sync", "lastknown", "offline", "volan-gtfs", "mavinform", "depot", "volan-extra", "volan-tt", "volan-trip", "mav-gtfs", "volan-line", "utinform", "bkk-stopday", "bkk-stopday-win", "utinform-geo", "accounts", "acct-password", "acct-delete", "login-gate", "forda-log"]
 
 # v1.22: utolsó ismert hely rendszámonként (plate_last – soha nem törlődik; a teljes nyomvonal fleet_history marad HISTORY_DAYS napig)
 LASTKNOWN_R_DEFAULT = 1500
@@ -1618,6 +1618,8 @@ def maybe_fetch_night_volan(now_ms_val: Optional[int] = None, force: bool = Fals
         return False
     try:
         volan_extra_store(extra, refs, t_ms)
+        if FORDA_LOG is not None:
+            FORDA_LOG.record_vehicles(extra, refs, t_ms)
     except Exception as e:
         log("night_volan_extra_error err=%s" % type(e).__name__)
     log("night_volan ok n=%s extra=%s recorded=%s" % (len(volan), len(extra), n))
@@ -1725,12 +1727,342 @@ def fetch_fleet_once() -> bool:
     uniq = uniq_vehicles(merged)
     STATE.fleet.set(uniq, refs, current_time, "prefixes-100km", notes, calls)
     store_history(uniq, refs)
+    if FORDA_LOG is not None:
+        try:
+            FORDA_LOG.record_vehicles(uniq, refs)
+        except Exception as e:
+            log("forda_log_fleet_error err=%s" % type(e).__name__)
     log(
         "fleet_refresh ok n=%s bkk_calls=%s notes=%s"
         % (len(uniq), calls, ";".join(notes)[:160] or "-")
     )
     return True
 
+
+
+# =============================================================================
+# v3.17 (KKMD-318): Egész napos forda <-> rendszám napló (03:00 szolgáltatási nap)
+# =============================================================================
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
+
+FORDA_TZ = ZoneInfo("Europe/Budapest")
+FORDA_LOG_DIR = DATA_DIR / "forda_log"
+FORDA_LOG_RETENTION_DAYS = int(os.environ.get("KT_FORDA_LOG_DAYS", "7"))
+FORDA_COLLECT_SEC = int(os.environ.get("KT_FORDA_COLLECT_SEC", "120"))
+FORDA_BLOCK_RE = re.compile(r"^([^_]+_(\w+?)_(\d+))_(\d+)$")
+FORDA_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+FORDA_MAX_POST_ITEMS = 500
+FORDA_MAX_SWAPS = 24
+
+
+def forda_service_day(ts_sec: Optional[float] = None) -> str:
+    """Szolgáltatási nap YYYY-MM-DD (Europe/Budapest, 03:00-kor vált)."""
+    dt = datetime.fromtimestamp(time.time() if ts_sec is None else float(ts_sec), tz=FORDA_TZ)
+    if dt.hour < 3:
+        dt = dt - timedelta(days=1)
+    return dt.strftime("%Y-%m-%d")
+
+
+def parse_block_id(block_id: Optional[str]) -> Optional[tuple[str, str, str, int]]:
+    """D25147_0400_2_23 -> ('D25147_0400_2', '0400', '2', 23)."""
+    s = str(block_id or "").strip()
+    if not s:
+        return None
+    m = FORDA_BLOCK_RE.match(s)
+    if not m:
+        return None
+    return (m.group(1), m.group(2), m.group(3), int(m.group(4)))
+
+
+class FordaLogStore:
+    """Tartós, napi bontású JSON tár a forda <-> rendszám megfeleltetésekhez."""
+
+    def __init__(self, directory: Path, retention_days: int = FORDA_LOG_RETENTION_DAYS) -> None:
+        self.dir = Path(directory)
+        self.retention_days = max(1, int(retention_days))
+        self.lock = threading.Lock()
+        self._days: dict[str, dict[str, Any]] = {}
+        self.dir.mkdir(parents=True, exist_ok=True)
+        self._prune_old_locked(forda_service_day())
+
+    def _file_for(self, day: str) -> Path:
+        return self.dir / f"{day}.json"
+
+    def _empty_day(self, day: str) -> dict[str, Any]:
+        return {"date": day, "updatedAt": 0, "byPrefix": {}, "byTrip": {}}
+
+    def _load_day_locked(self, day: str) -> dict[str, Any]:
+        if day in self._days:
+            return self._days[day]
+        fp = self._file_for(day)
+        data = self._empty_day(day)
+        if fp.exists():
+            try:
+                raw = json.loads(fp.read_text(encoding="utf-8"))
+                if isinstance(raw, dict):
+                    data = {
+                        "date": str(raw.get("date") or day),
+                        "updatedAt": int(raw.get("updatedAt") or 0),
+                        "byPrefix": raw.get("byPrefix") if isinstance(raw.get("byPrefix"), dict) else {},
+                        "byTrip": raw.get("byTrip") if isinstance(raw.get("byTrip"), dict) else {},
+                    }
+            except Exception as e:
+                log("forda_log_load_error day=%s err=%s" % (day, type(e).__name__))
+        self._days[day] = data
+        return data
+
+    def _save_day_locked(self, day: str, data: dict[str, Any]) -> None:
+        self.dir.mkdir(parents=True, exist_ok=True)
+        fp = self._file_for(day)
+        tmp = self.dir / f".{day}.json.tmp.{os.getpid()}.{threading.get_ident()}"
+        payload = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+        tmp.write_text(payload, encoding="utf-8")
+        os.replace(tmp, fp)
+        self._prune_old_locked(day)
+
+    def _prune_old_locked(self, ref_day: str) -> None:
+        try:
+            ref_dt = datetime.strptime(ref_day, "%Y-%m-%d").date()
+        except Exception:
+            return
+        cutoff = ref_dt - timedelta(days=self.retention_days)
+        for p in list(self.dir.glob("*.json")):
+            stem = p.stem
+            if not FORDA_DATE_RE.match(stem):
+                continue
+            try:
+                d = datetime.strptime(stem, "%Y-%m-%d").date()
+            except Exception:
+                continue
+            if d < cutoff:
+                try:
+                    p.unlink(missing_ok=True)
+                except Exception:
+                    pass
+                self._days.pop(stem, None)
+
+    def _upsert_one_locked(self, day_data: dict[str, Any], item: dict[str, Any], default_ms: int) -> bool:
+        plate = norm_plate(item.get("plate") or item.get("licensePlate"))
+        if not plate:
+            return False
+        block_id = str(item.get("blockId") or "").strip()
+        parsed = parse_block_id(block_id) if block_id else None
+        prefix = str(item.get("blockPrefix") or (parsed[0] if parsed else "")).strip()
+        forda = str(item.get("forda") or (parsed[2] if parsed else "")).strip()
+        seq_raw = item.get("tripSeq")
+        if seq_raw is None and parsed is not None:
+            trip_seq = parsed[3]
+        else:
+            try:
+                trip_seq = int(seq_raw) if seq_raw is not None and str(seq_raw) != "" else None
+            except (TypeError, ValueError):
+                trip_seq = None
+        trip_id = str(item.get("tripId") or "").strip()
+        route = str(item.get("route") or "").strip()[:32]
+        if not prefix and not trip_id:
+            return False
+        try:
+            seen_ms = int(item.get("ts") or item.get("seenMs") or default_ms)
+            if seen_ms < 1_000_000_000_000:
+                seen_ms = seen_ms * 1000
+        except (TypeError, ValueError):
+            seen_ms = default_ms
+        # Ne engedjünk extrém jövőbeli időbélyeget
+        if seen_ms > default_ms + 300_000:
+            seen_ms = default_ms
+
+        changed = False
+        if prefix:
+            bp = day_data["byPrefix"]
+            cur = bp.get(prefix)
+            if not isinstance(cur, dict):
+                bp[prefix] = {
+                    "blockPrefix": prefix,
+                    "route": route,
+                    "forda": forda,
+                    "plate": plate,
+                    "tripId": trip_id,
+                    "tripSeq": trip_seq,
+                    "firstSeen": seen_ms,
+                    "lastSeen": seen_ms,
+                    "swaps": [{"plate": plate, "firstSeen": seen_ms, "lastSeen": seen_ms}],
+                }
+                changed = True
+            else:
+                if seen_ms < cur.get("firstSeen", seen_ms):
+                    cur["firstSeen"] = seen_ms
+                    changed = True
+                prev_last = int(cur.get("lastSeen") or 0)
+                if seen_ms > prev_last:
+                    cur["lastSeen"] = seen_ms
+                    changed = True
+                if route and not cur.get("route"):
+                    cur["route"] = route
+                    changed = True
+                if forda and not cur.get("forda"):
+                    cur["forda"] = forda
+                    changed = True
+                prev_seq = cur.get("tripSeq")
+                is_newer = (
+                    (trip_seq is not None and (prev_seq is None or trip_seq > prev_seq))
+                    or (seen_ms >= prev_last and (trip_seq is None or prev_seq is None or trip_seq >= prev_seq))
+                )
+                if is_newer:
+                    if cur.get("plate") != plate:
+                        cur["plate"] = plate
+                        changed = True
+                    if trip_id and cur.get("tripId") != trip_id:
+                        cur["tripId"] = trip_id
+                        changed = True
+                    if trip_seq is not None and cur.get("tripSeq") != trip_seq:
+                        cur["tripSeq"] = trip_seq
+                        changed = True
+                    if route and cur.get("route") != route:
+                        cur["route"] = route
+                        changed = True
+                swaps = cur.get("swaps")
+                if not isinstance(swaps, list) or not swaps:
+                    cur["swaps"] = [{"plate": plate, "firstSeen": seen_ms, "lastSeen": seen_ms}]
+                    changed = True
+                else:
+                    last_sw = swaps[-1]
+                    if last_sw.get("plate") == plate:
+                        if seen_ms > int(last_sw.get("lastSeen") or 0):
+                            last_sw["lastSeen"] = seen_ms
+                            changed = True
+                        if seen_ms < int(last_sw.get("firstSeen") or seen_ms):
+                            last_sw["firstSeen"] = seen_ms
+                            changed = True
+                    else:
+                        if seen_ms >= int(last_sw.get("lastSeen") or 0) and len(swaps) < FORDA_MAX_SWAPS:
+                            swaps.append({"plate": plate, "firstSeen": seen_ms, "lastSeen": seen_ms})
+                            changed = True
+
+        if trip_id:
+            bt = day_data["byTrip"]
+            tcur = bt.get(trip_id)
+            if not isinstance(tcur, dict):
+                bt[trip_id] = {
+                    "tripId": trip_id,
+                    "plate": plate,
+                    "blockPrefix": prefix,
+                    "forda": forda,
+                    "tripSeq": trip_seq,
+                    "route": route,
+                    "firstSeen": seen_ms,
+                    "lastSeen": seen_ms,
+                }
+                changed = True
+            else:
+                if seen_ms >= int(tcur.get("lastSeen") or 0):
+                    if tcur.get("plate") != plate:
+                        tcur["plate"] = plate
+                        changed = True
+                    if seen_ms > int(tcur.get("lastSeen") or 0):
+                        tcur["lastSeen"] = seen_ms
+                        changed = True
+                if seen_ms < int(tcur.get("firstSeen") or seen_ms):
+                    tcur["firstSeen"] = seen_ms
+                    changed = True
+                if prefix and not tcur.get("blockPrefix"):
+                    tcur["blockPrefix"] = prefix
+                    changed = True
+                if forda and not tcur.get("forda"):
+                    tcur["forda"] = forda
+                    changed = True
+                if trip_seq is not None and tcur.get("tripSeq") is None:
+                    tcur["tripSeq"] = trip_seq
+                    changed = True
+                if route and not tcur.get("route"):
+                    tcur["route"] = route
+                    changed = True
+        return changed
+
+    def record_batch(self, items: list[dict[str, Any]], date: Optional[str] = None, ts_ms: Optional[int] = None) -> tuple[str, int, int]:
+        default_ms = now_ms() if ts_ms is None else int(ts_ms)
+        day = date if (date and FORDA_DATE_RE.match(date)) else forda_service_day(default_ms / 1000.0)
+        if not items:
+            with self.lock:
+                d = self._load_day_locked(day)
+                return (day, 0, int(d.get("updatedAt") or 0))
+        accepted = 0
+        with self.lock:
+            day_data = self._load_day_locked(day)
+            changed = False
+            for raw in items[:FORDA_MAX_POST_ITEMS]:
+                if isinstance(raw, dict) and self._upsert_one_locked(day_data, raw, default_ms):
+                    accepted += 1
+                    changed = True
+            if changed:
+                day_data["updatedAt"] = default_ms
+                try:
+                    self._save_day_locked(day, day_data)
+                except Exception as e:
+                    log("forda_log_save_error day=%s err=%s" % (day, type(e).__name__))
+            return (day, accepted, int(day_data.get("updatedAt") or 0))
+
+    def record_vehicles(self, lst: list[dict[str, Any]], refs: dict[str, Any], ts_ms: Optional[int] = None) -> int:
+        if not lst:
+            return 0
+        trips = (refs or {}).get("trips") or {}
+        items: list[dict[str, Any]] = []
+        default_ms = now_ms() if ts_ms is None else int(ts_ms)
+        for v in lst:
+            if not isinstance(v, dict):
+                continue
+            plate = norm_plate(v.get("licensePlate"))
+            if not plate:
+                continue
+            tid = str(v.get("tripId") or "").strip()
+            tr = trips.get(tid) if tid else None
+            blk = str((tr or {}).get("blockId") or v.get("blockId") or "").strip()
+            if not blk and not tid:
+                continue
+            items.append({
+                "blockId": blk,
+                "plate": plate,
+                "tripId": tid,
+                "route": route_name(v, refs),
+                "ts": default_ms,
+            })
+        if not items:
+            return 0
+        _, accepted, _ = self.record_batch(items, ts_ms=default_ms)
+        return accepted
+
+    def get_day(self, date: Optional[str] = None) -> dict[str, Any]:
+        day = date if (date and FORDA_DATE_RE.match(date)) else forda_service_day()
+        with self.lock:
+            d = self._load_day_locked(day)
+            return {
+                "status": "OK",
+                "date": d["date"],
+                "updatedAt": int(d.get("updatedAt") or 0),
+                "byPrefix": json.loads(json.dumps(d.get("byPrefix") or {})),
+                "byTrip": json.loads(json.dumps(d.get("byTrip") or {})),
+            }
+
+
+FORDA_LOG: Optional[FordaLogStore] = None
+
+
+def forda_collector_worker() -> None:
+    """Háttérgyűjtő (120 mp): ha van BKK_API_KEY, frissen tartja a napi forda-naplót."""
+    while True:
+        try:
+            time.sleep(max(30, FORDA_COLLECT_SEC))
+            if STATE is None or FORDA_LOG is None:
+                continue
+            if not STATE.api_key or is_mock():
+                continue
+            snap = STATE.fleet.snapshot()
+            lst = snap.get("list") or []
+            refs = snap.get("refs") or {}
+            if lst:
+                FORDA_LOG.record_vehicles(lst, refs)
+        except Exception as e:
+            log("forda_collector_error err=%s" % type(e).__name__)
 
 def route_name(v: dict[str, Any], refs: dict[str, Any]) -> str:
     rid = v.get("routeId")
@@ -5095,6 +5427,12 @@ class Handler(BaseHTTPRequestHandler):
 
             if path == "/api/bkk/stopday":  # v2.88 KKMD-255
                 return self._send_stopday(params)
+            if path == "/api/forda-log":  # v3.17 KKMD-318
+                assert FORDA_LOG is not None
+                qdate = (params.get("date") or [""])[0].strip()
+                if qdate and not FORDA_DATE_RE.match(qdate):
+                    return self._send_json(400, {"status": "ERROR", "text": "invalid date"})
+                return self._send_json(200, FORDA_LOG.get_day(qdate or None))
             futar_ep = match_futar(path)
             if futar_ep:
                 return self._proxy_futar(futar_ep, params)
@@ -5148,6 +5486,21 @@ class Handler(BaseHTTPRequestHandler):
             if path.startswith("/acct/"):  # v2.91 KKMD-250
                 STATE.mark_client()
                 return self._acct(path, params, raw)
+            if path == "/api/forda-log":  # v3.17 KKMD-318
+                assert FORDA_LOG is not None
+                STATE.mark_client()
+                STATE.stats.add_client("/api/forda-log:post", client_id_of(self))
+                try:
+                    body = json.loads(raw.decode("utf-8") or "{}")
+                except Exception:
+                    return self._send_json(400, {"status": "ERROR", "text": "invalid json"})
+                if not isinstance(body, dict) or not isinstance(body.get("items"), list):
+                    return self._send_json(400, {"status": "ERROR", "text": "items list required"})
+                qdate = str(body.get("date") or "").strip()
+                if qdate and not FORDA_DATE_RE.match(qdate):
+                    return self._send_json(400, {"status": "ERROR", "text": "invalid date"})
+                day, accepted, updated_at = FORDA_LOG.record_batch(body["items"], date=qdate or None)
+                return self._send_json(200, {"status": "OK", "date": day, "accepted": accepted, "updatedAt": updated_at})
             if not path.startswith("/sync/"):
                 return self._send_json(404, {"status": "NOT_FOUND", "text": "unknown path"})
             STATE.mark_client()
@@ -5578,7 +5931,7 @@ def match_gtfsrt(path: str) -> Optional[str]:
 
 
 def main() -> int:
-    global STATE, SYNC, ACCT
+    global STATE, SYNC, ACCT, FORDA_LOG
     if len(sys.argv) > 1 and sys.argv[1] == "acct":  # v2.91: szerveren futtatott fiók-parancs (meghívó), a szolgáltatás nem indul
         return acct_cli(sys.argv[2:])
     ensure_dirs()
@@ -5593,6 +5946,7 @@ def main() -> int:
         return 2
     SYNC = SyncStore(SYNC_DB_PATH)
     ACCT = AcctStore(ACCT_DB_PATH)  # v2.91 KKMD-250
+    FORDA_LOG = FordaLogStore(DATA_DIR / "forda_log")  # v3.17 KKMD-318
     log("start bind=%s:%s poll_active=%s poll_idle=%s mock=%s" % (BIND, PORT, POLL_ACTIVE_SEC, POLL_IDLE_SEC, is_mock()))
     # pid
     try:
@@ -5611,6 +5965,8 @@ def main() -> int:
     uw.start()
     gw = threading.Thread(target=uti_geo_worker, name="kt-utinform-geo", daemon=True)  # v2.91 KKMD-241
     gw.start()
+    fw = threading.Thread(target=forda_collector_worker, name="kt-forda-log", daemon=True)  # v3.17 KKMD-318
+    fw.start()
     httpd = ThreadingHTTPServer((BIND, PORT), Handler)
     log("listening http://%s:%s" % (BIND, PORT))
     try:
