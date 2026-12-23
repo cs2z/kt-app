@@ -37291,8 +37291,8 @@ html.k290m body.kdesk .mapwrap>.fw.kv7w:not(#k333z){
   display:inline-flex;align-items:center;
   padding:0 5px;border-radius:5px;
   border:1px solid rgba(255,214,0,.42);
-  background-color:#080906;
-  background-image:radial-gradient(rgba(255,214,0,.13) 1px,transparent 1px);
+  background-color:#1d428a; /* t2300u: az S21 plakett (.k333ln) kék háttere */
+  background-image:radial-gradient(rgba(255,230,0,.28) 1px,transparent 1px);
   background-size:3px 3px;
   box-shadow:inset 0 1px 4px rgba(0,0,0,.92);
 }
@@ -37709,6 +37709,78 @@ body.k333mavpl .leaflet-overlay-pane path.k283ch:not(.k283chc){stroke:#ffd6ef!im
  try{k333FitLogo()}catch(_){}
  setTimeout(()=>{try{k333FitLogo()}catch(_){}},300);
  addEventListener('resize',()=>setTimeout(()=>{try{k333FitLogo()}catch(_){}},150));
+
+ /* ---------- t2298u: pótlóbusz / KT / HT megállók-alapú útvonal: az ÚTVONAL gomb és a Rövid | Egyszerű | Gyors szegmens GPS nélkül a pipált megállók között tervezzen újra ---------- */
+ (function(){
+  const T331=()=>window.__k331;
+  function ownV(t){try{const S=K215.sel;return !!(S&&S.own&&String(S.tid)===String(t))}catch(_){return false}}
+  function ownN(k){try{if(K71.sel&&K71.sel.k===k)return K71.sel.m==='own';const q=K250.park&&K250.park[k];return !!(q&&q.m==='own')}catch(_){return false}}
+  function ownP(pp){try{const np=x=>{try{return normPlate(String(x||''))}catch(_){return String(x||'').trim().toUpperCase()}};return !!pp&&np(LS.get('myplate')||'')===np(pp)}catch(_){return false}}
+  function stOf(k){try{const T=T331();return T&&T.get?T.get(k):null}catch(_){return null}}
+  /* az aktív k331 megállók-útvonal kulcsa, ha a kattintott busz ablakhoz tartozik */
+  function k333StopRoute(btn){
+   const q=btn.closest('.mapwrap>.qmenu'); if(!q)return null;
+   if(q.classList.contains('k232w')&&q.dataset.k232==='v'){
+    let tid=null; try{const st=kbsVSt(q.dataset.k232k); tid=st&&st.tid}catch(_){}
+    if(tid==null){try{tid=K215.sel&&K215.sel.tid}catch(_){}}
+    if(tid==null||!ownV(tid))return null;          /* HT nincs bekapcsolva: marad a régi rtrGo() */
+    const k='V:'+tid; return {k, s:stOf(k)};
+   }
+   /* sima busz ablak: csak ha KT/HT aktív és a Busz helyzete nincs bepipálva */
+   const T=T331(); if(!T||!T.S)return null;
+   const plate=q.dataset.plate||'';
+   for(const k of Object.keys(T.S)){
+    const s=T.S[k]; if(!s)continue;
+    let act=false;
+    if(k.indexOf('V:')===0)act=ownV(k.slice(2));
+    else if(k.indexOf('N:')===0)act=ownN(k.slice(2));
+    else if(k.indexOf('P:')===0){const pp=k.slice(2).split('|')[0];act=ownP(pp)&&(!plate||pp.toUpperCase()===String(plate).toUpperCase())}
+    if(!act)continue;
+    if(s.o&&s.p)continue;
+    return {k, s};
+   }
+   return null;
+  }
+  async function k333Replan(info){
+   const T=T331();
+   try{if(T){T.leg.clear();T.fail.clear();T.tok++}}catch(_){}
+   const k=info.k;
+   try{
+    if(k.indexOf('V:')===0){
+     const tid=k.slice(2);
+     if(!ownV(tid))return;
+     /* a pótlóbusz-útvonal szakaszai (K215.P.legs) az új profillal újraszámolva, különben a régi profil szakaszai maradnának */
+     const C=K215.sel, J=K215.J, tk=K215.tok;
+     if(J&&typeof k215Pot==='function'){
+      let P=null; try{P=await k215Pot(J,tk)}catch(_){P=null}
+      if(P&&tk===K215.tok&&K215.sel===C&&ownV(tid))K215.P=P;
+     }
+     try{if(T){T.leg.clear();T.fail.clear()}}catch(_){}
+     if(ownV(tid)&&typeof k215Draw==='function')k215Draw(false);
+    }
+    else if(T&&T.apply) T.apply(k,0);
+   }catch(_){}
+  }
+  function onTap(e){
+   const t=e.target; if(!t||!t.closest)return;
+   const btn=t.closest('.qdrt.k333rt'); if(!btn)return;
+   const seg=t.closest('.k333m[data-rtmode]');
+   const info=k333StopRoute(btn);
+   if(!info)return;
+   e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+   if(e.type!=='click')return;
+   try{document.querySelectorAll('.navx2').forEach(x=>{if(x.closest('.qmenu'))x.remove()})}catch(_){}
+   if(seg)K333.setRtMode(seg.dataset.rtmode);
+   k333Replan(info);
+  }
+  window.addEventListener('pointerdown',onTap,true);
+  window.addEventListener('click',onTap,true);
+  K333.stopRoute=k333StopRoute; K333.replan=k333Replan;
+ })();
+ /* k331 szakasztervező (k76VH + k76Co): a kiválasztott Rövid / Egyszerű / Gyors profil paraméterei */
+ if(typeof k76Co==='function'){
+  k76Co=(o=>function(){const c=o.apply(this,arguments);try{if(c&&c.bus)c.bus=K333.busOptsFor(K333.rtMode(),c.bus)}catch(_){}return c})(k76Co);
+ }
 })();
 </script>
 </body></html>
