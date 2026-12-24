@@ -8602,7 +8602,7 @@ function kjRender(force){const w=kjW();if(!w||KJ.drag)return;const s=kjLoad();
   if(KJ.ren===g){const i=c.querySelector('.kjgin');setTimeout(()=>{try{i.focus();i.setSelectionRange(i.value.length,i.value.length)}catch(e){}},0)}});
  w.querySelectorAll(':scope>.kjgc').forEach(c=>{if(!s.g[c.dataset.g])c.remove()});
  /* csempék */
- const keep=new Set();s.o.forEach(p=>{const t=s.t[p],h0=kjTileHtml(p);if(String(p).indexOf('T:')===0&&(!h0||!String(h0).trim())){try{k277Orph()}catch(e){}return}/*k277-1: üres „T:” csempe sosem kerül a DOM-ba*/const el=kjTileEl(w,p);keep.add(el);el.innerHTML=h0;const I=kjInfo(p);el.className='kjt'+(I.dl!=null?' '+kjDc(I.dl):'')+(I.on?'':' off')+(KJ.open===p?' open':'')+(kjSelP(p)?' tsel':'');
+ const keep=new Set();s.o.forEach(p=>{const t=s.t[p],h0=kjTileHtml(p);if(String(p).indexOf('T:')===0&&(!h0||!String(h0).trim())){try{k277Orph()}catch(e){}return}/*k277-1: üres „T:” csempe sosem kerül a DOM-ba*/const el=kjTileEl(w,p);keep.add(el);const I=kjInfo(p);const k20c='kjt'+(I.dl!=null?' '+kjDc(I.dl):'')+(I.on?'':' off')+(KJ.open===p?' open':'')+(kjSelP(p)?' tsel':'');if(el._k20h!==h0||!el.firstChild){el.innerHTML=h0;el._k20h=h0;el.className=k20c}else{const k20x=[...el.classList].filter(c=>!/^(kjt|dG|dL|dE|off|open|tsel)$/.test(c));const k20n=k20c+(k20x.length?' '+k20x.join(' '):'');if(el.className!==k20n)el.className=k20n}/*k20s*/
   const par=t.g?w.querySelector(':scope>.kjgc[data-g="'+CSS.escape(t.g)+'"]>.kjgb'):w;if(el.parentNode!==par)par.appendChild(el);else if(t.g)par.appendChild(el);
   if(t.g){el.style.left='';el.style.top=''}});
  w.querySelectorAll('.kjt').forEach(e=>{if(!keep.has(e))e.remove()});
@@ -19196,7 +19196,7 @@ function k232Nav(lat,lon,n){if(lat==null||lon==null||!isFinite(+lat)||!isFinite(
   '<a class="navr qdrt" href="#" role="button" data-lat="'+la+'" data-lon="'+lo+'" data-rtn="'+k232Esc(n)+'">útvonal</a></div></div>'}
 function k232Show(kind,key,html){const wrap=k232Wrap();if(!wrap)return null;let d=wrap.querySelector(':scope>.qmenu.k232w');
  if(!d||d.dataset.k232k!==key){qmClose();d=document.createElement('div');d.className='qmenu k232w k232'+kind;d.dataset.k232=kind;d.dataset.k232k=key;d.setAttribute('role','dialog');wrap.appendChild(d)}
- const st=d.querySelector('.k232sl'),sc=st?st.scrollTop:null;d.innerHTML=html;
+ const st=d.querySelector('.k232sl'),sc=st?st.scrollTop:null;if(d._k20h!==html||!d.firstChild){d.innerHTML=html;d._k20h=html}/*k20s*/
  try{k24Dec(d)}catch(e){}const rt=d.querySelector('.navr.qdrt');if(rt){const t='Útvonaltervező: útvonal ide a Térképen (GPS vagy Saját busz helyéről)';rt.title=t;rt.setAttribute('aria-label',t)}
  if(sc!=null){const s2=d.querySelector('.k232sl');if(s2)s2.scrollTop=sc}
  K232.w={kind,key};return d}
@@ -37665,6 +37665,7 @@ body.k333mavpl .leaflet-overlay-pane path.k283ch:not(.k283chc){stroke:#ffd6ef!im
     });
     return;
    }
+   if(btn.classList.contains('k334sl')&&btn.querySelector(':scope>.k333rtop'))return;/*k20s: a v3.34 csúszkás ÚTVONAL gomb kész, a régi szegmenssor nem kerül vissza*/
    btn.classList.add('k24','k24-rt','k333rt');
    const rtSvg=(typeof K24!=='undefined'&&K24.rt)?K24.rt:'';
    btn.innerHTML='<svg class="k24r" style="display:none" aria-hidden="true"></svg><span class="k333rtop">'+rtSvg+'<span class="k24t">ÚTVONAL</span></span>'+
@@ -38855,6 +38856,15 @@ html body.k334hid .mapwrap .kjt>*>.k281tr,html body.k334hid .mapwrap .kjt>*>.k28
    o.appendChild(n);el('k334huB').addEventListener('click',e=>{e.preventDefault();HU.start()});el('k334huS').addEventListener('click',e=>{e.preventDefault();if(HU.run)HU.run.stop=true});show()}}
  try{ktcClear=(f=>async function(){if(HU.run)HU.run.stop=true;const r=await f.apply(this,arguments);LS.set('k334hu','');const p=el('k334huP');if(p)p.textContent='';show();return r})(ktcClear)}catch(e){}
  k334Tick();setInterval(k334Tick,1000);
+})();
+</script>
+<script id="k20sjs">/*k20s (v3.34, 2026-12-24): 20 mp-es frissítés – újrarajzolás után a k334 kinézet azonnali visszaállítása*/
+(function(){
+ try{
+  const fix=()=>{try{if(window.K334&&typeof K334.tick==='function')K334.tick()}catch(_){}};
+  if(typeof kjRender==='function')kjRender=(o=>function(){const r=o.apply(this,arguments);fix();return r})(kjRender);
+  if(typeof k232Show==='function')k232Show=(o=>function(){const r=o.apply(this,arguments);fix();return r})(k232Show);
+ }catch(_){}
 })();
 </script>
 </body></html>
