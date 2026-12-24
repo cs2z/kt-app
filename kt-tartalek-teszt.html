@@ -38711,8 +38711,9 @@ html body.k334hid .mapwrap .kjt>*>.k281tr,html body.k334hid .mapwrap .kjt>*>.k28
  function k334Tick(){hooks();marq();huUi()}
  P.marq=marq;
 
- /* 6) Magyarország alap térkép (z8–12) egy gombbal a térkép-tárba, védett (p:1) jelöléssel. NINCS automatikus indítás. Forrás: URL (később saját szerverre cserélhető). */
- const HU=P.HU={URL:'https://tile.openstreetmap.de/{z}/{x}/{y}.png',b:{n:48.59,s:45.74,w:16.11,e:22.90},z0:8,z1:12,run:null};
+ /* 6) Magyarország alap térkép (z8–12) egy gombbal a térkép-tárba, védett (p:1) jelöléssel. NINCS automatikus indítás. Forrás: saját KT VPS (185-208-226-186.sslip.io/maps/raster), tárolási kulcs a tile.openstreetmap.de URL (így a térkép offline is megtalálja). */
+ const HU=P.HU={URL:'https://185-208-226-186.sslip.io/maps/raster/{z}/{x}/{y}.png',KEY:'https://tile.openstreetmap.de/{z}/{x}/{y}.png',b:{n:48.59,s:45.74,w:16.11,e:22.90},z0:8,z1:12,run:null};
+ HU.key=u=>u.replace(HU.URL.split('{z}')[0],HU.KEY.split('{z}')[0]);/*k334raster: tárolási kulcs = a térkép által kért tile.openstreetmap.de URL*/
  HU.list=function(){const R=[];for(let z=HU.z0;z<=HU.z1;z++){const a=k233T(HU.b.n,HU.b.w,z),c=k233T(HU.b.s,HU.b.e,z);for(let x=a[0];x<=c[0];x++)for(let y=a[1];y<=c[1];y++)R.push(HU.URL.replace('{z}',z).replace('{x}',x).replace('{y}',y))}return R};
  const el=i=>document.getElementById(i);
  function show(){const r=HU.run,d=LS.get('k334hu')==='1',a=el('k334huB'),s=el('k334huS');if(!a)return;a.classList.toggle('hidden',!!r||d);s.classList.toggle('hidden',!r);const p=el('k334huP');if(d&&!r&&p.textContent.indexOf('✓')!==0)p.textContent='✓ Országos alap térkép megvan'}
@@ -38724,8 +38725,8 @@ html body.k334hid .mapwrap .kjt>*>.k281tr,html body.k334hid .mapwrap .kjt>*>.k28
   if(!d){S.stop=true;S.why='a böngésző tárolója nem elérhető'}
   else try{const tx=d.transaction('m');have=new Map((await ktcReq(tx.objectStore('m').getAll())).map(v=>[v.u,v.p]))}catch(e){}
   const work=async()=>{while(!S.stop&&S.i<U.length){const u=U[S.i++];
-   if(have.has(u)){if(!have.get(u))await protect(d,u);S.old++}
-   else{try{const b=await ktcNet(u);if(!await ktcPut(u,b,1))throw new Error('tár');S.nw++;S.row=0}
+   const k=HU.key(u);if(have.has(k)){if(!have.get(k))await protect(d,k);S.old++}
+   else{try{const b=await ktcNet(u);if(!await ktcPut(k,b,1))throw new Error('tár');/*k334raster: letöltés a saját KT VPS-ről, tárolás a térkép által kért tile.openstreetmap.de kulcs alatt, védett (p:1)*/S.nw++;S.row=0}
     catch(e){S.err++;S.row++;const m=String(e&&e.message||e);if(/HTTP (403|429)/.test(m)){S.stop=true;S.why='a térképszerver korlátozta a letöltést'}else if(m==='tár'&&S.row>=4){S.stop=true;S.why='nem fér a tárba'}else if(S.row>=8){S.stop=true;S.why='nincs kapcsolat'}}}
    S.done++;if(S.done%10===0||S.done===S.n)ui()}};
   S.pr=Promise.all([work(),work()]);await S.pr;HU.run=null;HU.last=S;
