@@ -3,6 +3,148 @@
 <meta name="color-scheme" content="dark"><meta name="theme-color" content="#02060c">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Fejlesztői mobil · VOLÁN Agglo Bp. - KT</title>
+<script id="k334perfjs">/*k334 teljesítmény (v3.34, 2026-12-24, Zoltán 1–5. javítás): közös időzítő-ütemező + MOL-kút közös rajzréteg. A legelső script, hogy minden későbbi setInterval ezen menjen át.
+ 1) A 200–2500 ms-os setInterval-ok egyetlen 250 ms-os ütemre kerülnek (azonos ütemben futnak = egy közös elrendezés-számítás), 8 ms-os szeletekben.
+    A csak-felület feladatok (UI): rejtett lapon, térképhúzás és kapszula-animáció alatt várnak; ha a felületen semmi sem változott, legfeljebb 2 mp-enként futnak.
+    Az óra, GPS, élő busz, nyomvonal, navigáció, mentés feladatai (nem UI) mindig futnak. */
+(function(){
+ if(window.K334P)return;
+ const W=window,oSI=W.setInterval,oCI=W.clearInterval,oCT=W.clearTimeout,now=()=>performance.now();
+ const SLOT=250,BUD=8,STALE=2000,HOLDMAX=10000;
+ const P=W.K334P={T:new Map(),drag:0,ver:1,runs:0,skip:0,held:0,slices:0};
+ const UI=/\b(fpPlace|fwEnsure|kclkFit|depInit|cngInit|cngHook|lyEnsure|ksMark|ibxJelSoon|ibxJelSet|dep9Mk|kov9Mark|mfbPlace|tt19|sblPlace|k27Place|k28Txt|k28Place|k28WSync|k28KfwClamp|k29SrvLed|k29UpdBox|k31Apply|k32Box|k32Tip|k32Sz|k33CngHook|k37Bind|k66Tick|k51Row|k77TileW|k77PlFix|k86wPlace|k88FixAll|dkDragOn|dkGuard|k9fTipDom|k68dAll|molInit|k89MolDraw|k75Ensure|k75Place|kbsTips|kbsPh|krmSync|kmpLay|kjtFit|ktopRun|ktpApply|kwhLay|k88zDraw|k22HookMap|k213Place|k214Place|k221Mark|k223Ui|k225Ui|k227LbBind|k229Lay|k229Btn|k229AlApply|k233CbFix|k234HevBtn|k239OpPlace|k244Tick|k246Tick|k246DrawInit|k266Tick|k268Tick|k270Tick|kauto|k252ui|k284vClean|k286Place|k290Place|k300TileSync|k304Sync|k305Sync|k307RailEyeSync|syncMavPl|k334Tick|selBtnUpd|kjRender|k281Sync|k284hSync)\b/;
+ /* ezek élő adatot / időt is írnak ki: húzás alatt várnak, de „nem változott” címén nem maradnak ki */
+ const LIVE=/\b(kjRender|k281Sync|k284hSync|k304Sync|k305Sync|k300TileSync|k66Tick|syncMavPl)\b/;
+ let seq=0x40000000,tm=0,q=null,last=-1,lastFleet=0;
+ const bump=()=>{P.ver++};P.bump=bump;
+ function busy(){
+  if(P.drag){if(now()-P.drag<HOLDMAX)return true;P.drag=0}
+  const a=W.K275A;return !!(a&&a.anim);
+ }
+ P.busy=busy;
+ function runQ(){
+  const t0=now(),b=busy();let n=0;P.slices++;
+  while(q&&q.length){
+   const t=q.shift();
+   if(P.T.get(t.id)!==t)continue;
+   if(t.ui){
+    if(b){t.wait=1;P.held++;continue}
+    if(t.quiet&&t.ver===P.ver&&now()-t.at<STALE){P.skip++;continue}
+   }
+   t.ver=P.ver;t.at=now();t.wait=0;P.runs++;
+   try{t.f.apply(W,t.a)}catch(e){W.setTimeout(()=>{throw e},0)}
+   if(++n&&now()-t0>BUD)break;
+  }
+  own();
+  if(q&&q.length)W.setTimeout(runQ,12);else q=null;
+ }
+ function tick(){
+  const s=Math.floor(Date.now()/SLOT);if(s===last)return;const step=last<0?1:Math.min(8,s-last);last=s;
+  try{if(typeof fleetCache!=='undefined'&&fleetCache&&fleetCache.t!==lastFleet){lastFleet=fleetCache.t;bump()}}catch(_){}
+  const hid=document.hidden,add=[];
+  for(const t of P.T.values()){
+   t.c-=step;
+   if(t.c>0&&!(t.wait&&!busy()))continue;
+   if(t.c<=0)t.c=t.k-(s%t.k);   /* közös fázis: az azonos periódusúak egy ütemben */
+   if(hid&&t.ui){t.wait=1;continue}
+   if(!(q&&q.indexOf(t)>=0))add.push(t);
+  }
+  if(!add.length)return;
+  if(q)q.push(...add);else{q=add;runQ()}
+ }
+ W.setInterval=function(f,d){
+  if(typeof f!=='function'||!(d>=200&&d<=2500))return oSI.apply(W,arguments);
+  const id=++seq,src=(f.name||'')+' '+Function.prototype.toString.call(f).slice(0,600),ui=UI.test(src);
+  /* 250 ms többszöröse; 300–400 → 500, 600–800 → 750, 1200 → 1250 */
+  const k=d<=250?1:Math.max(ui?2:1,Math.round(d/SLOT));
+  P.T.set(id,{id,f,a:Array.prototype.slice.call(arguments,2),d,k,c:k,ui,quiet:ui&&!LIVE.test(src),ver:0,at:-1e9,wait:0});
+  if(!tm)tm=oSI.call(W,tick,SLOT);
+  return id;
+ };
+ W.clearInterval=function(id){if(P.T.delete(id))return;return oCI.call(W,id)};
+ W.clearTimeout=function(id){if(P.T.delete(id))return;return oCT.call(W,id)};
+ /* „változott-e a felület”: bevitel, ablakméret, DOM-változás (a térkép-panelek és a puszta szövegcsere nem számít) */
+ const later=()=>{bump();W.setTimeout(bump,300);W.setTimeout(bump,900)};
+ ['pointerup','click','keyup','input','change','touchend','wheel'].forEach(e=>W.addEventListener(e,later,{capture:true,passive:true}));
+ ['scroll','transitionend','fullscreenchange'].forEach(e=>document.addEventListener(e,bump,{capture:true,passive:true}));
+ ['resize','orientationchange','pageshow','online','offline'].forEach(e=>W.addEventListener(e,later,{passive:true}));
+ document.addEventListener('visibilitychange',later);
+ function rel(R){
+  for(const r of R){const t=r.target;
+   if(r.type==='childList'){let el=false;for(const n of r.addedNodes)if(n.nodeType===1){el=true;break}if(!el)for(const n of r.removedNodes)if(n.nodeType===1){el=true;break}if(!el)continue}
+   if(t.closest&&t.closest('.leaflet-map-pane'))continue;
+   return true}
+  return false;
+ }
+ let seen=0,echo=false;
+ const mo=new MutationObserver(R=>{if(seen===P.ver)return;if(rel(R)){echo=false;bump();seen=P.ver}});
+ /* a feladatok saját írása: egyszer újrafuttat mindent (egymásra épülő elhelyezés), de nem tartja örökké ébren */
+ function own(){const R=mo.takeRecords();if(!R.length)return;if(rel(R)){if(!echo){echo=true;bump();seen=0}}else echo=false}
+ const arm=()=>mo.observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['class','style','hidden']});
+ if(document.body)arm();else document.addEventListener('DOMContentLoaded',arm);
+ oSI.call(W,()=>{seen=0;if(!P.runs)return;},1000);
+
+ /* 2) MOL-kutak: 14-es nagyítás alatt egyetlen közös rajzréteg (1 elem, nem 439 DIV; a <canvas> mérve minden képkockát terhelt, ezért a jelölők egy elem háttérképeiként rajzolódnak), 14-től csak a látható kivágat DOM-jelölői. Bökés / rámutatás: a kút jelölője arra az időre DOM-ba kerül,
+    így az infobox, a felirat és a gombok ugyanazok, mint eddig. */
+ const ZL=14,PAD=.35;let Host=null,img=null,imgOk=false;
+ function icon(cb){
+  if(img){if(!imgOk)img.addEventListener('load',cb,{once:true});return}
+  const w=document.querySelector('.mapwrap')||document.body,d=document.createElement('div');d.className='depmk molmk';d.style.cssText='position:absolute;visibility:hidden';
+  d.innerHTML='<span class="depdot moldot"></span>';w.appendChild(d);const m=/url\(["']?([^"')]+)/.exec(getComputedStyle(d.firstChild).backgroundImage||'');d.remove();
+  if(!m)return;img=new Image();img.onload=()=>{imgOk=true;cb()};img.src=m[1];document.documentElement.style.setProperty('--k334i','url("'+m[1]+'")');
+ }
+ function mkHost(){
+  Host=L.Layer.extend({
+   initialize:function(){this.M=[];this.D=new Set();this.V=[]},
+   getEvents:function(){const e={moveend:this.upd,zoomend:this.upd,resize:this.upd,viewreset:this.upd,rotate:this.rot,zoom:this.zm};if(this._map&&this._map.options.zoomAnimation||L.Browser.any3d)e.zoomanim=this.za;return e},
+   onAdd:function(m){
+    m._k334mol=this;const par=m._norotatePane||m.getPane('mapPane');
+    if(!m.getPane('k334pt')){const p=m.createPane('k334pt',par);p.style.zIndex=599;p.style.pointerEvents='none'}
+    const c=this.cv=document.createElement('div');c.className='k334pt leaflet-zoom-animated';c.style.cssText='position:absolute;left:0;top:0;pointer-events:none;transform-origin:0 0';m.getPane('k334pt').appendChild(c);
+    icon(()=>{if(this._map)this.upd()});this.upd();
+    if(W.matchMedia&&matchMedia('(hover:hover)').matches){let r=0;this.mm=e=>{if(r)return;r=requestAnimationFrame(()=>{r=0;this.hov(e)})};m.getContainer().addEventListener('mousemove',this.mm,{passive:true})}
+   },
+   onRemove:function(m){this.D.forEach(k=>m.removeLayer(k));this.D.clear();if(this.cv)this.cv.remove();this.cv=null;if(this.mm)m.getContainer().removeEventListener('mousemove',this.mm);if(m._k334mol===this)m._k334mol=null},
+   put:function(k){if(!this.D.has(k)){this.D.add(k);this._map.addLayer(k)}},
+   off:function(k){if(this.D.delete(k)&&this._map)this._map.removeLayer(k)},
+   open:function(k){try{return !!(k.isPopupOpen&&k.isPopupOpen())}catch(e){return false}},
+   upd:function(){
+    const m=this._map;if(!m||!m._loaded||!this.cv)return;const low=this.low=m.getZoom()<ZL,s=m.getSize(),px=Math.round(s.x*PAD),py=Math.round(s.y*PAD),v=[];
+    for(const k of this.M){const p=m.latLngToContainerPoint(k.getLatLng());if(p.x>-px-20&&p.y>-py-20&&p.x<s.x+px+20&&p.y<s.y+py+20)v.push([k,p])}
+    this.V=v;
+    if(low){this.D.forEach(k=>{if(!this.open(k))this.off(k)});this.draw(m,s,px,py)}
+    else{const S=new Set(v.map(x=>x[0]));this.D.forEach(k=>{if(!S.has(k)&&!this.open(k))this.off(k)});S.forEach(k=>this.put(k));this.cv.style.display='none'}
+   },
+   draw:function(m,s,px,py){
+    const c=this.cv,w=s.x+2*px,h=s.y+2*py,k=imgOk?this.V.slice().sort((a,b)=>b[1].y-a[1].y).map(a=>'var(--k334i) '+(Math.round(a[1].x)-14+px)+'px '+(Math.round(a[1].y)-9+py)+'px/28px 17px no-repeat').join(','):'';
+    if(c.style.width!==w+'px')c.style.width=w+'px';if(c.style.height!==h+'px')c.style.height=h+'px';if(this.bk!==k){this.bk=k;c.style.background=k}
+    this.C={c:m.getCenter(),z:m.getZoom(),h:L.point(s.x*.5+px,s.y*.5+py)};
+    const o=L.DomUtil.getPosition(m._mapPane)||L.point(0,0);L.DomUtil.setTransform(c,L.point(-px-o.x,-py-o.y),1);c.style.display='';
+   },
+   tr:function(ce,z){const m=this._map,C=this.C,c=this.cv;if(!c||!C||!this.low)return;if(Math.abs(m._bearing||0)>.001){c.style.display='none';return}
+    const s=m.getZoomScale(z,C.z);L.DomUtil.setTransform(c,C.h.multiplyBy(-s).add(m.project(C.c,z)).subtract(m._getNewPixelOrigin(ce,z)),s)},
+   za:function(e){this.tr(e.center,e.zoom)},
+   zm:function(){const m=this._map;if(m)this.tr(m.getCenter(),m.getZoom())},
+   rot:function(){if(this.low&&!this.rr)this.rr=requestAnimationFrame(()=>{this.rr=0;this.upd()})},
+   hit:function(e){const m=this._map;if(!m||!this.low)return null;const p=m.mouseEventToContainerPoint(e);let b=null,bd=1e9;
+    for(const a of this.V){const q=m.latLngToContainerPoint(a[0].getLatLng()),dx=p.x-q.x,dy=p.y-q.y;if(dx>=-20&&dx<=20&&dy>=-17&&dy<=16){const d=dx*dx+dy*dy;if(d<bd){bd=d;b=a[0]}}}return b},
+   free:function(t){return !(t&&t.closest&&t.closest('.leaflet-control,.leaflet-popup,.leaflet-tooltip,.leaflet-marker-icon'))},
+   hov:function(e){if(!this._map||!this.low)return;const t=e.target;if(this.hk&&this.hk._icon&&this.hk._icon.contains(t))return;
+    const k=this.free(t)&&!P.drag?this.hit(e):null;if(this.hk&&this.hk!==k&&!this.open(this.hk))this.off(this.hk);this.hk=k;if(k)this.put(k)}
+  });
+  const M=L.Map.prototype,o=M._findEventTargets;
+  M._findEventTargets=function(e,type){
+   const r=o.apply(this,arguments);
+   try{const H=this._k334mol;if(H&&H.low&&type==='click'&&!this._draggableMoved(this)&&H.free(e.target||e.srcElement)){const k=H.hit(e);if(k){H.put(k);return [k]}}}catch(_){}
+   return r};
+ }
+ P.mol=function(g,k){
+  if(!Host)mkHost();let h=g._k334h;if(!h){h=g._k334h=new Host()}
+  k.on('popupclose',()=>setTimeout(()=>{if(h.low&&!h.open(k)&&h.hk!==k)h.off(k)},0));h.M.push(k);
+ };
+ P.molDone=function(g){if(g._k334h)g.addLayer(g._k334h)};
+})();
+</script>
 <style>/* required styles */
 
 .leaflet-pane,
@@ -4244,13 +4386,13 @@ function ktcReq(r){return new Promise((a,b)=>{r.onsuccess=()=>a(r.result);r.oner
 async function ktcGet(u){const d=await ktcOpen();if(!d)return null;try{const tx=d.transaction(['m','b']);const m=await ktcReq(tx.objectStore('m').get(u));if(!m)return null;const b=await ktcReq(tx.objectStore('b').get(u));if(!b)return null;return {m,b}}catch(e){return null}}
 function ktcTouch(u){KTC.touch.set(u,Date.now());clearTimeout(KTC.tt);KTC.tt=setTimeout(ktcFlushTouch,1500)}
 async function ktcFlushTouch(){const d=KTC.db;if(!d||!KTC.touch.size)return;const T=KTC.touch;KTC.touch=new Map();try{const tx=d.transaction('m','readwrite'),st=tx.objectStore('m');for(const [u,a] of T){const g=st.get(u);g.onsuccess=()=>{const v=g.result;if(v){v.a=a;st.put(v)}}}}catch(e){}}
-async function ktcPut(u,blob){if(!ktTileCacheable(u)||!blob||!/^image\//.test(blob.type||'image/png'))return false;const d=await ktcOpen();if(!d)return false;
+async function ktcPut(u,blob,prot){if(!ktTileCacheable(u)||!blob||!/^image\//.test(blob.type||'image/png'))return false;const d=await ktcOpen();if(!d)return false;
  try{const tx=d.transaction(['m','b'],'readwrite'),ms=tx.objectStore('m'),old=await ktcReq(ms.get(u)),now=Date.now();
-  ms.put({u,t:now,a:now,s:blob.size});tx.objectStore('b').put(blob,u);await new Promise((a,b)=>{tx.oncomplete=a;tx.onerror=b;tx.onabort=b});
+  ms.put(Object.assign({u,t:now,a:now,s:blob.size},prot||(old&&old.p)?{p:1}:{}));tx.objectStore('b').put(blob,u);await new Promise((a,b)=>{tx.oncomplete=a;tx.onerror=b;tx.onabort=b});
   if(old){KTC.size+=blob.size-(old.s||0)}else{KTC.size+=blob.size;KTC.n++}}catch(e){return false}
  if(KTC.size>KTC.cap)await ktcEvict();ktcUiSoon();return true}
 async function ktcEvict(){const d=KTC.db;if(!d||KTC.ev)return;KTC.ev=true;await ktcFlushTouch();const goal=KTC.cap*0.9;
- try{const tx=d.transaction(['m','b'],'readwrite'),ms=tx.objectStore('m'),bs=tx.objectStore('b');await new Promise(res=>{const c=ms.index('a').openCursor();c.onsuccess=()=>{const x=c.result;if(!x||KTC.size<=goal)return res();
+ try{const tx=d.transaction(['m','b'],'readwrite'),ms=tx.objectStore('m'),bs=tx.objectStore('b');await new Promise(res=>{const c=ms.index('a').openCursor();c.onsuccess=()=>{const x=c.result;if(!x||KTC.size<=goal)return res();if(x.value.p){x.continue();return}/*k334: országos alap védett*/
    KTC.size-=x.value.s||0;KTC.n--;bs.delete(x.value.u);x.delete();x.continue()};c.onerror=res});await new Promise(a=>{tx.oncomplete=a;tx.onerror=a;tx.onabort=a})}catch(e){}
  KTC.ev=false;ktcUiSoon()}
 async function ktcClear(){const d=await ktcOpen();if(!d)return;try{const tx=d.transaction(['m','b'],'readwrite');tx.objectStore('m').clear();tx.objectStore('b').clear();await new Promise(a=>{tx.oncomplete=a;tx.onerror=a})}catch(e){}KTC.size=0;KTC.n=0;KTC.touch.clear();ktcUi()}
@@ -7369,7 +7511,7 @@ function depInit(){if(!focusMap||focusMap._ktDep)return;const g=L.layerGroup();f
  DEPOTS.forEach(([n,lat,lon])=>{const m=L.marker([lat,lon],{zIndexOffset:1100,keyboard:true,title:n,icon:L.divIcon({className:'depmk',iconSize:[0,0],html:'<span class="depdot" aria-hidden="true"></span>'})});
   m.bindPopup('<div class="deppop"><b>'+esc(n)+'</b>'+navHtml({lat,lon})+'</div>',{className:'deppopw',maxWidth:240,autoPan:true,closeButton:false});m.addTo(g)});
  g.addTo(focusMap);window._depN=DEPOTS.length}
-setInterval(()=>depInit(),1500);setTimeout(()=>depInit(),300);
+{let n=0;setInterval(()=>{if(!(typeof focusMap!=='undefined'&&focusMap&&focusMap._ktDep)||n++%4===0)depInit()},1500)}setTimeout(()=>depInit(),300);
 /* ===== v0.50b: alsó sáv (mini-sáv) és flotta-chipsor: lebegő, húzható ablakok (FW-kezelő, fw49 tároló) ===== */
 function fpEls(){const w=fwW();if(!w)return [];return [['fm',w.querySelector(':scope>#fmBar')],['ly',w.querySelector(':scope>#lyBar')],['dock',w.querySelector(':scope>.mdock')],['rt',w.querySelector(':scope>.rtchip')]].filter(x=>x[1])}
 function fpGrip(el,id){if(el.querySelector(':scope>.fwgrip'))return;const g=document.createElement('span');g.className='fwgrip';g.setAttribute('role','button');g.setAttribute('aria-label',(id==='fm'?'Flotta-sáv':id==='rt'?'Útvonal-chip':'Alsó sáv')+' mozgatása');g.title='Húzd: mozgatás';g.textContent='⠿';el.prepend(g)}
@@ -8164,7 +8306,7 @@ function cngInit(){if(!focusMap||focusMap._ktCng)return;const g=L.layerGroup();f
  CNGS.forEach(c=>{const m=L.marker([c.lat,c.lon],{zIndexOffset:1100,keyboard:true,title:c.n,icon:L.divIcon({className:'depmk cngmk',iconSize:[0,0],html:'<span class="depdot cngdot" aria-hidden="true"></span><span class="cngl"><b>CNG</b>'+esc(c.s.replace(/^CNG /,''))+'</span>'})});
   m.bindPopup('<div class="deppop cngpop"><b>'+esc(c.n)+'</b>'+navHtml({lat:c.lat,lon:c.lon,label:c.s})+'</div>',{className:'deppopw',maxWidth:240,autoPan:true,closeButton:false});m.addTo(g)});
  g.addTo(focusMap);window._cngN=CNGS.length}
-setInterval(()=>cngInit(),1500);setTimeout(()=>cngInit(),300);
+{let n=0;setInterval(()=>{if(!(typeof focusMap!=='undefined'&&focusMap&&focusMap._ktCng)||n++%4===2)cngInit()},1500)}setTimeout(()=>cngInit(),300);
 function cngNear(ll){let b=null,bd=1e18;CNGS.forEach(c=>{const d=L.latLng(ll).distanceTo([c.lat,c.lon]);if(d<bd){bd=d;b=c}});return b}
 async function cngGo(p,ci){const ll=wbPos(p);if(!ll)return;const c=(ci!=null&&CNGS[+ci])||cngNear(ll);if(document.body.dataset.sec!=='map'){try{showTab('map')}catch(e){}}
  const o={lat:ll.lat,lon:ll.lng,k:p},tok=++RTR.tok;try{focusMap.closePopup()}catch(e){}
@@ -16067,7 +16209,7 @@ function k89MolDraw(){const m=(typeof focusMap!=='undefined')?focusMap:null;if(!
   mk.bindPopup('<div class="deppop cngpop molpop"><b>'+ttl+'</b><span class="cnga">'+esc(c.z+' '+c.c+', '+c.a)+'</span>'+(truck?'<span class="cngn">magas nyomású kútoszlop</span>':'')+navHtml({lat:c.lat,lon:c.lon,label:'MOL '+nm})+'</div>',{className:'deppopw',maxWidth:240,autoPan:true,closeButton:false});
   const tg=on=>{try{if(mk._icon)mk._icon.classList.toggle('molon',on)}catch(e){}};
   mk.on('popupopen',()=>tg(true));mk.on('popupclose',()=>tg(false));mk.on('add',()=>tg(!!(mk.isPopupOpen&&mk.isPopupOpen())));
-  mk._k89=c;mk.addTo(g)});
+  mk._k89=c;K334P.mol(g,mk)});K334P.molDone(g);
  window._molN=K89MD.length;try{MOLT=K89MD}catch(e){}if(typeof K89SRC!=='undefined')window.MOLT_SRC=K89SRC;try{lyApply()}catch(e){}}
 molInit=function(){k89MolDraw()};
 (function k89boot(){try{k89MolDraw()}catch(e){} if(typeof focusMap==='undefined'||!focusMap||!focusMap._k89)setTimeout(k89boot,400)})();
@@ -17911,7 +18053,7 @@ k75St=(o=>function(k){const v=o.apply(this,arguments);if(v==='g'){LS.set('k75'+k
 lyApply=(o=>function(){if(LS.get('lyterm')==='g')LS.set('lyterm','a');return o.apply(this,arguments)})(lyApply);
 k78Cycle=(o=>function(r,k){['k75vs','k75vt','k75bs','lyterm'].forEach(x=>{if(LS.get(x)==='g')LS.set(x,'a')});return o.apply(this,arguments)})(k78Cycle);
 /* a „FULL” felirat CSS-szabályai törölve (a forrás- és a kapszula-másolat stíluslapokból is) */
-function k222NoFull(){let n=0;for(const sh of [...document.styleSheets]){let R;try{R=sh.cssRules}catch(e){continue}if(!R)continue;
+const K222S=new WeakSet();function k222NoFull(){let n=0;for(const sh of [...document.styleSheets]){if(K222S.has(sh))continue;K222S.add(sh);const ow=sh.ownerNode;if(ow&&ow.tagName==='STYLE'&&ow.textContent.indexOf('FULL')<0)continue;let R;try{R=sh.cssRules}catch(e){continue}if(!R)continue;
  for(let i=R.length-1;i>=0;i--){const r=R[i];if(r.style&&/^["']FULL["']$/.test(r.style.content||'')){try{sh.deleteRule(i);n++}catch(e){}}}}K222.nofull=(K222.nofull||0)+n;return n}
 k222NoFull();setTimeout(k222NoFull,0);setTimeout(k222NoFull,1500);setTimeout(k222NoFull,4000);
 new MutationObserver(()=>k222NoFull()).observe(document.head,{childList:true,subtree:true,characterData:true});
@@ -18755,7 +18897,7 @@ setTimeout(k231Go,0);setTimeout(k231Go,80);
 function k231SafeInset(){let e=document.getElementById('k231safe');if(!e){e=document.createElement('div');e.id='k231safe';e.setAttribute('aria-hidden','true');
  e.style.cssText='position:fixed;top:0;left:0;visibility:hidden;pointer-events:none;padding-top:env(safe-area-inset-top,0px);height:0;width:0';document.body.appendChild(e)}
  return parseFloat(getComputedStyle(e).paddingTop)||0}
-function k231CapTop(){const c=typeof k221Col==='function'?k221Col():document.querySelector('.kctl>.krmcol');if(!c)return;
+function k231CapTop(){if(typeof K275A!=='undefined'&&K275A&&K275A.anim)return;/*k334: a k275aFinish a végén meghívja*/const c=typeof k221Col==='function'?k221Col():document.querySelector('.kctl>.krmcol');if(!c)return;
  const map=c.closest('.mapwrap')||(c.closest('.leaflet-container')&&c.closest('.leaflet-container').parentElement);if(!map||!map.getClientRects().length)return;
  const mt=parseFloat(c.style.getPropertyValue('--k221mt'))||0,ay=(typeof KTP!=='undefined'&&KTP.ay)||0,r=c.getBoundingClientRect(),mr=map.getBoundingClientRect();
  const base=r.top-ay-mt,pad=8+k231SafeInset();
@@ -22843,14 +22985,11 @@ const K275ACSS=[
  'html body .kctl.k275anim>#k268lyw.k268lyw{padding:6px 0;border-bottom:1px solid rgba(0,229,255,.55);border-radius:29px}',
  'html body .kctl.k275anim>.krmcol{transition:clip-path '+K275A.DUR+'ms '+K275A.EASE+',opacity '+K275A.DUR+'ms '+K275A.EASE+'!important;clip-path:inset(0 -14px var(--k275h,0px) -14px)!important;opacity:0!important;pointer-events:none!important}',
  'html body .kctl.k275anim>.k221n{transition:opacity '+K275A.DUR+'ms '+K275A.EASE+'!important;opacity:0!important}',
- 'html body .kctl.k275anim>#k268lyw.k268lyw{transition:border-radius '+K275A.DUR+'ms '+K275A.EASE+',padding '+K275A.DUR+'ms '+K275A.EASE+'}',
  /*k278-2: kézi kinyitás – ugyanaz az animáció visszafelé*/
  'html body .kctl.k278oprep>.krmcol{transition:none!important;clip-path:inset(0 -14px var(--k275h,0px) -14px)!important;opacity:0!important}',
  'html body .kctl.k278oprep>.k221n{transition:none!important;opacity:0!important}',
- 'html body .kctl.k278oprep>#k268lyw.k268lyw{transition:none!important;padding:6px 0;border-bottom:1px solid rgba(0,229,255,.55);border-radius:29px}',
  'html body .kctl.k278open>.krmcol{transition:clip-path '+K275A.DUR+'ms '+K275A.EASE+',opacity '+K275A.DUR+'ms '+K275A.EASE+'!important;clip-path:inset(0 -14px 0 -14px)!important;opacity:1!important}',
  'html body .kctl.k278open>.k221n{transition:opacity '+K275A.DUR+'ms '+K275A.EASE+'!important}',
- 'html body .kctl.k278open>#k268lyw.k268lyw{transition:border-radius '+K275A.DUR+'ms '+K275A.EASE+',padding '+K275A.DUR+'ms '+K275A.EASE+'}',
  '.k275caprow{margin-top:10px}.k275caprow>label{display:block;margin-bottom:4px}.k275caprow>select{width:100%;box-sizing:border-box}'
 ].join('\n');
 (function(){if(document.getElementById('k275acss'))return;const s=document.createElement('style');s.id='k275acss';s.textContent=K275ACSS;document.head.appendChild(s)})();
@@ -38541,6 +38680,64 @@ html body .mapwrap .kjt[data-p^="T:V~"] .k333led .k333ledt{position:relative!imp
  K334.tick=tick;
  setInterval(()=>{if(!document.hidden)tick()},400);
  tick();
+})();
+</script>
+<style id="k334perfcss">
+/* k334 teljesítmény 4): a kapszula-keret alakja a mozgás elején vált (nincs padding / border-radius átmenet), csak a gombsor úszik; a rétegezés csak nyitás / zárás alatt */
+html body .kctl.k278oprep>.krmcol,html body .kctl.k278open>.krmcol,html body .kctl.k275anim>.krmcol{will-change:clip-path,opacity}
+/* 5) szalagfeliratok: csak látható csempén futnak */
+html body .mapwrap .kjt>.k334mqoff>.k281tr,html body .mapwrap .kjt>.k334mqoff>.k284tr,html body .mapwrap .kjt .k333led.k334mqoff>.k333ledt,
+html body.k334hid .mapwrap .kjt>*>.k281tr,html body.k334hid .mapwrap .kjt>*>.k284tr,html body.k334hid .mapwrap .kjt .k333ledt{animation-play-state:paused!important}
+#k334hu{margin-top:8px;padding-top:6px;border-top:1px dashed rgba(255,255,255,.18)}#k334hu .hidden{display:none}
+</style>
+<script id="k334perfjs2">/*k334 teljesítmény, 2. rész + 6) országos alap térkép gomb*/
+(function(){
+ const P=window.K334P;if(!P||P.t2)return;P.t2=1;
+ /* húzás-jelző: a közös ütemező a felület-feladatokat elhalasztja (dragstart → a tehetetlenségi mozgás vége) */
+ function hook(m){if(!m||m._k334d||!m.on)return;m._k334d=1;let t=0;
+  const end=()=>{clearTimeout(t);m._ktDragging=false;P.drag=0;P.bump()};
+  m.on('dragstart',()=>{clearTimeout(t);m._ktDragging=true;P.drag=performance.now()});
+  m.on('drag',()=>{if(P.drag)P.drag=performance.now()});
+  m.on('dragend',()=>{clearTimeout(t);t=setTimeout(end,1200)});
+  m.on('moveend',()=>{if(m._ktDragging&&!(m.dragging&&m.dragging.moving&&m.dragging.moving()))end()});
+  m.on('unload',end)}
+ const cull=()=>{try{const m=focusMap,s=m.getSize();[m._ktDep,m._ktCng].forEach(g=>{if(g&&m.hasLayer(g))g.eachLayer(k=>{const i=k._icon;if(!i)return;const p=m.latLngToContainerPoint(k.getLatLng()),o=p.x<-s.x-200||p.y<-s.y||p.x>2*s.x||p.y>2*s.y,v=o?'none':'';if(i.style.display!==v)i.style.display=v})})}catch(e){}};
+ L.Map.addInitHook(function(){hook(this)});
+ function hooks(){try{kmaps.forEach(hook)}catch(e){}try{if(focusMap){hook(focusMap);if(!focusMap._k334c){focusMap._k334c=1;focusMap.on('moveend zoomend',cull)}cull()}}catch(e){}}
+ /* szalagfelirat-figyelő */
+ const io=window.IntersectionObserver?new IntersectionObserver(E=>E.forEach(e=>e.target.classList.toggle('k334mqoff',!e.isIntersecting)),{threshold:0}):null,seen=new WeakSet();
+ function marq(){if(!io)return;document.querySelectorAll('.mapwrap .kjt>.k281led,.mapwrap .kjt>.k284led,.mapwrap .kjt>.k304led,.mapwrap .kjt .k333led').forEach(e=>{if(!seen.has(e)){seen.add(e);io.observe(e)}})}
+ const vis=()=>document.body.classList.toggle('k334hid',document.hidden);document.addEventListener('visibilitychange',vis);vis();
+ function k334Tick(){hooks();marq();huUi()}
+ P.marq=marq;
+
+ /* 6) Magyarország alap térkép (z8–12) egy gombbal a térkép-tárba, védett (p:1) jelöléssel. NINCS automatikus indítás. Forrás: URL (később saját szerverre cserélhető). */
+ const HU=P.HU={URL:'https://tile.openstreetmap.de/{z}/{x}/{y}.png',b:{n:48.59,s:45.74,w:16.11,e:22.90},z0:8,z1:12,run:null};
+ HU.list=function(){const R=[];for(let z=HU.z0;z<=HU.z1;z++){const a=k233T(HU.b.n,HU.b.w,z),c=k233T(HU.b.s,HU.b.e,z);for(let x=a[0];x<=c[0];x++)for(let y=a[1];y<=c[1];y++)R.push(HU.URL.replace('{z}',z).replace('{x}',x).replace('{y}',y))}return R};
+ const el=i=>document.getElementById(i);
+ function show(){const r=HU.run,d=LS.get('k334hu')==='1',a=el('k334huB'),s=el('k334huS');if(!a)return;a.classList.toggle('hidden',!!r||d);s.classList.toggle('hidden',!r);const p=el('k334huP');if(d&&!r&&p.textContent.indexOf('✓')!==0)p.textContent='✓ Országos alap térkép megvan'}
+ async function protect(d,u){try{const tx=d.transaction('m','readwrite'),st=tx.objectStore('m'),v=await ktcReq(st.get(u));if(v&&!v.p){v.p=1;st.put(v)}}catch(e){}}
+ HU.start=async function(){
+  if(HU.run)return HU.run.pr;const U=HU.list(),S=HU.run={n:U.length,i:0,done:0,nw:0,old:0,err:0,row:0,stop:false,why:''},p=el('k334huP');
+  const ui=()=>{if(p)p.textContent=S.done+' / '+S.n+' csempe · '+Math.floor(S.done*100/S.n)+'%'};show();ui();
+  const d=await ktcOpen();let have=new Map();
+  if(!d){S.stop=true;S.why='a böngésző tárolója nem elérhető'}
+  else try{const tx=d.transaction('m');have=new Map((await ktcReq(tx.objectStore('m').getAll())).map(v=>[v.u,v.p]))}catch(e){}
+  const work=async()=>{while(!S.stop&&S.i<U.length){const u=U[S.i++];
+   if(have.has(u)){if(!have.get(u))await protect(d,u);S.old++}
+   else{try{const b=await ktcNet(u);if(!await ktcPut(u,b,1))throw new Error('tár');S.nw++;S.row=0}
+    catch(e){S.err++;S.row++;const m=String(e&&e.message||e);if(/HTTP (403|429)/.test(m)){S.stop=true;S.why='a térképszerver korlátozta a letöltést'}else if(m==='tár'&&S.row>=4){S.stop=true;S.why='nem fér a tárba'}else if(S.row>=8){S.stop=true;S.why='nincs kapcsolat'}}}
+   S.done++;if(S.done%10===0||S.done===S.n)ui()}};
+  S.pr=Promise.all([work(),work()]);await S.pr;HU.run=null;HU.last=S;
+  if(!S.stop&&!S.err){LS.set('k334hu','1');if(p)p.textContent='✓ Országos alap térkép megvan'}
+  else if(p)p.textContent=(S.why?'Megállt ('+S.why+')':S.stop?'Megállítva':S.err+' csempe hiányzik')+': '+(S.nw+S.old)+' / '+S.n+'. Újra megnyomva innen folytatja.';
+  show();try{ktcUi()}catch(e){}};
+ function huUi(){
+  const o=el('k233off');if(!o)return;
+  if(!el('k334hu')){const n=document.createElement('div');n.id='k334hu';n.innerHTML='<div class="k233or"><button type="button" id="k334huB" class="btn small">⬇ Országos alap térkép (z8–12)</button><button type="button" id="k334huS" class="btn small hidden">■ Megállítás</button><span id="k334huP" class="mono small" aria-live="polite"></span></div>';
+   o.appendChild(n);el('k334huB').addEventListener('click',e=>{e.preventDefault();HU.start()});el('k334huS').addEventListener('click',e=>{e.preventDefault();if(HU.run)HU.run.stop=true});show()}}
+ try{ktcClear=(f=>async function(){if(HU.run)HU.run.stop=true;const r=await f.apply(this,arguments);LS.set('k334hu','');const p=el('k334huP');if(p)p.textContent='';show();return r})(ktcClear)}catch(e){}
+ k334Tick();setInterval(k334Tick,1000);
 })();
 </script>
 </body></html>
