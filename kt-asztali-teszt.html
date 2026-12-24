@@ -14990,7 +14990,7 @@ rtrGo=(o=>async function(a){
    B) Pótlóbusz-útvonal: a kiválasztott vonat megállóin sorban, a meglévő Valhalla buszos tervezővel, „Menetrendi busz” módban (3,5 t, a v1.73 szerint).
       Minden megálló a legközelebbi buszjárható útra illesztve (Valhalla /locate, 1000 m-en belül); ami így nem illeszthető, megjelölve (piros ✕).
       A megállóknál a vonat menetrendi ideje. Nincs OSRM (autós) tartalék. */
-const K76={layer:null,trip:null,pot:null,tok:0,CUT:1000,CH:20,res:null};
+const K76={layer:null,trip:null,pot:null,tok:0,CUT:1000,CH:10,res:null};
 function k76T(s){if(s==null||s==='')return '';s=((s%86400)+86400)%86400;const h=Math.floor(s/3600),m=Math.floor(s/60)%60;return (h<10?'0':'')+h+':'+(m<10?'0':'')+m}
 function k76Ymd(){}
 function k76Dec5(s){const o=[];let i=0,la=0,lo=0;while(i<(s||'').length){for(const k of [0,1]){let b,sh=0,r=0;do{b=s.charCodeAt(i++)-63;r|=(b&31)<<sh;sh+=5}while(b>=32);const d=(r&1)?~(r>>1):(r>>1);if(k===0)la+=d;else lo+=d}o.push([la/1e5,lo/1e5])}return o}
