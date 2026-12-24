@@ -38676,10 +38676,126 @@ html body .mapwrap .kjt[data-p^="T:V~"] .k333led .k333ledt{position:relative!imp
   }catch(_){}
  }
  K334.eqWidth=k334EqWidth;
- function tick(){k334StopTiles();decorateSlider();moveKov();k334Restyle();k334EqWidth()}
+ /* ================= KKMD-370 (2026-12-24, Zoltán): állomáscsempe (T:S~MAV:) kék LED szalag = a következő induló vonat =================
+    A szalag külső kinézete (keret, méret, szín, animáció, raszter) változatlan; csak a szöveg és annak automatikus frissítése változik.
+    Szöveg = a vasútállomás ablak indulási sorának látható mezői balról jobbra: [vonalcsip k333ln] [vonatszám k333num] [idő twt] [reláció twd = induló – cél],
+    ugyanabból az adatból (k89vTrains) és ugyanazzal az összeállítással, mint a k89vHtml vonat-sorai. „Elmúlt” = ugyanaz, mint az ablak .past jelölése: sec < k230Now().
+    Csak az egyetlen soron következő vonat; ha a mai indulások elfogytak: „Nincs több mai indulás”. Betöltés / hiba alatt a korábbi szalagszöveg marad.
+    Frissítés: a meglévő k304RenderStopTile után (így nincs villogás) + a meglévő 400 ms-os k334 tick (K334P ütemező), új időzítő nélkül. */
+ const LEDN={c:{},busy:{},req:0};
+ function ledSplitLab(lbl){
+  const s=String(lbl||'').trim();
+  if(!s)return ['',''];
+  let m=/^(.*?)\s*·\s*(\S+)$/.exec(s);
+  if(m)return [m[1].trim(),m[2].trim()];
+  m=/^([A-Za-zÁÉÍÓÖŐÚÜŰ]+\d*[A-Za-z]?)\s+(\d{2,5})$/.exec(s);
+  if(m)return [m[1].trim(),m[2].trim()];
+  if(/^\d{2,5}$/.test(s))return ['',s];
+  return [s,''];
+ }
+ function ledRowTxt(r){
+  const fr=String(r.from||'').trim(),to=String(r.dir||'').trim();
+  const dir=fr&&to&&fr!==to?(fr+' – '+to):(to||fr);
+  const ln=ledSplitLab(r.label||'');
+  return [ln[0],ln[1],String(r.hm||'').trim(),dir].filter(Boolean).join(' ');
+ }
+ function ledToday(){try{return typeof k76Today==='function'?String(k76Today()):''}catch(e){return ''}}
+ function ledNow(){return typeof k230Now==='function'?k230Now():(typeof nowS==='function'?nowS():Date.now()/1000)}
+ function ledReq(st){
+  const key=String(st.mav||'');
+  if(!key||typeof k89vTrains!=='function'||LEDN.busy[key])return;
+  const y=ledToday(),c=LEDN.c[key],now=Date.now();
+  if(c&&c.ymd===y&&now-c.at<10*60000)return;          /* mai lista megvan, 10 percen belül nem kérjük újra */
+  if(c&&c.err&&now-c.at<30000)return;                  /* hiba után legfeljebb 30 mp-enként újra */
+  LEDN.busy[key]=1;LEDN.req++;
+  const nm=String(st.n||st.mav||'').replace(/\s+vasútállomás$/,'');
+  Promise.resolve().then(()=>k89vTrains(nm,+st.lat,+st.lon)).then(rows=>{
+   LEDN.busy[key]=0;
+   if(!rows||rows.err){LEDN.c[key]=Object.assign({},c||{}, {err:1,at:Date.now()});return}
+   const list=rows.filter(r=>r&&r.kind==='vonat').map(r=>({sec:Math.round((+r.t||0)/1000),ymd:String(r.ymd||''),txt:ledRowTxt(r)})).sort((a,b)=>a.sec-b.sec);
+   const ry=list.length&&list[0].ymd?list[0].ymd.replace(/-/g,''):y;
+   LEDN.c[key]={rows:list,ymd:ry||y,at:Date.now(),err:0};
+   ledNextAll();
+  }).catch(()=>{LEDN.busy[key]=0;LEDN.c[key]=Object.assign({},c||{},{err:1,at:Date.now()})});
+ }
+ function ledNextTxt(st){
+  const c=LEDN.c[String(st.mav||'')];
+  if(!c||!c.rows)return null;
+  const y=ledToday();
+  if(y&&c.ymd&&c.ymd!==y)return null;
+  const n=ledNow();
+  const nx=c.rows.find(r=>r.sec>=n);
+  if(!nx)return 'Nincs több mai indulás';
+  return nx.txt||null;
+ }
+ function ledOne(el){
+  if(!el||el.classList.contains('kjtmin'))return;
+  const p=String(el.getAttribute('data-p')||'');
+  if(p.indexOf('T:S~')!==0)return;
+  const st=typeof k51St==='function'?k51St(p):null;
+  if(!st||!st.mav)return;                              /* busz / villamos / egyéb megálló: változatlan */
+  ledReq(st);
+  const txt=ledNextTxt(st);
+  if(!txt)return;
+  const led=el.querySelector(':scope>.k304led');
+  if(led&&led.dataset.txt===txt)return;
+  const setLed=typeof window.__k307SetLed==='function'?window.__k307SetLed:(typeof k304SetLed==='function'?k304SetLed:null);
+  if(setLed)setLed(el,p,txt,'k304sled');
+ }
+ function ledNextAll(){
+  try{document.querySelectorAll('.mapwrap .kjt[data-p^="T:S~"]').forEach(ledOne)}catch(_){}
+ }
+ /* a megálló-csempe renderelője a k304js zárt hatókörében van; a globális __k307SetLed-en át írja a szalagot → ezt burkoljuk,
+    így a szinkron ugyanabban a lépésben már a következő induló szövegét írja (nincs visszaírás / villogás) */
+ if(typeof window.__k307SetLed==='function'&&!window.__k307SetLed.__k370){
+  const _s370=window.__k307SetLed;
+  const w370=function(el,key,txt,extraCls){
+   try{
+    if(el&&el.getAttribute&&String(el.getAttribute('data-p')||'').indexOf('T:S~')===0&&!el.classList.contains('kjtmin')){
+     const p=String(el.getAttribute('data-p')||'');
+     const st=typeof k51St==='function'?k51St(p):null;
+     if(st&&st.mav){ledReq(st);const nt=ledNextTxt(st);if(nt)txt=nt}
+    }
+   }catch(_){}
+   return _s370.call(this,el,key,txt,extraCls);
+  };
+  w370.__k370=1;window.__k307SetLed=w370;
+  try{if(window.__k307&&window.__k307.setLed===_s370)window.__k307.setLed=w370}catch(_){}
+ }
+ K334.led={S:LEDN,all:ledNextAll,txt:ledNextTxt,row:ledRowTxt};
+
+ function tick(){k334StopTiles();decorateSlider();moveKov();k334Restyle();k334EqWidth();ledNextAll()}
  K334.tick=tick;
  setInterval(()=>{if(!document.hidden)tick()},400);
  tick();
+})();
+</script>
+<style id="k371css">
+/* KKMD-371: Saját helyek – K75.Z (14) alatt a zöld csillag helyett neon UV-zöld pont, a csillag színével (#2ee86a), sötét körvonallal (#06140a) és ragyogással */
+.leaflet-marker-icon.k290i.k290ip .k290s{display:flex;align-items:center;justify-content:center;width:22px;height:22px}
+.leaflet-marker-icon.k290i .k290dot{display:block;width:12px;height:12px;border-radius:50%;box-sizing:border-box;background:#2ee86a;border:1.5px solid #06140a;box-shadow:0 0 4px 1px #2ee86a,0 0 10px 3px rgba(46,232,106,.85),0 1px 2px rgba(0,0,0,.9)}
+</style>
+<script id="k371js">
+/* KKMD-371 (Zoltán 2026-12-24): a Saját helyek (zöld csillag) a pályaudvarok közelítési szabályát kapják.
+   Pályaudvarok: MÁV [PU] minden nagyításon látszik (k248Show: k246Is → true), Volán BPU alapból BE (k272Bpu) → minden nagyításon.
+   Eddig: K75.Z (14) alatt semmi. Most: minden nagyításon látszik; K75.Z alatt neon UV-zöld pont, K75.Z-től a meglévő zöld csillag;
+   a név továbbra is K287.IBZ (17)-től. Bökés / kis ablak / törlés / ki-be kapcsolás változatlan. */
+(function(){
+ if(typeof k290Draw!=='function'||k290Draw.__k371)return;
+ function starZ(){try{return typeof K75!=='undefined'&&isFinite(K75.Z)?K75.Z:14}catch(e){return 14}}
+ const f=function(){
+  const m=(typeof focusMap!=='undefined')?focusMap:null;if(!m||typeof L==='undefined'||!m.addLayer)return;
+  if(!m._k290){m._k290=1;m.on('zoomend',()=>{try{k290Draw()}catch(e){}})}
+  if(!K290.L||!m.hasLayer(K290.L)){K290.L=L.layerGroup().addTo(m);K290.sig=''}
+  const z=m.getZoom(),on=k290On(),a=on?k290Ld():[],dot=z<starZ(),lab=!dot&&z>=k290ZL();
+  const sig=on+'|'+a.length+'|'+lab+'|'+(dot?1:0)+'|'+JSON.stringify(a);if(sig===K290.sig)return;K290.sig=sig;
+  K290.L.clearLayers();
+  a.forEach(x=>{const mk=L.marker([+x.lat,+x.lon],{icon:L.divIcon({className:'k290i'+(lab?' k290il':'')+(dot?' k290ip':''),html:dot?'<span class="k290s"><i class="k290dot" aria-hidden="true"></i></span>':'<span class="k290s">'+K290STAR('#2ee86a')+'</span>'+(lab?'<b class="k290n">'+esc(x.n)+'</b>':''),iconSize:[22,22],iconAnchor:[11,11]}),
+    keyboard:false,bubblingMouseEvents:false,title:x.n,zIndexOffset:450});
+   mk._k290=x.id;mk.on('click',ev=>{try{const oe=ev.originalEvent;if(oe){oe.stopPropagation&&oe.stopPropagation()}}catch(e){}setTimeout(()=>k290Win(x.id),0)});K290.L.addLayer(mk)});
+  K290.n=a.length;window.__k290draw=(window.__k290draw||0)+1};
+ f.__k371=1;k290Draw=f;
+ try{K290.sig='';k290Draw()}catch(e){}
 })();
 </script>
 <style id="k334perfcss">
