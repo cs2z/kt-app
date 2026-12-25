@@ -39005,15 +39005,25 @@ html body.k334hid .mapwrap .kjt>*>.k281tr,html body.k334hid .mapwrap .kjt>*>.k28
 .leaflet-container.k334ml-on>.leaflet-map-pane .leaflet-tile-pane *{visibility:hidden!important}
 .k334ml3drow{margin-top:8px}.k334ml3drow .k334mlst{display:block;margin-top:3px}
 .k334ml3drow input:disabled+b{opacity:.55}
+/*k334attr (v3.34, 3. hét): vektoros háttérnél a jobb alsó attribúció-sáv helyett apró, összecsukott © gomb; koppintásra nyílik a forrásmegjelölés */
+.leaflet-control-attribution.k334attr{background:transparent!important;padding:0 3px 3px 0!important;display:flex;align-items:flex-end;justify-content:flex-end;gap:4px;line-height:1;max-width:calc(100vw - 12px)}
+.leaflet-control-attribution.k334attr .k334attrbtn{flex:0 0 auto;width:20px;height:20px;min-width:20px;padding:0;margin:0;border-radius:50%;border:1px solid rgba(0,0,0,.22);background:rgba(255,255,255,.62);color:#333;font:600 12px/18px system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;text-align:center;cursor:pointer;box-shadow:0 0 3px rgba(0,0,0,.18);-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.leaflet-control-attribution.k334attr .k334attrbtn:focus-visible{outline:2px solid #2a7fff;outline-offset:1px}
+.leaflet-control-attribution.k334attr .k334attrbox{display:none;max-width:calc(100vw - 44px);white-space:nowrap;padding:4px 8px;border-radius:6px;background:rgba(255,255,255,.92);color:#222;font:11px/1.35 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;box-shadow:0 1px 4px rgba(0,0,0,.25);text-align:left}
+.leaflet-control-attribution.k334attr.k334attr-open .k334attrbox{display:block}
+.leaflet-control-attribution.k334attr .k334attrbox a{color:#1a5fb4;text-decoration:underline}
+body.mbdark .leaflet-control-attribution.k334attr .k334attrbtn{background:rgba(22,26,34,.72);color:#e6ecf5;border-color:rgba(255,255,255,.28);box-shadow:0 0 3px rgba(0,0,0,.5)}
+body.mbdark .leaflet-control-attribution.k334attr .k334attrbox{background:rgba(20,24,32,.92);color:#e6ecf5;box-shadow:0 1px 4px rgba(0,0,0,.6)}
+body.mbdark .leaflet-control-attribution.k334attr .k334attrbox a{color:#8ec8ff}
 </style>
 <script id="k334mljs">/*k334ml (v3.34, 2026-12-24): Saját vektoros (PMTiles) háttértérkép – MapLibre GL 6.23.1 + pmtiles, saját KT VPS-ről (nincs külső CDN)*/
 (function(){
 'use strict';
-const BASE='https://185-208-226-186.sslip.io/maps/';
+let BASE='https://185-208-226-186.sslip.io/maps/';try{const q=new URLSearchParams(location.search).get('ktmaps');if(q&&/^https?:\/\//.test(q))BASE=q.replace(/\/?$/,'/')}catch(e){}/*k334off: csak teszthez, ?ktmaps= helyi tükör*/
 const LIB={css:BASE+'lib/maplibre-gl.css',ml:BASE+'lib/maplibre-gl.js',pm:BASE+'lib/pmtiles.js',worker:BASE+'lib/maplibre-gl-worker.mjs'};
 const STYLE={day:BASE+'style-day.json',night:BASE+'style-night.json'};
 const PITCH3D=52,KEY_BG='mapbg',KEY_3D='map3d',VAL='vec';
-const KML={want:false,on:false,gl:null,m:null,pane:null,box:null,inner:null,style:'',loading:null,failed:'',pitch:0,pitchT:null,raf:0,n:{sync:0,style:0},libs:null,proto:false,obs:null,uiT:0};
+const KML={BASE,want:false,on:false,gl:null,m:null,pane:null,box:null,inner:null,style:'',loading:null,failed:'',pitch:0,pitchT:null,raf:0,n:{sync:0,style:0},libs:null,proto:false,obs:null,uiT:0};
 window.K334ML=KML;
 const mapOk=()=>{try{return (typeof focusMap!=='undefined'&&focusMap&&focusMap.getPane)?focusMap:null}catch(e){return null}};
 const lsGet=k=>{try{return LS.get(k)}catch(e){return null}};
@@ -39026,10 +39036,15 @@ KML.webglOk=webglOk;
 function loadScript(src,test){return new Promise((res,rej)=>{if(test())return res();const s=document.createElement('script');s.src=src;s.async=true;s.onload=()=>test()?res():rej(new Error('nem futott le: '+src));s.onerror=()=>{try{s.remove()}catch(e){}rej(new Error('nem tölthető: '+src))};document.head.appendChild(s)})}
 function loadCss(href){return new Promise(res=>{if(document.querySelector('link[data-k334ml]'))return res();const l=document.createElement('link');l.rel='stylesheet';l.href=href;l.dataset.k334ml='1';l.onload=()=>res();l.onerror=()=>res();document.head.appendChild(l);setTimeout(res,8000)})}
 function loadLibs(){if(KML.libs)return KML.libs;
- KML.libs=(async()=>{await loadCss(LIB.css);
-  await Promise.all([loadScript(LIB.pm,()=>typeof window.pmtiles!=='undefined'&&!!window.pmtiles.Protocol),loadScript(LIB.ml,()=>typeof window.maplibregl!=='undefined'&&!!window.maplibregl.Map)]);
-  if(!KML.proto){try{maplibregl.setWorkerUrl(LIB.worker)}catch(e){}
-   const pr=new window.pmtiles.Protocol();maplibregl.addProtocol('pmtiles',pr.tile);KML.proto=true}
+ const OFF=()=>window.K334OFF||null;
+ KML.libs=(async()=>{
+  if(OFF()&&typeof K334OFF.loadLibs==='function'){try{await K334OFF.ready}catch(e){}await K334OFF.loadLibs()}
+  else{await loadCss(LIB.css);
+  await Promise.all([loadScript(LIB.pm,()=>typeof window.pmtiles!=='undefined'&&!!window.pmtiles.Protocol),loadScript(LIB.ml,()=>typeof window.maplibregl!=='undefined'&&!!window.maplibregl.Map)])}
+  if(!KML.proto){try{maplibregl.setWorkerUrl((OFF()&&K334OFF.workerUrl&&K334OFF.workerUrl())||LIB.worker)}catch(e){}
+   const pr=new window.pmtiles.Protocol();maplibregl.addProtocol('pmtiles',(OFF()&&K334OFF.wrapProtocol)?K334OFF.wrapProtocol(pr):pr.tile.bind(pr));
+   try{if(OFF()&&K334OFF.registerGlyphProtocol)K334OFF.registerGlyphProtocol()}catch(e){}
+   KML.proto=true}
   return true})();
  KML.libs.catch(()=>{KML.libs=null});
  return KML.libs}
@@ -39053,9 +39068,12 @@ function sched(){if(KML.raf)return;KML.raf=requestAnimationFrame(()=>{KML.raf=0;
 function apply3dBuildings(){const gl=KML.gl;if(!gl)return;try{if(gl.getLayer('buildings-3d')){const v=(KML.on&&KML.want3d())?'visible':'none';
    /*k334perf3: csak ha tényleg változik – a setLayoutProperty azonos értékkel is újrarajzolást kér (a 700 ms-os k268Tick így álló térképnél is folyamatosan újrarajzoltatta a vektortérképet) */
    if(gl.getLayoutProperty('buildings-3d','visibility')!==v)gl.setLayoutProperty('buildings-3d','visibility',v)}}catch(e){}}
+async function styleFor(t){try{if(window.K334OFF&&K334OFF.styleFor)return await K334OFF.styleFor(t,STYLE[t])}catch(e){}return STYLE[t]}
+KML.styleFor=styleFor;
 function applyTheme(){const gl=KML.gl;if(!gl)return;const t=KML.theme();if(t===KML.style)return;KML.style=t;KML.n.style++;
- try{gl.setStyle(STYLE[t],{diff:false})}catch(e){}}
+ styleFor(t).then(st=>{try{if(KML.gl===gl&&KML.style===t)gl.setStyle(st,{diff:false})}catch(e){}})}
 KML.applyTheme=applyTheme;
+KML.reloadStyle=function(){const gl=KML.gl;if(!gl)return;const t=KML.theme();KML.style=t;styleFor(t).then(st=>{try{if(KML.gl===gl)gl.setStyle(st,{diff:false})}catch(e){}}).catch(()=>{})};
 function setPitch(target,animate){const gl=KML.gl;KML.pitchT&&clearInterval(KML.pitchT);KML.pitchT=null;
  const m=KML.m;if(!gl){KML.pitch=target;return}
  if(!animate||Math.abs(KML.pitch-target)<0.1){KML.pitch=target;place(m);KML.sync();return}
@@ -39085,7 +39103,8 @@ async function enable(){const m=mapOk();if(!m){setTimeout(()=>{try{apply()}catch
   if(KML.pane)KML.pane.style.display='';
   if(!KML.gl){
    place(m);const c=m.getCenter();KML.style=KML.theme();
-   const gl=new maplibregl.Map({container:KML.inner,style:STYLE[KML.style],center:[c.lng,c.lat],zoom:m.getZoom()-1,bearing:-((m.getBearing&&m.getBearing())||0),
+   const st0=await styleFor(KML.style);if(!KML.selected())return;
+   const gl=new maplibregl.Map({container:KML.inner,style:st0,center:[c.lng,c.lat],zoom:m.getZoom()-1,bearing:-((m.getBearing&&m.getBearing())||0),
      interactive:false,attributionControl:false,fadeDuration:0,maxPitch:85,pitchWithRotate:false,canvasContextAttributes:{antialias:true,preserveDrawingBuffer:true}});
    KML.gl=gl;window.__k334mlMap=gl;
    gl.on('style.load',()=>{apply3dBuildings()});
@@ -39112,14 +39131,32 @@ function apply(){const sel=KML.selected();
  if(sel&&!(KML.failed&&KML.failedSel===VAL)){if(KML.pane)KML.pane.style.display='';enable()}
  else disable()}
 KML.apply=apply;
-/* --- jobb alsó attribúció: Saját vektoros (PMTiles) háttérnél „© OpenStreetMap · KT PMTiles” --- */
-const ATTR_VEC='© OpenStreetMap · KT PMTiles';
+/* --- jobb alsó attribúció: Saját vektoros (PMTiles) háttérnél apró, összecsukott © gomb; koppintásra a forrásmegjelölés (OSM / műhold / ÖPNV: változatlan) --- */
+const ATTR_VEC='© OpenStreetMap · KT PMTiles';/* korábbi sáv szövege – csak felismeréshez */
+const ATTR_NOTICE='Önálló vektoros térképalkalmazás · Térképadatok: © OpenStreetMap';
+const ATTR_HTML='<div class="k334attrbox" role="note">Önálló vektoros térképalkalmazás · Térképadatok: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></div><button type="button" class="k334attrbtn" aria-label="Térkép forrása" aria-expanded="false" title="Térkép forrása">©</button>';
 const norm=s=>String(s||'').replace(/\s+/g,' ').trim();
+function attrSetOpen(el,open){el.classList.toggle('k334attr-open',!!open);const b=el.querySelector('.k334attrbtn');if(b)b.setAttribute('aria-expanded',open?'true':'false')}
 function attrSync(){try{document.querySelectorAll('.leaflet-control-attribution').forEach(el=>{
-  if(KML.on){const tx=norm(el.textContent);
-   if(tx!==ATTR_VEC){el.dataset.k334oa=el.innerHTML;el.textContent=ATTR_VEC}}
-  else if(el.dataset.k334oa!==undefined){el.innerHTML=el.dataset.k334oa;delete el.dataset.k334oa}})}catch(e){}}
-KML.attrSync=attrSync;
+  if(KML.on){
+   if(!el.classList.contains('k334attr')||!el.querySelector(':scope>.k334attrbtn')){
+    if(el.dataset.k334oa===undefined&&!el.querySelector('.k334attrbtn'))el.dataset.k334oa=el.innerHTML;
+    const was=el.classList.contains('k334attr-open');
+    el.classList.add('k334attr');el.innerHTML=ATTR_HTML;attrSetOpen(el,was)}}
+  else if(el.classList.contains('k334attr')||el.dataset.k334oa!==undefined){
+   if(el.dataset.k334oa!==undefined){el.innerHTML=el.dataset.k334oa;delete el.dataset.k334oa}
+   el.classList.remove('k334attr','k334attr-open')}})}catch(e){}}
+KML.attrSync=attrSync;KML.attrNotice=ATTR_NOTICE;
+/* © gomb: nyit / zár; a térképre (bárhova máshova) koppintva visszacsukódik */
+document.addEventListener('click',e=>{try{const t=e.target;if(!t||!t.closest)return;
+ const btn=t.closest('.k334attrbtn');
+ if(btn){const el=btn.closest('.leaflet-control-attribution');if(el&&el.classList.contains('k334attr')){e.preventDefault();e.stopPropagation();attrSetOpen(el,!el.classList.contains('k334attr-open'))}return}
+ if(t.closest('.k334attrbox'))return;
+ document.querySelectorAll('.leaflet-control-attribution.k334attr-open').forEach(el=>attrSetOpen(el,false))}catch(_){}},true);
+/* ha a Leaflet újraírja az attribúciót, a © gomb azonnal visszakerül (nem vár az 1,5 mp-es ütemre) */
+/* a Leaflet rétegváltáskor (layeradd, pl. domborzat) újraírja az attribúciót: vektoros módban a © gomb rögtön visszakerüljön */
+try{const attrObs=new MutationObserver(()=>{if(!KML.on)return;const bad=[...document.querySelectorAll('.leaflet-control-attribution')].some(el=>!el.classList.contains('k334attr')||!el.querySelector(':scope>.k334attrbtn'));if(bad)attrSync()});
+ attrObs.observe(document.documentElement,{childList:true,subtree:true,characterData:true})}catch(e){}
 /* --- Beállítás → Térkép → Háttértérkép: új „Saját vektoros (PMTiles)” lehetőség + 3D kapcsoló --- */
 function ui(){const s=document.getElementById('k268bgSel');if(!s)return;
  if(!s.querySelector('option[value="'+VAL+'"]')){const o=document.createElement('option');o.value=VAL;o.textContent='Saját vektoros (PMTiles) – saját szerver, natív nappali / éjszakai';s.appendChild(o)}
@@ -39146,6 +39183,334 @@ document.addEventListener('change',e=>{if(e.target&&e.target.id==='k268bgSel'){K
 /* indulás + biztonsági ütem: a kiválasztás követése (pl. másik térkép-példány, beállítás-visszatöltés) */
 [0,400,1200,3000].forEach(d=>setTimeout(()=>{try{hook();ui();apply()}catch(e){}},d));
 setInterval(()=>{try{hook();const sel=KML.selected();if(sel!==KML.on&&!(sel&&KML.failed))apply();if(KML.on){applyTheme();KML.sync()}attrSync();ui()}catch(e){}},1500);
+})();
+</script>
+<style id="k334offcss">
+/*k334off (v3.34, 3. hét 5. feladat): offline vektoros térkép állapotsor – csak a Beállítás → Térkép részben. A zárolt 3D csempékhez nem nyúl. */
+.k334offrow{margin-top:8px;display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.k334offrow .k334offst{flex:1 1 100%;line-height:1.3}
+.k334offrow button{font:inherit;font-size:12px;padding:3px 9px;border-radius:8px;cursor:pointer}
+.k334offrow button[hidden]{display:none!important}
+</style>
+<script id="k334offjs">/*k334off (v3.34, 2026-12-25): automatikus Wi-Fi offline PMTiles letöltés + csendes havi frissítés
+   PMTiles: OPFS valódi fájl (pmtiles.Source → file.slice), tartalék: IndexedDB 1 MB-os darabokban.
+   Stílusok, 19 glif PBF, MapLibre/pmtiles könyvtárak: Cache Storage, tartalék: IndexedDB.
+   Offline: könyvtárak Blob URL-ből, worker Blob URL-ből, stílus objektumként, glifek ktoff:// protokollon → 0 hálózati kérés. */
+(function(){
+'use strict';
+const BASE=(window.K334ML&&K334ML.BASE)||'https://185-208-226-186.sslip.io/maps/';
+const LIBF=['maplibre-gl.css','maplibre-gl.js','pmtiles.js','maplibre-gl-worker.mjs'];
+const LIBU={};LIBF.forEach(f=>LIBU[f]=BASE+'lib/'+f);
+const STYLEF={day:'style-day.json',night:'style-night.json'};
+const PACKF={hungary:'hungary.pmtiles','budapest-agglo':'budapest-agglo.pmtiles'};
+const NEED_FREE=500*1024*1024,CHUNK=1024*1024,DAY=86400000;
+const DIRN='kt-vec-offline',CACHEN='kt-vec-offline-v1',DBN='kt_vec_offline',META='vecoff';
+const O={state:'init',meta:null,prog:null,err:'',abort:null,manual:false,cancelAuto:false,local:null,localKey:'',assets:null,proto:null,workerBlob:'',libSrc:'',net:{pm:0,asset:0,manifest:0,bytes:0},store:'',ready:null};
+window.K334OFF=O;
+const lsGet=k=>{try{return LS.get(k)}catch(e){return null}};
+const secure=()=>{try{return location.protocol==='https:'||location.protocol==='http:'}catch(e){return false}};
+/* ---------- IndexedDB (meta + tartalék tároló) ---------- */
+let dbp=null;
+function db(){if(dbp)return dbp;dbp=new Promise(res=>{let r;try{if(!window.indexedDB)return res(null);r=indexedDB.open(DBN,1)}catch(e){return res(null)}
+  r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('kv'))d.createObjectStore('kv');if(!d.objectStoreNames.contains('chunk'))d.createObjectStore('chunk')};
+  r.onsuccess=()=>res(r.result);r.onerror=()=>res(null);r.onblocked=()=>res(null)});return dbp}
+async function idbReq(store,mode,fn){const d=await db();if(!d)return undefined;return new Promise(res=>{let t;try{t=d.transaction(store,mode)}catch(e){return res(undefined)}
+  let out;try{const q=fn(t.objectStore(store));if(q)q.onsuccess=()=>{out=q.result}}catch(e){return res(undefined)}
+  t.oncomplete=()=>res(out);t.onerror=()=>res(undefined);t.onabort=()=>res(undefined)})}
+const kvGet=k=>idbReq('kv','readonly',s=>s.get(k));
+const kvSet=(k,v)=>idbReq('kv','readwrite',s=>s.put(v,k));
+const kvDel=k=>idbReq('kv','readwrite',s=>s.delete(k));
+async function kvKeys(prefix){const ks=await idbReq('kv','readonly',s=>s.getAllKeys());return (ks||[]).filter(k=>typeof k==='string'&&k.indexOf(prefix)===0)}
+async function chunkKeys(prefix){const ks=await idbReq('chunk','readonly',s=>s.getAllKeys());return (ks||[]).filter(k=>typeof k==='string'&&k.indexOf(prefix)===0)}
+async function chunkDelPrefix(prefix){const ks=await chunkKeys(prefix);if(ks.length)await idbReq('chunk','readwrite',s=>{ks.forEach(k=>s.delete(k))});return ks.length}
+/* meta: localStorage (kt_vecoff) + IDB tükör */
+async function metaLoad(){let m=null;try{const s=lsGet(META);if(s)m=JSON.parse(s)}catch(e){}
+ if(!m){try{m=await kvGet('meta')||null}catch(e){}}
+ if(m&&!m.pmtiles_sha)m=null;O.meta=m;return m}
+async function metaSave(m){O.meta=m;try{if(m)LS.set(META,JSON.stringify(m));else LS.del(META)}catch(e){}
+ try{if(m)await kvSet('meta',m);else await kvDel('meta')}catch(e){}}
+/* ---------- OPFS ---------- */
+let dirp=null;
+function opfsDir(){if(dirp)return dirp;dirp=(async()=>{try{if(!secure()||!navigator.storage||typeof navigator.storage.getDirectory!=='function')return null;
+  const root=await navigator.storage.getDirectory();return await root.getDirectoryHandle(DIRN,{create:true})}catch(e){return null}})();return dirp}
+async function opfsFile(name){const d=await opfsDir();if(!d)return null;try{const h=await d.getFileHandle(name);return await h.getFile()}catch(e){return null}}
+async function opfsRemove(name){const d=await opfsDir();if(!d)return;try{await d.removeEntry(name)}catch(e){}}
+async function opfsList(){const d=await opfsDir();const out=[];if(!d)return out;try{for await(const [n] of d.entries())out.push(n)}catch(e){}return out}
+/* ---------- Cache Storage (stílus, glif, könyvtár) ---------- */
+let cacheOk=null;
+async function cache(){if(cacheOk===false)return null;try{if(!secure()||!window.caches){cacheOk=false;return null}const c=await caches.open(CACHEN);cacheOk=true;return c}catch(e){cacheOk=false;return null}}
+async function assetPut(url,buf,type){const c=await cache();if(c){try{await c.put(url,new Response(buf.slice(0),{headers:{'Content-Type':type||'application/octet-stream'}}));return true}catch(e){}}
+ await kvSet('a:'+url,new Blob([buf],{type:type||'application/octet-stream'}));return (await kvGet('a:'+url))!=null}
+async function assetGet(url){const c=await cache();if(c){try{const r=await c.match(url);if(r)return await r.arrayBuffer()}catch(e){}}
+ try{const b=await kvGet('a:'+url);if(b)return await b.arrayBuffer()}catch(e){}return null}
+async function assetDelAll(){try{if(secure()&&window.caches)await caches.delete(CACHEN)}catch(e){}
+ const ks=await kvKeys('a:');if(ks.length)await idbReq('kv','readwrite',s=>{ks.forEach(k=>s.delete(k))})}
+async function assetCount(){let n=0;const c=await cache();if(c){try{n=(await c.keys()).length}catch(e){}}return n+(await kvKeys('a:')).length}
+O.assetCount=assetCount;
+/* ---------- segédek ---------- */
+async function sha256(buf){try{const h=await crypto.subtle.digest('SHA-256',buf);return [...new Uint8Array(h)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){return ''}}
+const mb=b=>{const v=b/1e6;return (v>=100?Math.round(v):Math.round(v*10)/10).toString().replace('.',',')+' MB'};
+const ymd=t=>{try{const d=new Date(t);const p=n=>String(n).padStart(2,'0');return d.getFullYear()+'.'+p(d.getMonth()+1)+'.'+p(d.getDate())}catch(e){return ''}};
+function aborted(sig){return sig&&sig.aborted}
+function abortErr(){const e=new Error('megszakítva');e.name='AbortError';return e}
+async function fetchBuf(url,sig){const r=await fetch(url,{cache:'no-store',signal:sig});if(!r.ok)throw new Error('HTTP '+r.status+' '+url);return await r.arrayBuffer()}
+function glyphList(man){const out=[];try{(man.glyphs.fontstacks||[]).forEach(fs=>(fs.ranges||[]).forEach(r=>out.push('glyphs/'+encodeURIComponent(fs.fontstack)+'/'+r+'.pbf')))}catch(e){}return out}
+function manPack(man,name){return (man.packages||[]).find(p=>p.name===name)||null}
+function manSig(man){const st=(man.styles||[]).map(s=>s.name+':'+s.sha256).sort().join('|');const pk=(man.packages||[]).map(p=>p.name+':'+p.sha256).sort().join('|');
+ return {styles:st,packs:pk,glyphs:(man.glyphs&&man.glyphs.files||0)+'/'+(man.glyphs&&man.glyphs.bytes||0),osm:man.osm_timestamp||'',gen:man.generated_at||''}}
+async function freeBytes(){try{const e=await navigator.storage.estimate();if(e&&e.quota)return e.quota-(e.usage||0)}catch(e){}return Infinity}
+async function choosePack(man,cur){const hu=manPack(man,'hungary'),ag=manPack(man,'budapest-agglo');
+ if(!hu)return ag?'budapest-agglo':null;if(!ag)return 'hungary';
+ const free=await freeBytes();let stored=0;if(cur&&cur.pmtiles_bytes)stored=cur.pmtiles_bytes;
+ return (free+stored)>=NEED_FREE?'hungary':'budapest-agglo'}
+/* ---------- hálózat típusa ---------- */
+function conn(){try{return navigator.connection||navigator.mozConnection||navigator.webkitConnection||null}catch(e){return null}}
+function isMobile(){try{return document.body.classList.contains('kmp')||/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)}catch(e){return false}}
+O.netKind=function(){const c=conn();if(navigator.onLine===false)return 'offline';if(c&&c.saveData===true)return 'savedata';
+ const t=c&&typeof c.type==='string'?c.type:'';
+ if(t==='cellular')return 'cellular';if(t==='wifi'||t==='ethernet')return 'wifi';
+ if(t&&t!=='unknown'&&t!=='other')return 'other';
+ return isMobile()?'mobile-unknown':'desktop-unknown'};
+O.autoAllowed=()=>{const k=O.netKind();return k==='wifi'||k==='desktop-unknown'};
+/* ---------- PMTiles helyi forrás (pmtiles.Source) ---------- */
+class OpfsSource{constructor(file,key){this.file=file;this.key=key}
+ getKey(){return this.key}
+ async getBytes(offset,length){const f=this.file;const end=Math.min(f.size,offset+length);return {data:await f.slice(offset,end).arrayBuffer()}}}
+class IdbChunkSource{constructor(gen,size,key){this.gen=gen;this.size=size;this.key=key}
+ getKey(){return this.key}
+ async getBytes(offset,length){const end=Math.min(this.size,offset+length);const i0=Math.floor(offset/CHUNK),i1=Math.floor(Math.max(offset,end-1)/CHUNK);
+  const parts=[];for(let i=i0;i<=i1;i++){const b=await idbReq('chunk','readonly',s=>s.get(this.gen+'#'+i));if(!b)throw new Error('hiányzó offline PMTiles darab '+i);parts.push(b instanceof Blob?new Uint8Array(await b.arrayBuffer()):new Uint8Array(b))}
+  const total=parts.reduce((a,p)=>a+p.length,0),all=new Uint8Array(total);let o=0;parts.forEach(p=>{all.set(p,o);o+=p.length});
+  const s=offset-i0*CHUNK;return {data:all.buffer.slice(s,s+(end-offset))}}}
+async function localSourceFor(meta){if(!meta||!meta.pmtiles_sha)return null;const key=BASE+PACKF[meta.pmtiles_pack];
+ if(meta.store==='opfs'){const f=await opfsFile(meta.file);if(f&&f.size===meta.pmtiles_bytes)return {src:new OpfsSource(f,key),key,kind:'opfs'}}
+ if(meta.store==='idb'||meta.store==='opfs'){const n=(await chunkKeys(meta.gen+'#')).length;if(n&&n===Math.ceil(meta.pmtiles_bytes/CHUNK))return {src:new IdbChunkSource(meta.gen,meta.pmtiles_bytes,key),key,kind:'idb'}}
+ return null}
+function attachLocal(ls){const pr=O.proto;if(!pr||!ls||!window.pmtiles)return false;
+ try{if(O.localKey&&O.localKey!==ls.key)pr.tiles.delete(O.localKey);pr.tiles.set(ls.key,new window.pmtiles.PMTiles(ls.src));O.local=ls;O.localKey=ls.key;return true}catch(e){return false}}
+function detachLocal(){const pr=O.proto;try{if(pr&&O.localKey)pr.tiles.delete(O.localKey)}catch(e){}O.local=null;O.localKey=''}
+O.attachLocal=attachLocal;
+/* ---------- könyvtárak betöltése (K334ML hívja) ---------- */
+function addScript(src,test){return new Promise((res,rej)=>{if(test())return res();const s=document.createElement('script');s.src=src;s.async=true;s.onload=()=>test()?res():rej(new Error('nem futott le: '+src));s.onerror=()=>{try{s.remove()}catch(e){}rej(new Error('nem tölthető: '+src))};document.head.appendChild(s)})}
+function addCss(href){return new Promise(res=>{if(document.querySelector('link[data-k334ml]'))return res();const l=document.createElement('link');l.rel='stylesheet';l.href=href;l.dataset.k334ml='1';l.onload=()=>res();l.onerror=()=>res();document.head.appendChild(l);setTimeout(res,6000)})}
+const blobUrl=(buf,type)=>URL.createObjectURL(new Blob([buf],{type}));
+O.loadLibs=async function(){
+ const havePm=()=>typeof window.pmtiles!=='undefined'&&!!window.pmtiles.Protocol,haveMl=()=>typeof window.maplibregl!=='undefined'&&!!window.maplibregl.Map;
+ let cached=null;try{const a=await Promise.all(LIBF.map(f=>assetGet(LIBU[f])));if(a.every(x=>x&&x.byteLength))cached=a}catch(e){}
+ const useCache=async()=>{const [css,ml,pm,wk]=cached;
+  await addCss(blobUrl(css,'text/css'));
+  await addScript(blobUrl(pm,'text/javascript'),havePm);
+  await addScript(blobUrl(ml,'text/javascript'),haveMl);
+  O.workerBlob=blobUrl(wk,'text/javascript');O.libSrc='cache'};
+ if(cached){await useCache();return}/*tárolt könyvtárak: mindig helyből (Blob URL), így offline / file:// alatt is indul*/
+ try{
+  await addCss(LIBU['maplibre-gl.css']);
+  await Promise.all([addScript(LIBU['pmtiles.js'],havePm),addScript(LIBU['maplibre-gl.js'],haveMl)]);
+  O.libSrc='net';
+  /* a worker külön szálon töltődik; ha a hálózat közben eltűnik, a Blob worker a tartalék */
+  if(cached)O.workerFallback=blobUrl(cached[3],'text/javascript');
+ }catch(e){if(!cached)throw e;await useCache()}
+};
+O.workerUrl=function(){return O.workerBlob||LIBU['maplibre-gl-worker.mjs']};
+/* ---------- pmtiles protokoll: helyi példány, ha van; különben hálózati ---------- */
+O.wrapProtocol=function(pr){O.proto=pr;if(O.pendingLocal){attachLocal(O.pendingLocal);O.pendingLocal=null}
+ return function(params,ctrl){const u=String(params&&params.url||'');
+  if(!O.localKey||u.indexOf(O.localKey)<0)O.net.pm++;
+  return pr.tile.call(pr,params,ctrl)}};
+/* ---------- ktoff:// glif protokoll ---------- */
+O.registerGlyphProtocol=function(){try{maplibregl.addProtocol('ktoff',async(params,ctrl)=>{
+  const p=String(params.url||'').replace(/^ktoff:\/\//,'');const remote=BASE+p;
+  let buf=null;try{buf=await assetGet(remote)}catch(e){}
+  if(!buf){O.net.asset++;const r=await fetch(remote,{signal:ctrl&&ctrl.signal});if(!r.ok)throw new Error('glif HTTP '+r.status);buf=await r.arrayBuffer()}
+  return {data:buf}})}catch(e){}};
+/* ---------- stílus: helyi példányból objektum, glifek ktoff:// ---------- */
+function prepStyle(buf,local){const s=JSON.parse(new TextDecoder('utf-8').decode(buf));
+ if(local&&O.localKey&&s.sources){Object.keys(s.sources).forEach(k=>{const so=s.sources[k];if(so&&typeof so.url==='string'&&so.url.indexOf('pmtiles://')===0)so.url='pmtiles://'+O.localKey})}
+ if(typeof s.glyphs==='string')s.glyphs=s.glyphs.replace(/^(?:[a-z]+:\/\/[^/]+)?(?:.*\/)?glyphs\/(?=\{fontstack\})/i,'ktoff://glyphs/');/*a stílusban abszolút VPS glif-URL áll*/
+ return s}
+O.styleFor=async function(theme,url){
+ let buf=null;try{buf=await assetGet(BASE+STYLEF[theme])}catch(e){}
+ const local=!!buf;
+ if(!buf){try{buf=await fetchBuf(url);O.net.asset++}catch(e){buf=null}}
+ if(!buf)return url;
+ try{return prepStyle(buf,local)}catch(e){return url}};
+/* ---------- helyi állapot betöltése induláskor ---------- */
+O.ready=(async()=>{try{await metaLoad();if(O.meta){const ls=await localSourceFor(O.meta);if(ls){if(O.proto)attachLocal(ls);else O.pendingLocal=ls;O.store=ls.kind}else{O.metaBroken=true}}}catch(e){}
+ O.state=O.meta&&O.local||O.pendingLocal?'ready':(O.meta?'broken':'none');return true})();
+/* ---------- letöltés ---------- */
+function setState(s){O.state=s;ui()}
+async function downloadPm(pack,man,sig,gen){
+ const p=manPack(man,pack),url=BASE+p.file,total=p.bytes;
+ const d=await opfsDir();const useOpfs=!!d&&typeof (await d.getFileHandle('probe.tmp',{create:true}).catch(()=>null))?.createWritable==='function';
+ if(useOpfs)await opfsRemove('probe.tmp');
+ const tmpName=p.file+'.tmp';
+ let start=0,resumeTag=null;
+ try{resumeTag=await kvGet('tmp')}catch(e){}
+ const canResume=resumeTag&&resumeTag.sha===p.sha256&&resumeTag.pack===pack;
+ if(useOpfs){
+  const f=await opfsFile(tmpName);
+  if(f&&canResume&&resumeTag.store==='opfs'&&f.size>0&&f.size<total)start=f.size;else if(f)await opfsRemove(tmpName);
+ }else{
+  if(canResume&&resumeTag.store==='idb'){const n=(await chunkKeys('tmp#')).length;start=Math.min(resumeTag.bytes||0,n*CHUNK);start-=start%CHUNK}else await chunkDelPrefix('tmp#');
+ }
+ await kvSet('tmp',{sha:p.sha256,pack,store:useOpfs?'opfs':'idb',bytes:start});
+ const hd=start>0?{Range:'bytes='+start+'-'}:{};
+ const r=await fetch(url,{cache:'no-store',signal:sig,headers:hd});
+ if(!r.ok)throw new Error('PMTiles HTTP '+r.status);
+ if(start>0&&r.status!==206){start=0;if(useOpfs)await opfsRemove(tmpName);else await chunkDelPrefix('tmp#')}
+ O.net.bytes+=0;
+ let got=start;O.prog={done:got,total,pack};ui();
+ let writer=null,fh=null;
+ if(useOpfs){fh=await d.getFileHandle(tmpName,{create:true});writer=await fh.createWritable({keepExistingData:start>0});if(start>0)await writer.seek(start)}
+ let pend=[],pendLen=0,idx=Math.floor(start/CHUNK);
+ const flushChunk=async(final)=>{while(pendLen>=CHUNK||(final&&pendLen>0)){
+   const all=new Uint8Array(pendLen);let o=0;pend.forEach(x=>{all.set(x,o);o+=x.length});
+   const take=Math.min(CHUNK,pendLen);await idbReq('chunk','readwrite',s=>s.put(all.slice(0,take),'tmp#'+idx));idx++;
+   const rest=all.slice(take);pend=rest.length?[rest]:[];pendLen=rest.length;if(!final&&pendLen<CHUNK)break}};
+ const reader=r.body.getReader();
+ let lastUi=0,lastMeta=0;
+ try{
+  while(true){
+   if(aborted(sig)){try{await reader.cancel()}catch(e){}throw abortErr()}
+   const {done,value}=await reader.read();if(done)break;
+   if(useOpfs)await writer.write(value);else{pend.push(value);pendLen+=value.length;await flushChunk(false)}
+   got+=value.length;O.net.bytes+=value.length;O.prog={done:got,total,pack};
+   const now=Date.now();if(now-lastUi>250){lastUi=now;ui()}
+   if(now-lastMeta>2000){lastMeta=now;kvSet('tmp',{sha:p.sha256,pack,store:useOpfs?'opfs':'idb',bytes:useOpfs?got:idx*CHUNK})}
+  }
+  if(!useOpfs)await flushChunk(true);
+ }finally{if(writer){try{await writer.close()}catch(e){}}}
+ if(got!==total)throw new Error('PMTiles méret eltér: '+got+' ≠ '+total);
+ if(useOpfs){const f=await opfsFile(tmpName);if(!f||f.size!==total)throw new Error('PMTiles fájlméret eltér')}
+ else{const n=(await chunkKeys('tmp#')).length;if(n!==Math.ceil(total/CHUNK))throw new Error('PMTiles darabszám eltér')}
+ return {store:useOpfs?'opfs':'idb',tmpName,total,sha:p.sha256}}
+async function commitPm(dl,pack,gen,old){
+ if(dl.store==='opfs'){
+  const d=await opfsDir();const name=pack+'.'+dl.sha.slice(0,12)+'.pmtiles';
+  if(old&&old.store==='opfs'&&old.file===name){await opfsRemove(name)}
+  const h=await d.getFileHandle(dl.tmpName);
+  let moved=false;
+  if(typeof h.move==='function'){try{await h.move(name);moved=true}catch(e){moved=false}}
+  if(!moved){const src=await h.getFile();const dh=await d.getFileHandle(name,{create:true});const w=await dh.createWritable();await w.write(src);await w.close();await opfsRemove(dl.tmpName)}
+  const f=await opfsFile(name);if(!f||f.size!==dl.total)throw new Error('csere utáni méret eltér');
+  return {file:name,gen:''}}
+ /* IDB: tmp#i → gen#i, majd a tmp törlése */
+ const n=Math.ceil(dl.total/CHUNK);
+ for(let i=0;i<n;i++){const b=await idbReq('chunk','readonly',s=>s.get('tmp#'+i));if(!b)throw new Error('hiányzó darab');await idbReq('chunk','readwrite',s=>s.put(b,gen+'#'+i))}
+ await chunkDelPrefix('tmp#');
+ return {file:'',gen}}
+async function downloadAssets(man,sig){
+ const items=[];
+ (man.styles||[]).forEach(s=>items.push({url:BASE+(s.name==='night'?STYLEF.night:STYLEF.day),bytes:s.bytes,sha:s.sha256,type:'application/json'}));
+ glyphList(man).forEach(g=>items.push({url:BASE+g,type:'application/x-protobuf'}));
+ LIBF.forEach(f=>items.push({url:LIBU[f],type:f.endsWith('.css')?'text/css':'text/javascript'}));
+ const got=[];
+ for(const it of items){if(aborted(sig))throw abortErr();const buf=await fetchBuf(it.url,sig);O.net.bytes+=buf.byteLength;
+  if(it.bytes&&buf.byteLength!==it.bytes)throw new Error('méret eltér: '+it.url);
+  if(it.sha){const h=await sha256(buf);if(h&&h!==it.sha)throw new Error('SHA-256 eltér: '+it.url)}
+  got.push([it,buf])}
+ for(const [it,buf] of got){await assetPut(it.url,buf,it.type)}
+ return got.length}
+async function libsSig(){const hs=[];for(const f of LIBF){const b=await assetGet(LIBU[f]);hs.push(b?(await sha256(b))||String(b.byteLength):'')}return hs.join('|')}
+async function libsChanged(){ /* könyvtárak nincsenek a manifestben: HEAD ETag összevetés, változásnál újratöltés */
+ const old=O.meta&&O.meta.libs_etag;const et=[];
+ for(const f of LIBF){try{const r=await fetch(LIBU[f],{method:'HEAD',cache:'no-store'});et.push(r.headers.get('etag')||r.headers.get('last-modified')||'')}catch(e){return false}}
+ const sig=et.join('|');O.libsEtagNow=sig;if(!old)return false;return sig!==old}
+async function run(manual,mode){
+ if(O.abort)return false;
+ const sig=new AbortController();O.abort=sig;O.manual=!!manual;O.err='';
+ const prevState=O.meta?'ready':'none';setState(mode==='update'?'updating':'downloading');
+ let ok=false;
+ try{
+  await O.ready;
+  O.net.manifest++;
+  const mr=await fetch(BASE+'manifest.json',{cache:'no-store',signal:sig.signal});if(!mr.ok)throw new Error('manifest HTTP '+mr.status);
+  const mtxt=await mr.text();const man=JSON.parse(mtxt);const msha=await sha256(new TextEncoder().encode(mtxt).buffer);
+  const cur=O.meta;
+  const pack=await choosePack(man,cur);
+  if(!pack)throw new Error('nincs csomag a manifestben');
+  const p=manPack(man,pack),S=manSig(man);
+  if(mode==='update'&&cur){
+   const libCh=await libsChanged();
+   const same=cur.pmtiles_pack===pack&&cur.pmtiles_sha===p.sha256&&cur.styles_sha===S.styles&&cur.glyphs_sig===S.glyphs&&!libCh;
+   if(same){cur.last_check_at=Date.now();cur.manifest_sha=msha;await metaSave(cur);O.lastUpdate='unchanged';ok=true;return true}
+   O.lastUpdate='changed';
+  }
+  /* kis fájlok előbb, aztán a PMTiles */
+  const nAssets=await downloadAssets(man,sig.signal);
+  const dl=await downloadPm(pack,man,sig.signal);
+  if(aborted(sig.signal))throw abortErr();
+  const gen='g'+Date.now().toString(36);
+  const cm=await commitPm(dl,pack,gen,cur);
+  let etag=O.libsEtagNow||'';if(!etag){const et=[];for(const f of LIBF){try{const r=await fetch(LIBU[f],{method:'HEAD',cache:'no-store'});et.push(r.headers.get('etag')||r.headers.get('last-modified')||'')}catch(e){et.push('')}}etag=et.join('|')}
+  const meta={manifest_sha:msha,pmtiles_sha:dl.sha,pmtiles_pack:pack,pmtiles_bytes:dl.total,styles_sha:S.styles,glyphs_sig:S.glyphs,glyphs_count:glyphList(man).length,
+   libs_etag:etag,libs_sig:await libsSig(),store:dl.store,file:cm.file,gen:cm.gen,updated_at:Date.now(),last_check_at:Date.now(),assets:nAssets,osm_timestamp:S.osm};
+  await metaSave(meta);await kvDel('tmp');
+  /* régi generáció törlése a csere UTÁN */
+  if(cur){if(cur.store==='opfs'&&cur.file&&cur.file!==cm.file)await opfsRemove(cur.file);if(cur.store==='idb'&&cur.gen&&cur.gen!==cm.gen)await chunkDelPrefix(cur.gen+'#')}
+  const ls=await localSourceFor(meta);if(ls){if(O.proto)attachLocal(ls);else O.pendingLocal=ls;O.store=ls.kind}
+  O.metaBroken=false;
+  refreshMap();
+  ok=true;
+ }catch(e){
+  if(e&&e.name==='AbortError'){O.err='';await cleanupTmp()}
+  else{O.err=String(e&&e.message||e);try{console.warn('[KT] Offline vektoros térkép letöltés: '+O.err)}catch(_){}}
+ }finally{O.abort=null;O.prog=null;O.state=(O.meta&&!O.metaBroken)?'ready':prevState==='ready'?'ready':'none';ui()}
+ return ok}
+async function cleanupTmp(){try{await opfsRemove('hungary.pmtiles.tmp');await opfsRemove('budapest-agglo.pmtiles.tmp');await chunkDelPrefix('tmp#');await kvDel('tmp')}catch(e){}}
+O.download=(manual=true)=>run(manual,O.meta?'update':'download');
+O.check=()=>run(false,'update');
+O.cancel=function(){if(O.abort){if(!O.manual)O.cancelAuto=true;try{O.abort.abort()}catch(e){}}};
+O.remove=async function(){if(O.abort)O.cancel();
+ const cur=O.meta;detachLocal();
+ try{for(const n of await opfsList())if(/\.pmtiles(\.tmp)?$/.test(n))await opfsRemove(n)}catch(e){}
+ try{await chunkDelPrefix('')}catch(e){}
+ await assetDelAll();await metaSave(null);O.metaBroken=false;O.state='none';O.cancelAuto=true;refreshMap();ui();return !cur||true};
+function refreshMap(){try{const K=window.K334ML;if(K&&K.gl&&K.on&&typeof K.reloadStyle==='function')K.reloadStyle()}catch(e){}}
+/* ---------- automatikus indulás ---------- */
+async function autoTick(){
+ try{
+  await O.ready;
+  if(O.abort||O.cancelAuto)return;
+  if(!O.autoAllowed())return;
+  if(!O.meta||O.metaBroken){await run(false,'download');return}
+  const lc=O.meta.last_check_at||0;if(Date.now()-lc>=DAY)await run(false,'update');
+ }catch(e){}}
+O.autoTick=autoTick;
+try{const c=conn();if(c&&c.addEventListener)c.addEventListener('change',()=>setTimeout(autoTick,500))}catch(e){}
+window.addEventListener('online',()=>setTimeout(autoTick,500));
+setTimeout(autoTick,4000);
+setInterval(autoTick,30*60000);
+/* ---------- UI: Beállítás → Térkép ---------- */
+function statusText(){
+ const k=O.netKind();
+ if(O.state==='downloading'||O.state==='updating'){const p=O.prog;const pc=p&&p.total?Math.floor(p.done*100/p.total):0;
+  return (O.state==='updating'?'Offline vektoros térkép frissítése':'Letöltés'+(O.manual?'':' Wi-Fi-n'))+': '+pc+'%…'}
+ const m=O.meta;
+ if(m&&!O.metaBroken){const nm=m.pmtiles_pack==='hungary'?'Magyarország':'Budapest + agglomeráció';
+  return 'Offline vektoros térkép: kész ('+nm+' · '+mb(m.pmtiles_bytes)+' · frissítve: '+ymd(m.updated_at)+')'+(O.err?' · utolsó frissítés sikertelen':'')}
+ let t='Offline vektoros térkép: nincs letöltve';
+ if(m&&O.metaBroken)t='Offline vektoros térkép: a tárolt példány hiányos';
+ if(k==='wifi'||k==='desktop-unknown')t+=' – Wi-Fi-n magától elindul';
+ else if(k==='cellular')t+=' – mobilneten nem tölt magától, a gombbal indítható';
+ else if(k==='savedata')t+=' – adatforgalom-kímélő módban nem tölt magától';
+ else if(k==='offline')t+=' – nincs internet';
+ else t+=' – Wi-Fi-n magától elindul, vagy a gombbal';
+ if(O.err)t+=' · hiba: '+O.err;
+ return t}
+function ui(){const anchor=document.getElementById('k334ml3drow');if(!anchor)return;
+ let row=document.getElementById('k334offrow');
+ if(!row){row=document.createElement('div');row.id='k334offrow';row.className='k334offrow';
+  row.innerHTML='<span class="small k334offst" id="k334offSt"></span><button type="button" id="k334offDl">Letöltés / Frissítés</button><button type="button" id="k334offDel" hidden>Törlés</button>';
+  anchor.after(row);
+  row.querySelector('#k334offDl').onclick=()=>{if(O.abort)O.cancel();else{O.cancelAuto=false;O.download(true)}};
+  row.querySelector('#k334offDel').onclick=()=>{O.remove()}}
+ const st=row.querySelector('#k334offSt');const t=statusText();if(st.textContent!==t)st.textContent=t;
+ const b=row.querySelector('#k334offDl');const bt=O.abort?'Mégse':'Letöltés / Frissítés';if(b.textContent!==bt)b.textContent=bt;
+ const del=row.querySelector('#k334offDel');const show=!!(O.meta&&!O.abort);if(del.hidden===show)del.hidden=!show}
+O.ui=ui;
+[0,1500,3500].forEach(d=>setTimeout(()=>{try{ui()}catch(e){}},d));
+setInterval(()=>{try{ui()}catch(e){}},2000);
 })();
 </script>
 </body></html>
