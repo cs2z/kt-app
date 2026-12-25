@@ -4506,14 +4506,14 @@ function ktRecovered(){ /* v2.90e: a helyreállás naplósora azonnal, amikor eg
 function ktOnLoad(e){ktLdW.push(ktNow());ktAnyOk=ktNow();if(ktBad)setTimeout(ktRecovered,0);try{if(e&&e.tile){e.tile._ktErrT=0;e.tile._ktMissT=0}}catch(x){}}
 function ktOnErr(e){ktOnEnd(e);try{if(e&&e.tile)e.tile._ktErrT=ktNow()}catch(x){}ktErrW.push(ktNow());const k=ktPid();ktAgg[k]=(ktAgg[k]||0)+1;if(!ktAggT)ktAggT=setTimeout(ktAggFlush,10000)}
 function ktReset(){ktPend=new Map();ktErrW=[];ktLdW=[]}
-function ktStep(why){const n=ktNow(),v=ktVis();ktBad=true;ktLast=n;ktReset();
+function ktStep(why){if(kdvHold())return;/*k334otm*/const n=ktNow(),v=ktVis();ktBad=true;ktLast=n;ktReset();
  if(ktStage===0){ktStage=1;ktLog('újrapróba','újratöltés: '+ktPid()+' ('+why+') · látható csempe '+v.ld+'/'+v.tot);use(pi);return} /* a réteg újraépítése: a hibás / függő csempéket is újra kéri */
  if(pi+1<TILE_PROVIDERS.length){ktStage=0;next(why);return}
  ktStage=0;const wait=[20000,40000,60000][Math.min(ktBackN,2)];ktBackN++;ktBack=n+wait;
  ktLog('váltás',ktPid()+' → '+TILE_PROVIDERS[0].id+' (utolsó szolgáltató után, '+why+') · következő kör legkorábban '+Math.round(wait/1000)+' mp múlva');
  note.textContent='⚠ A térképcsempék nem töltődnek be (hálózat vagy szolgáltató tiltás). A busz helyzete és a Navigáció gomb ettől működik.';note.classList.remove('hidden');
  use(0)}
-function ktCheck(){try{if(document.hidden||!el.offsetWidth||!el.offsetHeight)return;const n=ktNow(),v=ktVis();
+function ktCheck(){try{if(kdvHold()||/*k334otm*/document.hidden||!el.offsetWidth||!el.offsetHeight)return;const n=ktNow(),v=ktVis();
  if(v.full){if(ktBad){ktBad=false;ktStage=0;ktBackN=0;ktBack=0;ktLog('helyreállt',ktPid()+' · látható csempe '+v.ld+'/'+v.tot)}return}
  if(v.tot===0)return;
  if(!ktAnyOk)return; /* a láncban még egy csempe sem jött: a régi szabályok döntenek */
@@ -4527,7 +4527,7 @@ function ktCheck(){try{if(document.hidden||!el.offsetWidth||!el.offsetHeight)ret
  if(ktStage===0&&pi+1>=TILE_PROVIDERS.length&&ktBack&&n<ktBack)return; /* backoff az utolsó szolgáltató újratöltése után, az elsőre visszalépés előtt */
  if(ktBad&&ktStage===0&&pi===0&&ktBack&&n<ktBack)return; /* backoff körök között */
  ktStep(why)}catch(e){}}
-function ktWakeChk(why){try{if(document.hidden||!el.offsetWidth||!el.offsetHeight)return;const n=ktNow(),v=ktVis();if(v.full||v.tot===0)return;
+function ktWakeChk(why){try{if(kdvHold()||/*k334otm*/document.hidden||!el.offsetWidth||!el.offsetHeight)return;const n=ktNow(),v=ktVis();if(v.full||v.tot===0)return;
  const M=ktMiss();if(M.loading&&!(M.err||M.pend>M.loading||M.other))return; /* minden hiányzó csempe éppen (frissen) töltődik: megvárjuk */
  if(n-ktWake<10000||n-ktLast<5000)return;ktWake=n;ktBad=true;ktLast=n;
  ktLog('újrapróba',why+': '+ktPid()+' újratöltés · látható csempe '+v.ld+'/'+v.tot);use(pi)}catch(e){}}
@@ -4544,7 +4544,7 @@ window.addEventListener('online',()=>setTimeout(()=>ktWakeChk('újra online'),30
   layer.addTo(m);
   clearTimeout(timer);timer=setTimeout(()=>{if(ok===0&&!ktAnyOk&&el.offsetWidth>0)next('8 mp alatt nem jött csempe')},8000);
  }
- function next(why){
+ function next(why){if(kdvHold()){m._ktOsmDrop();return}/*k334otm: vektoros háttérnél nincs szolgáltató-váltás*/
   if(pi+1<TILE_PROVIDERS.length){ktLog('váltás',TILE_PROVIDERS[pi].id+' → '+TILE_PROVIDERS[pi+1].id+' ('+why+')');note.textContent='Térképcsempe hiba ('+why+'), váltás: '+TILE_PROVIDERS[pi+1].id;note.classList.remove('hidden');use(pi+1)}
   else{if(ktNoMore!==layer){ktNoMore=layer;ktLog('nincs több szolgáltató',TILE_PROVIDERS[pi].id+' ('+why+')')}/*k290t: rétegenként egyszer*/note.textContent='⚠ A térképcsempék nem töltődnek be (hálózat vagy szolgáltató tiltás). A busz helyzete és a Navigáció gomb ettől működik.';note.classList.remove('hidden')}
  }
@@ -4557,7 +4557,7 @@ window.addEventListener('online',()=>setTimeout(()=>ktWakeChk('újra online'),30
  if(window.ResizeObserver)new ResizeObserver(()=>m.invalidateSize({pan:false})).observe(el);
  m._ktProvider=()=>TILE_PROVIDERS[pi].id;
  /* v1.07: újrapróba az első szolgáltatótól (háttérből visszatérve / újra online / őrszem) */
- m._ktTileSt=()=>({ok,err,pi,n:TILE_PROVIDERS.length});m._ktTileRetry=()=>{ktLog('újrapróba','őrszem / helyreállítás: újraindítás az első szolgáltatótól ('+TILE_PROVIDERS[pi].id+')');note.classList.add('hidden');use(0)};
+ m._ktTileSt=()=>({ok,err,pi,n:TILE_PROVIDERS.length});m._ktTileRetry=()=>{if(kdvHold())return;/*k334otm*/ktLog('újrapróba','őrszem / helyreállítás: újraindítás az első szolgáltatótól ('+TILE_PROVIDERS[pi].id+')');note.classList.add('hidden');use(0)};
   if(!ktIv)ktIv=setInterval(ktCheck,2000);m._ktTileDbg=()=>({pi,stage:ktStage,bad:ktBad,pend:ktPend.size,back:ktBack,anyOk:ktAnyOk});
  return m;
 }
@@ -14921,10 +14921,11 @@ k69Draw=function(){if(!focusMap)return;if(!K69.T){K69.T=L.layerGroup().addTo(foc
  const wt=(z>=K69.ZT||k272Bpu())&&et!=='r',ws=z>=K69.ZS&&es!=='r';/*k272-5*/
  if(wt&&!k69Cover(K69.d.t,b))k69Fetch('t',b);if(ws&&!k69Cover(K69.d.s,b))k69Fetch('s',b);
  if(ws&&K69.d.s){let n=0;K69.d.s.L.forEach(x=>{if(x[4]||n>=1500||!bp.contains([x[2],x[3]]))return;n++;PS.push([x,es==='g'])});nS=n}
+ let kvOff=false,kbOn=true;try{if(window.__ktStopHub){window.__k334raw=1;const s=__ktStopHub.getLayerStates();kvOff=!s.volTermOn;kbOn=s.bkkTermOn}}catch(e){}finally{window.__k334raw=0}/*k334otm: amit a k318CleanOffLayers úgyis törölne, azt nem rajzoljuk ki*/
  if(wt&&K69.d.t){let n=0;const thin=z<K75.THIN,cap=thin?K75.CAP:K75.CAPZ,G=new Set(),cw=et==='g'?K75.LW:K75.CELL,ch=et==='g'?K75.LH:K75.CELL;
   K69.d.t.L.forEach(x=>{if(n>=cap||!bp.contains([x[2],x[3]]))return;if(z<K69.ZT&&!k272Pu(x[1]))return;/*k272-6*/
    if(thin){const p=focusMap.latLngToContainerPoint([x[2],x[3]]),k=Math.floor(p.x/cw)+':'+Math.floor(p.y/ch);if(G.has(k)){window._k75G++;return}G.add(k)}
-   if(k85TakeVg(x,et))return;n++;const id='VG:'+x[0],on=!!(TW.o&&TW.o.id===id),o={id,n:x[1],lat:+x[2],lon:+x[3],term:true};if(et==='y')o.sel=false; // 'g': címke (állandó infobox), 'y': csak pont
+   if(kvOff&&!kbOn){n++;return}if(k85TakeVg(x,et))return;n++;if(kvOff)return;/*k334otm*/const id='VG:'+x[0],on=!!(TW.o&&TW.o.id===id),o={id,n:x[1],lat:+x[2],lon:+x[3],term:true};if(et==='y')o.sel=false; // 'g': címke (állandó infobox), 'y': csak pont
    PT.push([o,on,tmIcon(o)])});nT=n}}
  const sg='S'+PS.map(p=>p[0][0]+'|'+p[0][1]+'|'+p[0][2]+'|'+p[0][3]+'|'+(p[1]?1:0)).join('\n')+'\nT'+PT.map(p=>{const io=p[2].options||{};return p[0].id+'|'+p[0].n+'|'+p[0].lat+'|'+p[0].lon+'|'+(p[1]?1:0)+'|'+(io.className||'')+'|'+JSON.stringify(io.iconSize)+JSON.stringify(io.iconAnchor)+'|'+(io.html||'')}).join('\n');
  window._k69T=nT;window._k69S=nS;
@@ -22379,7 +22380,9 @@ window.__ktV251=1;
   try{return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').toLowerCase().trim()}
   catch(e){return String(s||'').toLowerCase()}
  }
- function k252isPu(name){
+ const K252PM=new Map();/*k334otm: név → eredmény gyorsítótár; a K233KA nevei állandók*/
+ function k252isPu(name){const k=String(name||'');let r=K252PM.get(k);if(r===undefined){if(K252PM.size>5000)K252PM.clear();r=k252isPu0(k);if(typeof K233KA!=='undefined')K252PM.set(k,r)}return r}
+ function k252isPu0(name){
   const n=k252fold(name);
   if(!n)return false;
   if(/autobusz-allomas|autobusz-palyaudvar|aut\.\s*all\.|aut\.?\s*pu\.?|buszpalyaudvar/.test(n))return true;
@@ -22552,7 +22555,7 @@ window.__ktV251=1;
  })(k69Draw);
  if(typeof k75St==='function')k75St=(o=>function(k){
   const v=o.apply(this,arguments);
-  if(k252drawing&&k==='vt'&&v==='r'&&(k252vmsOn()||k252vpuOn()))return 'a';
+  if(k252drawing&&!window.__k334raw&&k==='vt'&&v==='r'&&(k252vmsOn()||k252vpuOn()))return 'a';
   if(k252drawing&&k==='vs'&&v==='r'&&k252vmsOn())return 'a';
   return v;
  })(k75St);
@@ -35913,11 +35916,11 @@ setInterval(()=>{if(!document.hidden)k307RailEyeSync();},1000);
     if(typeof K85!=='undefined'&&K85&&K85.bk&&K85.bk.clear)K85.bk.clear();
    }
    if(!st.volTermOn){
-    if(typeof K69!=='undefined'&&K69&&K69.T){K69.T.clearLayers();K69.psig='';}
+    if(typeof K69!=='undefined'&&K69&&K69.T&&K69.T.getLayers().length){K69.T.clearLayers();K69.psig='';}/*k334otm: üres réteg nem érvényteleníti a rajzot*/
     if(typeof K85!=='undefined'&&K85&&K85.vg&&K85.vg.clear)K85.vg.clear();
    }
    if(!st.volStopOn){
-    if(typeof K69!=='undefined'&&K69&&K69.S){K69.S.clearLayers();K69.psig='';}
+    if(typeof K69!=='undefined'&&K69&&K69.S&&K69.S.getLayers().length){K69.S.clearLayers();K69.psig='';}
    }
    if(!st.bkkTermOn&&!st.volTermOn){
     if(typeof K85!=='undefined'&&K85){
@@ -35927,7 +35930,7 @@ setInterval(()=>{if(!document.hidden)k307RailEyeSync();},1000);
      K85.dsig='';
     }
     if(typeof TM!=='undefined'&&TM&&TM.L)TM.L.clearLayers();
-    if(typeof K69!=='undefined'&&K69&&K69.T){K69.T.clearLayers();K69.psig='';}
+    if(typeof K69!=='undefined'&&K69&&K69.T&&K69.T.getLayers().length){K69.T.clearLayers();K69.psig='';}
    }
    if(st.volStopOn&&typeof K69!=='undefined'&&K69&&K69.S&&K69.S.eachLayer){
     const vmsOn=(typeof LS!=='undefined'&&LS.get)?(LS.get('k75vs')!=='r'&&!!LS.get('k75vs')):true;
@@ -38362,7 +38365,9 @@ html body .mapwrap .kjt[data-p^="T:V~"] .k333led .k333ledt{position:relative!imp
  }
 
  /* ================= 3) Volán PU / MH ================= */
- function liora(name){
+ const LIOM=new Map();/*k334otm: név → eredmény gyorsítótár (a K233KA nevei állandók)*/
+ function liora(name){const k=String(name||'');let r=LIOM.get(k);if(r===undefined){if(LIOM.size>5000)LIOM.clear();r=liora0(k);if(typeof K233KA!=='undefined')LIOM.set(k,r)}return r}
+ function liora0(name){
   const n=fold(name);if(!n)return false;
   try{if(typeof K233KA!=='undefined'){const vs=Object.values(K233KA);for(const v of vs){const st=v&&v.st;if(!st)continue;const f=fold(st);if(f===n||n.indexOf(f)>=0)return true}}}catch(_){}
   return false;
@@ -38373,15 +38378,15 @@ html body .mapwrap .kjt[data-p^="T:V~"] .k333led .k333ledt{position:relative!imp
   if(!g||typeof g.eachLayer!=='function')return;
   g.eachLayer(l=>{
    const term=isTermLayer;
-   let nm='';try{const tt=l.getTooltip&&l.getTooltip();nm=(tt&&(tt.getContent&&tt.getContent())||tt._content)||''}catch(_){}
+   let nm='';try{const tt=l.getTooltip&&l.getTooltip();if(tt)nm=(tt.getContent&&tt.getContent())||tt._content||''/*k334otm: címke nélküli jelölőnél nincs kivétel*/}catch(_){}
    const x=l.options&&l.options._k266;
    if(!term&&x&&x[4])return;
    const pu=term||liora(String(nm).replace(/<[^>]+>/g,' '))||!!(x&&x[4]);
    const show=pu?vpu:vms;
    try{
     if(!show){if(l.setStyle)l.setStyle({opacity:0,fillOpacity:0,weight:0});const el=l.getElement&&l.getElement();if(el)el.style.display='none'}
-    else if(pu){if(l.setStyle)l.setStyle({opacity:1,fillOpacity:1,radius:5,weight:2.5,color:'#ff5a00',fillColor:'#ffffff'});const el=l.getElement&&l.getElement();if(el){el.style.display='';el.classList.add('k252pu')}}
-    else {if(l.setStyle)l.setStyle({opacity:1,fillOpacity:1,radius:3,weight:1.6,color:'#e0a000',fillColor:'#ffffff'});const el=l.getElement&&l.getElement();if(el){el.style.display='';el.classList.remove('k252pu')}}
+    else if(pu){if(l.setStyle)l.setStyle({opacity:1,fillOpacity:1,radius:5,weight:2.5,color:'#ff5a00',fillColor:'#ffffff'});const el=l.getElement&&l.getElement();if(el){if(el.style.display)el.style.display='';/*k334otm: csak ha változik*/el.classList.add('k252pu')}}
+    else {if(l.setStyle)l.setStyle({opacity:1,fillOpacity:1,radius:3,weight:1.6,color:'#e0a000',fillColor:'#ffffff'});const el=l.getElement&&l.getElement();if(el){if(el.style.display)el.style.display='';/*k334otm: csak ha változik*/el.classList.remove('k252pu')}}
    }catch(_){}
    const ic=l.getElement&&l.getElement();
    if(ic){
@@ -39045,7 +39050,8 @@ function osmSync(){const hold=KML.selected()&&!KML.failed;osmMaps().forEach(m=>{
 KML.osmSync=osmSync;KML.osmOn=()=>osmMaps().some(m=>{try{return !!(m._ktOsmOn&&m._ktOsmOn())}catch(e){return false}});
 KML.want3d=()=>lsGet(KEY_3D)==='1';
 KML.theme=()=>{let v='day';try{v=(typeof mbEff==='function')?mbEff():(document.body.dataset.mbase||'day')}catch(e){}return v==='day'?'day':'night'};
-function webglOk(){try{const c=document.createElement('canvas');const g=c.getContext('webgl2')||c.getContext('webgl')||c.getContext('experimental-webgl');if(!g)return false;try{const x=g.getExtension('WEBGL_lose_context');x&&x.loseContext()}catch(e){}return true}catch(e){return false}}
+let webglSeen=false;/*k334otm: a WebGL-próba csak az első sikerig fut – minden próba új WebGL-kontextus, Androidon legfeljebb 8 élhet, a legrégebbit (a térképét) a böngésző eldobja*/
+function webglOk(){if(webglSeen||KML.gl)return true;try{const c=document.createElement('canvas');const g=c.getContext('webgl2')||c.getContext('webgl')||c.getContext('experimental-webgl');if(!g)return false;try{const x=g.getExtension('WEBGL_lose_context');x&&x.loseContext()}catch(e){}webglSeen=true;return true}catch(e){return false}}
 KML.webglOk=webglOk;
 function loadScript(src,test){return new Promise((res,rej)=>{if(test())return res();const s=document.createElement('script');s.src=src;s.async=true;s.onload=()=>test()?res():rej(new Error('nem futott le: '+src));s.onerror=()=>{try{s.remove()}catch(e){}rej(new Error('nem tölthető: '+src))};document.head.appendChild(s)})}
 function loadCss(href){return new Promise(res=>{if(document.querySelector('link[data-k334ml]'))return res();const l=document.createElement('link');l.rel='stylesheet';l.href=href;l.dataset.k334ml='1';l.onload=()=>res();l.onerror=()=>res();document.head.appendChild(l);setTimeout(res,8000)})}
@@ -39104,7 +39110,18 @@ function ensureDom(m){const c=m.getContainer();
 function bindMap(m){if(m._k334ml)return;m._k334ml=1;
  ['move','zoom','rotate','resize','viewreset','moveend','zoomend','rotateend'].forEach(ev=>m.on(ev,()=>{if(KML.on)KML.sync()}));
 }
-async function enable(){const m=mapOk();if(!m){setTimeout(()=>{try{apply()}catch(e){}},500);return}
+/*k334otm: egyszerre csak egy indítás – a párhuzamos hívások (k268Tick, induló ütemek) a várakozások alatt 7–9 MapLibre-példányt is létrehoztak */
+function enable(){if(KML.starting)return KML.starting;const p=enable0().finally(()=>{if(KML.starting===p)KML.starting=null});KML.starting=p;return p}
+/*k334otm: WebGL-kontextus elvesztése (háttérbe tett lap, GPU-újraindulás): előbb a böngésző / MapLibre visszaállítására várunk, utána új térképpéldány; vésztartalék OSM csak ismételt sikertelenségnél. Eldobott példány eseménye nem számít. */
+function glLost(gl){try{const c=gl.getCanvas(),g=c.getContext('webgl2')||c.getContext('webgl');return !g||g.isContextLost()}catch(e){return true}}
+function onLost(gl){if(KML.gl!==gl||KML.lostT)return;KML.n.lost=(KML.n.lost||0)+1;
+ KML.lostT=setTimeout(()=>{KML.lostT=0;if(KML.gl!==gl)return;
+  if(document.hidden){const f=()=>{if(document.hidden)return;document.removeEventListener('visibilitychange',f);onLost(gl)};document.addEventListener('visibilitychange',f);return}
+  if(!glLost(gl)){KML.sync(true);return}
+  const n=Date.now();KML.lostL=(KML.lostL||[]).filter(t=>n-t<120000);KML.lostL.push(n);
+  if(KML.lostL.length>3){fail('WebGL context lost');return}
+  KML.gl=null;window.__k334mlMap=null;KML.on=false;lastSig='';try{gl.remove()}catch(e){}apply()},1500)}
+async function enable0(){const m=mapOk();if(!m){setTimeout(()=>{try{apply()}catch(e){}},500);return}
  if(KML.failed&&KML.failedSel===lsGet(KEY_BG))return;
  if(!webglOk()){fail('WebGL nem érhető el');return}
  try{await loadLibs()}catch(e){fail('a MapLibre / pmtiles könyvtár nem tölthető be ('+(e&&e.message||e)+')');return}
@@ -39122,8 +39139,8 @@ async function enable(){const m=mapOk();if(!m){setTimeout(()=>{try{apply()}catch
      interactive:false,attributionControl:false,fadeDuration:0,maxPitch:85,pitchWithRotate:false,canvasContextAttributes:{antialias:true,preserveDrawingBuffer:true}});
    KML.gl=gl;window.__k334mlMap=gl;
    gl.on('style.load',()=>{apply3dBuildings()});
-   gl.on('error',e=>{const msg=String(e&&e.error&&e.error.message||'');if(/webgl|context/i.test(msg))fail('MapLibre hiba: '+msg)});
-   try{gl.on('webglcontextlost',()=>fail('WebGL context lost'))}catch(e){}
+   gl.on('error',e=>{const msg=String(e&&e.error&&e.error.message||'');if(KML.gl===gl&&!KML.lostT&&/webgl|context/i.test(msg))fail('MapLibre hiba: '+msg)});
+   try{gl.on('webglcontextlost',()=>onLost(gl))}catch(e){}
   }
   KML.on=true;KML.want=true;
   m.getContainer().classList.add('k334ml-on');
