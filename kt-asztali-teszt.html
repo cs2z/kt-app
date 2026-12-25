@@ -4450,6 +4450,7 @@ function mkMap(id){
  kmaps.add(m);bpbApply(m);if(gps.pos)m._ktGpsUpd();
  lpInit(m);meetDraw(m);setTimeout(()=>dockUpd(m),0);m.on('resize',()=>dockUpd(m)); // v0.44
  let pi=0,layer=null,ok=0,err=0,timer=null;
+ let kdvForce=false;/*k334dv*/const kdvBg=()=>{try{return LS.get('mapbg')}catch(e){return null}};const kdvVec=()=>{const v=kdvBg();return !(v==='sat'||v==='opnv')};const kdvHold=()=>{if(kdvForce||!kdvVec())return false;try{const K=window.K334ML;if(K&&K.failed)return false}catch(e){}return true};/*k334dv: OSM raszter visszatartva, amíg a saját vektoros a választott és nem hibásodott meg*/
 /*k290t (v2.90, Zoltán 2026-12-16): térképcsempe-megbízhatóság. A v2.89 rés: ha egy szolgáltatótól már jött csempe (ok>0), a később hibás vagy
    függő (se load, se error) csempéknél nem volt se újrapróba, se váltás.
    v2.90c: a kioldás a LÁTHATÓ, még hiányzó csempék állapotán alapul (csempénként: mióta töltődik / mikor lett hibás / mióta hiányzik), nem azon, hogy
@@ -4519,7 +4520,8 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout
 window.addEventListener('pageshow',e=>{if(e&&e.persisted)setTimeout(()=>ktWakeChk('bfcache-ből visszatérés'),3000)});
 window.addEventListener('online',()=>setTimeout(()=>ktWakeChk('újra online'),3000));
  function use(i){
-  if(layer)m.removeLayer(layer);pi=i;ok=0;err=0;const P=TILE_PROVIDERS[i];ktReset();
+  if(kdvHold()){if(layer&&m.hasLayer(layer))m.removeLayer(layer);clearTimeout(timer);m._ktOsmHeld=true;return}/*k334dv: nincs OSM raszter réteg → 0 OSM csempekérés*/
+  m._ktOsmHeld=false;if(layer)m.removeLayer(layer);pi=i;ok=0;err=0;const P=TILE_PROVIDERS[i];ktReset();
   layer=(window.ktTileLayer||L.tileLayer)(P.url,{maxZoom:P.max,subdomains:P.sub||'abc',attribution:P.attr,referrerPolicy:'strict-origin-when-cross-origin'});
   layer.on('tileload',e=>{ok++;note.classList.add('hidden');ktOnEnd(e);ktOnLoad()});
   layer.on('tileerror',e=>{err++;ktOnErr(e);if(ok===0&&err>=3&&!ktAnyOk)next('hibás csempék')});
@@ -4531,6 +4533,10 @@ window.addEventListener('online',()=>setTimeout(()=>ktWakeChk('újra online'),30
   if(pi+1<TILE_PROVIDERS.length){ktLog('váltás',TILE_PROVIDERS[pi].id+' → '+TILE_PROVIDERS[pi+1].id+' ('+why+')');note.textContent='Térképcsempe hiba ('+why+'), váltás: '+TILE_PROVIDERS[pi+1].id;note.classList.remove('hidden');use(pi+1)}
   else{if(ktNoMore!==layer){ktNoMore=layer;ktLog('nincs több szolgáltató',TILE_PROVIDERS[pi].id+' ('+why+')')}/*k290t: rétegenként egyszer*/note.textContent='⚠ A térképcsempék nem töltődnek be (hálózat vagy szolgáltató tiltás). A busz helyzete és a Navigáció gomb ettől működik.';note.classList.remove('hidden')}
  }
+ m._ktOsmAttach=()=>{kdvForce=true;try{if(!layer||!m.hasLayer(layer))use(layer?pi:0)}finally{kdvForce=false}};/*k334dv: rejtett vésztartalék / műhold / ÖPNV: az OSM raszter felkerül*/
+ m._ktOsmDrop=()=>{if(layer&&m.hasLayer(layer))m.removeLayer(layer);clearTimeout(timer);m._ktOsmHeld=true};/*k334dv: vissza a saját vektorosra: az OSM raszter lekerül*/
+ m._ktOsmOn=()=>!!(layer&&m.hasLayer(layer));
+ try{if(kdvBg()==='std')LS.set('mapbg','vec')}catch(e){}/*k334dv: a korábban mentett OSM választás átáll a saját vektorosra (műhold / ÖPNV marad)*/
  use(0);
  m.setView([47.507,19.0],13);
  if(window.ResizeObserver)new ResizeObserver(()=>m.invalidateSize({pan:false})).observe(el);
@@ -38956,7 +38962,15 @@ window.K334ML=KML;
 const mapOk=()=>{try{return (typeof focusMap!=='undefined'&&focusMap&&focusMap.getPane)?focusMap:null}catch(e){return null}};
 const lsGet=k=>{try{return LS.get(k)}catch(e){return null}};
 const lsSet=(k,v)=>{try{LS.set(k,v)}catch(e){}};
-KML.selected=()=>lsGet(KEY_BG)===VAL;
+/*k334dv (v3.34, 3. hét, Zoltán 2026-12-25): a saját vektoros az alapértelmezett – nincs mentett kt_mapbg, 'vec' vagy a régi 'std' esetén is; csak a műhold / ÖPNV választás más*/
+KML.selected=()=>{const v=lsGet(KEY_BG);return !(v==='sat'||v==='opnv')};
+KML.migrate=()=>{try{if(lsGet(KEY_BG)==='std')lsSet(KEY_BG,VAL)}catch(e){}};KML.migrate();
+/*k334dv: az OSM raszter alaptérkép rejtett vésztartalék – csak műhold / ÖPNV választásnál vagy ha a saját vektoros nem indul (KML.failed) kerül a térképre*/
+function osmMaps(){const out=[];try{if(typeof kmaps!=='undefined'&&kmaps&&kmaps.forEach)kmaps.forEach(m=>{if(m&&out.indexOf(m)<0)out.push(m)})}catch(e){}
+ try{if(typeof focusMap!=='undefined'&&focusMap&&focusMap._ktOsmAttach&&out.indexOf(focusMap)<0)out.push(focusMap)}catch(e){}
+ try{if(typeof busMap!=='undefined'&&busMap&&busMap._ktOsmAttach&&out.indexOf(busMap)<0)out.push(busMap)}catch(e){}return out}
+function osmSync(){const hold=KML.selected()&&!KML.failed;osmMaps().forEach(m=>{try{if(!m._ktOsmAttach)return;if(hold){if(m._ktOsmOn&&m._ktOsmOn())m._ktOsmDrop()}else if(!(m._ktOsmOn&&m._ktOsmOn()))m._ktOsmAttach()}catch(e){}})}
+KML.osmSync=osmSync;KML.osmOn=()=>osmMaps().some(m=>{try{return !!(m._ktOsmOn&&m._ktOsmOn())}catch(e){return false}});
 KML.want3d=()=>lsGet(KEY_3D)==='1';
 KML.theme=()=>{let v='day';try{v=(typeof mbEff==='function')?mbEff():(document.body.dataset.mbase||'day')}catch(e){}return v==='day'?'day':'night'};
 function webglOk(){try{const c=document.createElement('canvas');const g=c.getContext('webgl2')||c.getContext('webgl')||c.getContext('experimental-webgl');if(!g)return false;try{const x=g.getExtension('WEBGL_lose_context');x&&x.loseContext()}catch(e){}return true}catch(e){return false}}
@@ -39046,18 +39060,20 @@ async function enable(){const m=mapOk();if(!m){setTimeout(()=>{try{apply()}catch
   KML.sync(true);attrSync();
  }catch(e){fail('MapLibre indítási hiba: '+(e&&e.message||e))}
  ui()}
-function disable(){KML.on=false;KML.want=false;const m=KML.m||mapOk();
+function disable(){KML.on=false;KML.want=false;const m=KML.m||mapOk();try{osmSync()}catch(e){}
  try{m&&m.getContainer().classList.remove('k334ml-on')}catch(e){}
  if(KML.pitchT){clearInterval(KML.pitchT);KML.pitchT=null}
  if(KML.pane)KML.pane.style.display='none';
  attrSync();ui()}
 function fail(why){KML.failed=why;KML.failedSel=VAL;try{console.warn('[KT] Saját vektoros térkép nem elérhető, marad az OSM: '+why)}catch(e){}
  disable();if(KML.gl){try{KML.gl.remove()}catch(e){}KML.gl=null;window.__k334mlMap=null}
+ try{osmSync()}catch(e){}/*k334dv: vésztartalék OSM raszter felkerül*/
  ui()}
 KML.fail=fail;
-function apply(){const sel=KML.selected();
+function apply(){KML.migrate();const sel=KML.selected();
  if(sel&&!(KML.failed&&KML.failedSel===VAL)){if(KML.pane)KML.pane.style.display='';enable()}
- else disable()}
+ else disable();
+ try{osmSync()}catch(e){}}
 KML.apply=apply;
 /* --- jobb alsó attribúció: Saját vektoros (PMTiles) háttérnél apró, összecsukott © gomb; koppintásra a forrásmegjelölés (OSM / műhold / ÖPNV: változatlan) --- */
 const ATTR_VEC='© OpenStreetMap · KT PMTiles';/* korábbi sáv szövege – csak felismeréshez */
@@ -39087,8 +39103,9 @@ try{const attrObs=new MutationObserver(()=>{if(!KML.on)return;const bad=[...docu
  attrObs.observe(document.documentElement,{childList:true,subtree:true,characterData:true})}catch(e){}
 /* --- Beállítás → Térkép → Háttértérkép: új „Saját vektoros (PMTiles)” lehetőség + 3D kapcsoló --- */
 function ui(){const s=document.getElementById('k268bgSel');if(!s)return;
- if(!s.querySelector('option[value="'+VAL+'"]')){const o=document.createElement('option');o.value=VAL;o.textContent='Saját vektoros (PMTiles) – saját szerver, natív nappali / éjszakai';s.appendChild(o)}
- const v=lsGet(KEY_BG),want=(v===VAL||v==='sat'||v==='opnv')?v:'std';if(s.value!==want)s.value=want;
+ if(!s.querySelector('option[value="'+VAL+'"]')){const o=document.createElement('option');o.value=VAL;o.textContent='Saját vektoros (PMTiles) – saját szerver, natív nappali / éjszakai';s.insertBefore(o,s.firstChild)}
+ const so=s.querySelector('option[value="std"]');if(so)so.remove();/*k334dv: az OSM kikerült a Háttértérkép menüből (csak rejtett vésztartalék); sorrend: saját vektoros, műhold, ÖPNV*/
+ const v=lsGet(KEY_BG),want=(v==='sat'||v==='opnv')?v:VAL;if(s.value!==want)s.value=want;
  let row=document.getElementById('k334ml3drow');
  if(!row){row=document.createElement('div');row.id='k334ml3drow';row.className='k334ml3drow';
   row.innerHTML='<label class="sw"><input type="checkbox" id="k334ml3d"> <b>3D döntött nézet</b> <span class="small">(csak a Saját vektoros háttértérképhez: 52°-os döntés + 3D épületek)</span></label><span class="small k334mlst" id="k334mlSt"></span>';
@@ -39103,14 +39120,14 @@ function ui(){const s=document.getElementById('k268bgSel');if(!s)return;
 KML.ui=ui;
 function hook(){
  if(typeof k268BgSel==='function'&&!k268BgSel._k334ml){const f=k268BgSel;const g=function(){const v=lsGet(KEY_BG);if(v===VAL)return 'std';return f.apply(this,arguments)};g._k334ml=1;k268BgSel=g}
- if(typeof k268BgApply==='function'&&!k268BgApply._k334ml){const f=k268BgApply;const g=function(){const r=f.apply(this,arguments);try{apply()}catch(e){}return r};g._k334ml=1;k268BgApply=g}
+ if(typeof k268BgApply==='function'&&!k268BgApply._k334ml){const f=k268BgApply;const g=function(){const r=f.apply(this,arguments);try{apply()}catch(e){}try{ui()}catch(e){}/*k334dv: a választó értéke rögtön a saját vektoros legyen, ne a kivett 'std'*/return r};g._k334ml=1;k268BgApply=g}
  if(typeof mbApply==='function'&&!mbApply._k334ml){const f=mbApply;const g=function(){const r=f.apply(this,arguments);try{if(KML.on){applyTheme();ui()}}catch(e){}return r};g._k334ml=1;mbApply=g}
 }
 hook();
 document.addEventListener('change',e=>{if(e.target&&e.target.id==='k268bgSel'){KML.failed='';setTimeout(()=>{try{apply();ui()}catch(_){}},0)}},true);
 /* indulás + biztonsági ütem: a kiválasztás követése (pl. másik térkép-példány, beállítás-visszatöltés) */
 [0,400,1200,3000].forEach(d=>setTimeout(()=>{try{hook();ui();apply()}catch(e){}},d));
-setInterval(()=>{try{hook();const sel=KML.selected();if(sel!==KML.on&&!(sel&&KML.failed))apply();if(KML.on){applyTheme();KML.sync()}attrSync();ui()}catch(e){}},1500);
+setInterval(()=>{try{hook();KML.migrate();const sel=KML.selected();if(sel!==KML.on&&!(sel&&KML.failed))apply();if(KML.on){applyTheme();KML.sync()}osmSync();attrSync();ui()}catch(e){}},1500);
 })();
 </script>
 <style id="k334offcss">
