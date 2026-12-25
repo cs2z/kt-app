@@ -38918,4 +38918,162 @@ html body.k334hid .mapwrap .kjt>*>.k281tr,html body.k334hid .mapwrap .kjt>*>.k28
  }catch(_){}
 })();
 </script>
+<style id="k334mlcss">
+/*k334ml (v3.34, 2. hét 2. feladat): saját vektoros PMTiles háttértérkép MapLibre GL-lel – a MapLibre vászon a Leaflet konténerben, a map-pane (z 400) ALATT ül;
+   a forgatást a MapLibre bearing követi (bearing = −Leaflet bearing). A műhold / ÖPNVKarte / OpenRailwayMap rétegek fölötte maradnak.
+   pointer-events:none → húzás, nagyítás, kattintás, csípés továbbra is a Leafleté. A zárolt 3D csempékhez nem nyúl. */
+.k334mlbox{position:absolute;left:0;top:0;width:100%;height:100%;overflow:hidden;pointer-events:none!important;z-index:0}
+.k334mlbox .k334mlin{position:absolute;pointer-events:none!important;overflow:hidden;background:transparent}
+.k334mlbox .maplibregl-map,.k334mlbox .maplibregl-canvas-container,.k334mlbox canvas{pointer-events:none!important}
+.k334mlbox .maplibregl-control-container{display:none!important}
+.k334mlbox .maplibregl-canvas{outline:none;filter:none!important}
+/* vektoros háttér aktív: az OSM csempék (és a rajtuk lévő éjszakai invert/sötétítő CSS-szűrő) elrejtve – a vektoros stílus natív nappali / éjszakai */
+.leaflet-container.k334ml-on>.leaflet-map-pane .leaflet-tile-pane{visibility:hidden!important}
+/* a KT saját szabálya (.mbdark .leaflet-tile-pane > .leaflet-layer) visszakapcsolja a csempe-réteget, ezért a leszármazottak is rejtve */
+.leaflet-container.k334ml-on>.leaflet-map-pane .leaflet-tile-pane *{visibility:hidden!important}
+.k334ml3drow{margin-top:8px}.k334ml3drow .k334mlst{display:block;margin-top:3px}
+.k334ml3drow input:disabled+b{opacity:.55}
+</style>
+<script id="k334mljs">/*k334ml (v3.34, 2026-12-24): Saját vektoros (PMTiles) háttértérkép – MapLibre GL 6.23.1 + pmtiles, saját KT VPS-ről (nincs külső CDN)*/
+(function(){
+'use strict';
+const BASE='https://185-208-226-186.sslip.io/maps/';
+const LIB={css:BASE+'lib/maplibre-gl.css',ml:BASE+'lib/maplibre-gl.js',pm:BASE+'lib/pmtiles.js',worker:BASE+'lib/maplibre-gl-worker.mjs'};
+const STYLE={day:BASE+'style-day.json',night:BASE+'style-night.json'};
+const PITCH3D=52,KEY_BG='mapbg',KEY_3D='map3d',VAL='vec';
+const KML={want:false,on:false,gl:null,m:null,pane:null,box:null,inner:null,style:'',loading:null,failed:'',pitch:0,pitchT:null,raf:0,n:{sync:0,style:0},libs:null,proto:false,obs:null,uiT:0};
+window.K334ML=KML;
+const mapOk=()=>{try{return (typeof focusMap!=='undefined'&&focusMap&&focusMap.getPane)?focusMap:null}catch(e){return null}};
+const lsGet=k=>{try{return LS.get(k)}catch(e){return null}};
+const lsSet=(k,v)=>{try{LS.set(k,v)}catch(e){}};
+KML.selected=()=>lsGet(KEY_BG)===VAL;
+KML.want3d=()=>lsGet(KEY_3D)==='1';
+KML.theme=()=>{let v='day';try{v=(typeof mbEff==='function')?mbEff():(document.body.dataset.mbase||'day')}catch(e){}return v==='day'?'day':'night'};
+function webglOk(){try{const c=document.createElement('canvas');const g=c.getContext('webgl2')||c.getContext('webgl')||c.getContext('experimental-webgl');if(!g)return false;try{const x=g.getExtension('WEBGL_lose_context');x&&x.loseContext()}catch(e){}return true}catch(e){return false}}
+KML.webglOk=webglOk;
+function loadScript(src,test){return new Promise((res,rej)=>{if(test())return res();const s=document.createElement('script');s.src=src;s.async=true;s.onload=()=>test()?res():rej(new Error('nem futott le: '+src));s.onerror=()=>{try{s.remove()}catch(e){}rej(new Error('nem tölthető: '+src))};document.head.appendChild(s)})}
+function loadCss(href){return new Promise(res=>{if(document.querySelector('link[data-k334ml]'))return res();const l=document.createElement('link');l.rel='stylesheet';l.href=href;l.dataset.k334ml='1';l.onload=()=>res();l.onerror=()=>res();document.head.appendChild(l);setTimeout(res,8000)})}
+function loadLibs(){if(KML.libs)return KML.libs;
+ KML.libs=(async()=>{await loadCss(LIB.css);
+  await Promise.all([loadScript(LIB.pm,()=>typeof window.pmtiles!=='undefined'&&!!window.pmtiles.Protocol),loadScript(LIB.ml,()=>typeof window.maplibregl!=='undefined'&&!!window.maplibregl.Map)]);
+  if(!KML.proto){try{maplibregl.setWorkerUrl(LIB.worker)}catch(e){}
+   const pr=new window.pmtiles.Protocol();maplibregl.addProtocol('pmtiles',pr.tile);KML.proto=true}
+  return true})();
+ KML.libs.catch(()=>{KML.libs=null});
+ return KML.libs}
+/* --- geometria: a MapLibre vászon nagyobb, mint a Leaflet konténer, és a konténer közepére igazított;
+   így forgatáskor (a rotate-pane a konténer közepe körül forgat) és 3D döntéskor sem látszik üres sarok. */
+function geom(m){const s=m.getSize(),W=s.x,H=s.y;let S=Math.ceil(Math.hypot(W,H))+4;if(KML.pitch>0||KML.want3d())S=Math.ceil(S*1.75);S+=S%2;
+ return {W,H,S,ox:(W-S)/2,oy:(H-S)/2}}
+function place(m){if(!KML.inner)return;const g=geom(m),st=KML.inner.style;
+ st.left=g.ox+'px';st.top=g.oy+'px';if(st.width!==g.S+'px'||st.height!==g.S+'px'){st.width=g.S+'px';st.height=g.S+'px';try{KML.gl&&KML.gl.resize()}catch(e){}}}
+let lastSig='';
+KML.sync=function(force){const m=KML.m,gl=KML.gl;if(!m||!gl||!KML.on)return;try{
+  place(m);
+  const c=m.getCenter(),b=(m.getBearing&&m.getBearing())||0,z=m.getZoom()-1;
+  /*k334perf3: változatlan nézetnél nincs jumpTo → álló térképnél (700 ms-os k268Tick, 1,5 s-os ütem, 20 mp-es frissítés) nincs fölösleges MapLibre újrarajzolás */
+  const st=KML.inner.style,sig=[c.lng,c.lat,z,b,KML.pitch,st.width,st.height,st.left,st.top].join('|');
+  if(force!==true&&sig===lastSig){KML.n.skip=(KML.n.skip||0)+1;return}
+  lastSig=sig;
+  gl.jumpTo({center:[c.lng,c.lat],zoom:z,bearing:-b,pitch:KML.pitch});
+  KML.n.sync++}catch(e){}};
+function sched(){if(KML.raf)return;KML.raf=requestAnimationFrame(()=>{KML.raf=0;KML.sync()})}
+function apply3dBuildings(){const gl=KML.gl;if(!gl)return;try{if(gl.getLayer('buildings-3d')){const v=(KML.on&&KML.want3d())?'visible':'none';
+   /*k334perf3: csak ha tényleg változik – a setLayoutProperty azonos értékkel is újrarajzolást kér (a 700 ms-os k268Tick így álló térképnél is folyamatosan újrarajzoltatta a vektortérképet) */
+   if(gl.getLayoutProperty('buildings-3d','visibility')!==v)gl.setLayoutProperty('buildings-3d','visibility',v)}}catch(e){}}
+function applyTheme(){const gl=KML.gl;if(!gl)return;const t=KML.theme();if(t===KML.style)return;KML.style=t;KML.n.style++;
+ try{gl.setStyle(STYLE[t],{diff:false})}catch(e){}}
+KML.applyTheme=applyTheme;
+function setPitch(target,animate){const gl=KML.gl;KML.pitchT&&clearInterval(KML.pitchT);KML.pitchT=null;
+ const m=KML.m;if(!gl){KML.pitch=target;return}
+ if(!animate||Math.abs(KML.pitch-target)<0.1){KML.pitch=target;place(m);KML.sync();return}
+ const p0=KML.pitch,t0=performance.now(),D=650;
+ /* nagyobb vászon már az animáció elején, hogy döntés közben se legyen üres sarok */
+ if(target>0){KML.pitch=target;place(m);KML.pitch=p0}
+ KML.pitchT=setInterval(()=>{const e=Math.min(1,(performance.now()-t0)/D),q=e<0.5?2*e*e:1-Math.pow(-2*e+2,2)/2;KML.pitch=p0+(target-p0)*q;
+   if(e>=1){clearInterval(KML.pitchT);KML.pitchT=null;KML.pitch=target}
+   KML.sync();if(e>=1){place(m);KML.sync()}},16)}
+function ensureDom(m){const c=m.getContainer();
+ if(!KML.box||!c.contains(KML.box)){KML.box=document.createElement('div');KML.box.className='k334mlbox';KML.box.id='k334mlbox';KML.box.setAttribute('aria-hidden','true');
+  KML.inner=document.createElement('div');KML.inner.className='k334mlin';KML.box.appendChild(KML.inner);c.insertBefore(KML.box,c.firstChild)}
+ KML.pane=KML.box}
+function bindMap(m){if(m._k334ml)return;m._k334ml=1;
+ ['move','zoom','rotate','resize','viewreset','moveend','zoomend','rotateend'].forEach(ev=>m.on(ev,()=>{if(KML.on)KML.sync()}));
+}
+async function enable(){const m=mapOk();if(!m){setTimeout(()=>{try{apply()}catch(e){}},500);return}
+ if(KML.failed&&KML.failedSel===lsGet(KEY_BG))return;
+ if(!webglOk()){fail('WebGL nem érhető el');return}
+ try{await loadLibs()}catch(e){fail('a MapLibre / pmtiles könyvtár nem tölthető be ('+(e&&e.message||e)+')');return}
+ if(!KML.selected())return;
+ try{
+  ensureDom(m);bindMap(m);KML.m=m;
+  if(KML.gl&&KML.on&&KML.pane&&KML.pane.style.display!=='none'){applyTheme();apply3dBuildings();
+   const w3=KML.want3d()?PITCH3D:0;if(!KML.pitchT&&Math.abs(KML.pitch-w3)>0.01)setPitch(w3,true);
+   KML.sync();attrSync();ui();return}/*k334perf3: már aktív – a 700 ms-os k268Tick nem indítja újra */
+  if(KML.pane)KML.pane.style.display='';
+  if(!KML.gl){
+   place(m);const c=m.getCenter();KML.style=KML.theme();
+   const gl=new maplibregl.Map({container:KML.inner,style:STYLE[KML.style],center:[c.lng,c.lat],zoom:m.getZoom()-1,bearing:-((m.getBearing&&m.getBearing())||0),
+     interactive:false,attributionControl:false,fadeDuration:0,maxPitch:85,pitchWithRotate:false,canvasContextAttributes:{antialias:true,preserveDrawingBuffer:true}});
+   KML.gl=gl;window.__k334mlMap=gl;
+   gl.on('style.load',()=>{apply3dBuildings()});
+   gl.on('error',e=>{const msg=String(e&&e.error&&e.error.message||'');if(/webgl|context/i.test(msg))fail('MapLibre hiba: '+msg)});
+   try{gl.on('webglcontextlost',()=>fail('WebGL context lost'))}catch(e){}
+  }
+  KML.on=true;KML.want=true;
+  m.getContainer().classList.add('k334ml-on');
+  applyTheme();apply3dBuildings();
+  setPitch(KML.want3d()?PITCH3D:0,false);
+  KML.sync(true);attrSync();
+ }catch(e){fail('MapLibre indítási hiba: '+(e&&e.message||e))}
+ ui()}
+function disable(){KML.on=false;KML.want=false;const m=KML.m||mapOk();
+ try{m&&m.getContainer().classList.remove('k334ml-on')}catch(e){}
+ if(KML.pitchT){clearInterval(KML.pitchT);KML.pitchT=null}
+ if(KML.pane)KML.pane.style.display='none';
+ attrSync();ui()}
+function fail(why){KML.failed=why;KML.failedSel=VAL;try{console.warn('[KT] Saját vektoros térkép nem elérhető, marad az OSM: '+why)}catch(e){}
+ disable();if(KML.gl){try{KML.gl.remove()}catch(e){}KML.gl=null;window.__k334mlMap=null}
+ ui()}
+KML.fail=fail;
+function apply(){const sel=KML.selected();
+ if(sel&&!(KML.failed&&KML.failedSel===VAL)){if(KML.pane)KML.pane.style.display='';enable()}
+ else disable()}
+KML.apply=apply;
+/* --- jobb alsó attribúció: Saját vektoros (PMTiles) háttérnél „© OpenStreetMap · KT PMTiles” --- */
+const ATTR_VEC='© OpenStreetMap · KT PMTiles';
+const norm=s=>String(s||'').replace(/\s+/g,' ').trim();
+function attrSync(){try{document.querySelectorAll('.leaflet-control-attribution').forEach(el=>{
+  if(KML.on){const tx=norm(el.textContent);
+   if(tx!==ATTR_VEC){el.dataset.k334oa=el.innerHTML;el.textContent=ATTR_VEC}}
+  else if(el.dataset.k334oa!==undefined){el.innerHTML=el.dataset.k334oa;delete el.dataset.k334oa}})}catch(e){}}
+KML.attrSync=attrSync;
+/* --- Beállítás → Térkép → Háttértérkép: új „Saját vektoros (PMTiles)” lehetőség + 3D kapcsoló --- */
+function ui(){const s=document.getElementById('k268bgSel');if(!s)return;
+ if(!s.querySelector('option[value="'+VAL+'"]')){const o=document.createElement('option');o.value=VAL;o.textContent='Saját vektoros (PMTiles) – saját szerver, natív nappali / éjszakai';s.appendChild(o)}
+ const v=lsGet(KEY_BG),want=(v===VAL||v==='sat'||v==='opnv')?v:'std';if(s.value!==want)s.value=want;
+ let row=document.getElementById('k334ml3drow');
+ if(!row){row=document.createElement('div');row.id='k334ml3drow';row.className='k334ml3drow';
+  row.innerHTML='<label class="sw"><input type="checkbox" id="k334ml3d"> <b>3D döntött nézet</b> <span class="small">(csak a Saját vektoros háttértérképhez: 52°-os döntés + 3D épületek)</span></label><span class="small k334mlst" id="k334mlSt"></span>';
+  const r0=s.closest('.k268bgrow');if(r0)r0.after(row);else s.after(row);
+  row.querySelector('#k334ml3d').onchange=e=>{lsSet(KEY_3D,e.target.checked?'1':'0');if(KML.on){apply3dBuildings();setPitch(KML.want3d()?PITCH3D:0,true)}ui()}}
+ const cb=row.querySelector('#k334ml3d');cb.checked=KML.want3d();cb.disabled=!KML.on;
+ const st=row.querySelector('#k334mlSt');let t='';
+ if(KML.selected()&&KML.failed)t='A saját vektoros térkép most nem érhető el ('+KML.failed+') – az OSM alaptérkép látszik.';
+ else if(KML.on)t='Aktív: saját vektoros térkép, '+(KML.theme()==='day'?'nappali':'éjszakai')+' natív stílus'+(KML.want3d()?' · 3D döntött nézet':'')+'.'
+  +(KML.want3d()?' 3D-ben a Leaflet jelölők a képernyő közepén pontosak, a szélek felé a döntés miatt elcsúsznak a háttértől.':'');
+ if(st.textContent!==t)st.textContent=t}
+KML.ui=ui;
+function hook(){
+ if(typeof k268BgSel==='function'&&!k268BgSel._k334ml){const f=k268BgSel;const g=function(){const v=lsGet(KEY_BG);if(v===VAL)return 'std';return f.apply(this,arguments)};g._k334ml=1;k268BgSel=g}
+ if(typeof k268BgApply==='function'&&!k268BgApply._k334ml){const f=k268BgApply;const g=function(){const r=f.apply(this,arguments);try{apply()}catch(e){}return r};g._k334ml=1;k268BgApply=g}
+ if(typeof mbApply==='function'&&!mbApply._k334ml){const f=mbApply;const g=function(){const r=f.apply(this,arguments);try{if(KML.on){applyTheme();ui()}}catch(e){}return r};g._k334ml=1;mbApply=g}
+}
+hook();
+document.addEventListener('change',e=>{if(e.target&&e.target.id==='k268bgSel'){KML.failed='';setTimeout(()=>{try{apply();ui()}catch(_){}},0)}},true);
+/* indulás + biztonsági ütem: a kiválasztás követése (pl. másik térkép-példány, beállítás-visszatöltés) */
+[0,400,1200,3000].forEach(d=>setTimeout(()=>{try{hook();ui();apply()}catch(e){}},d));
+setInterval(()=>{try{hook();const sel=KML.selected();if(sel!==KML.on&&!(sel&&KML.failed))apply();if(KML.on){applyTheme();KML.sync()}attrSync();ui()}catch(e){}},1500);
+})();
+</script>
 </body></html>
