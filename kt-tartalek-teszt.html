@@ -39547,4 +39547,204 @@ O.ui=ui;
 setInterval(()=>{try{ui()}catch(e){}},2000);
 })();
 </script>
+<style id="k334profcss">
+/*k334prof (v3.34, KKMD-386): összevont „Térkép beállítások” blokk + térképprofilok (10 fő színkategória a saját vektoros alapréteghez) */
+#k334mapset>.k334grp{margin-top:10px;padding:8px 9px 9px;border:1px solid rgba(120,170,255,.28);border-radius:8px;background:rgba(255,255,255,.025)}
+#k334mapset>.k334grp>.k334grph{display:block;margin:0 0 6px;font:800 12.5px/1.3 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;letter-spacing:.03em;color:#9fd0ff;text-transform:uppercase}
+#k334mapset>.k334grp>:nth-child(2){margin-top:0}
+#k334mapset #k31box.hud{margin:0;padding:0;border:0!important;background:none!important;box-shadow:none!important}
+#k334mapset #k31box>h2{font-size:12.5px;margin:0 0 6px;color:#9fd0ff;text-transform:uppercase;letter-spacing:.03em}
+#k334prof .k334pmode{display:inline-flex;border:1px solid rgba(120,170,255,.45);border-radius:8px;overflow:hidden;margin:0 0 6px}
+#k334prof .k334pmode button{font:inherit;font-size:12.5px;padding:5px 12px;border:0;background:transparent;color:inherit;cursor:pointer}
+#k334prof .k334pmode button.on{background:rgba(61,139,255,.35);font-weight:800}
+#k334prof .k334pnote{display:block;margin:0 0 6px}
+#k334prof .k334prow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:4px 0}
+#k334prof select#k334profSel{flex:1 1 180px;min-width:0;max-width:100%}
+#k334prof button{font:inherit;font-size:12px;padding:4px 10px;border-radius:8px;cursor:pointer}
+#k334prof button:disabled{opacity:.45;cursor:default}
+#k334prof input#k334profName{flex:1 1 150px;min-width:0;font:inherit;font-size:13px;padding:4px 7px;border-radius:6px}
+#k334prof .k334pst{display:block;min-height:1.2em;margin:2px 0 4px}
+#k334prof .k334pcols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 12px;margin-top:4px}
+#k334prof .k334pcol{display:flex;align-items:center;gap:6px;min-width:0}
+#k334prof .k334pcol label{flex:1 1 auto;min-width:0;font-size:12.5px;line-height:1.2}
+#k334prof .k334pcol input[type=color]{flex:0 0 auto;width:38px;height:28px;padding:0;border:1px solid rgba(255,255,255,.35);border-radius:5px;background:transparent;cursor:pointer}
+#k334prof .k334pcol .k334phex{flex:0 0 auto;font:700 11.5px/1 var(--mono,ui-monospace,Menlo,Consolas,monospace);opacity:.9}
+@media (max-width:359px){#k334prof .k334pcols{grid-template-columns:1fr}}
+</style>
+<script id="k334profjs">/*k334prof (v3.34, 2026-12-25): Térkép beállítások – minden térképes beállítás egy blokkban; térképprofilok (localStorage kt_map_profiles_v1)*/
+(function(){
+'use strict';
+const KEY='kt_map_profiles_v1';
+const CATS=[['bg','Háttér'],['green','Zöldterület'],['urban','Beépített terület'],['water','Víz'],['building','Épületek'],
+ ['motorway','Autópálya'],['primary','Gyorsforgalmi és főút'],['minor','Mellékutak és utcák'],['rail','Vasút és villamos'],['boundary','Közigazgatási határ']];
+/* réteg|paint tulajdonság → színkategória (51 alapréteg, 52 szín; symbol feliratok és station-dot nem szerepelnek) */
+const MAP={bg:['background|background-color','rail-tunnel|line-color'],
+ green:['landuse-park|fill-color','landuse-pitch|fill-color','landcover-wood|fill-color','landcover-grass|fill-color','landuse-cemetery|fill-color','landcover-farmland|fill-color','landcover-sand|fill-color'],
+ urban:['landuse-residential|fill-color','landuse-industrial|fill-color','landuse-railway|fill-color','landuse-school|fill-color','landuse-hospital|fill-color','landuse-aerodrome|fill-color'],
+ water:['water|fill-color','waterway|line-color'],
+ building:['building|fill-color','building|fill-outline-color','buildings-3d|fill-extrusion-color'],
+ motorway:['road-motorway|line-color','tunnel-motorway|line-color','road-motorway-casing|line-color'],
+ primary:['road-trunk|line-color','tunnel-trunk|line-color','road-primary|line-color','tunnel-primary|line-color','road-trunk-casing|line-color','road-primary-casing|line-color'],
+ minor:['road-secondary|line-color','tunnel-secondary|line-color','road-tertiary|line-color','tunnel-tertiary|line-color','road-minor|line-color','tunnel-minor|line-color','road-service|line-color','road-track|line-color','road-path|line-color',
+  'road-secondary-casing|line-color','road-tertiary-casing|line-color','road-minor-casing|line-color','road-service-casing|line-color','bridge-secondary-casing|line-color','bridge-primary-casing|line-color','bridge-trunk-casing|line-color','bridge-motorway-casing|line-color'],
+ rail:['rail|line-color','rail-service|line-color','tram|line-color','platform|line-color','rail-ties|line-color'],
+ boundary:['boundary-admin|line-color']};
+/* a kategória fő színe = ennek a rétegnek a gyári színe */
+const MAIN={bg:'background|background-color',green:'landuse-park|fill-color',urban:'landuse-residential|fill-color',water:'water|fill-color',building:'building|fill-color',
+ motorway:'road-motorway|line-color',primary:'road-trunk|line-color',minor:'road-secondary|line-color',rail:'rail|line-color',boundary:'boundary-admin|line-color'};
+const FACT={day:{"background|background-color":"#eef1f4","landcover-wood|fill-color":"#d9e6d0","landcover-grass|fill-color":"#e3ecda","landcover-farmland|fill-color":"#eceee3","landcover-sand|fill-color":"#efe9d8","landuse-residential|fill-color":"#e9ebee","landuse-industrial|fill-color":"#e6e5e3","landuse-railway|fill-color":"#e2e1e4","landuse-school|fill-color":"#ece8df","landuse-hospital|fill-color":"#f0e4e4","landuse-aerodrome|fill-color":"#e6e7ea","landuse-park|fill-color":"#d6e8cb","landuse-cemetery|fill-color":"#dbe5d4","landuse-pitch|fill-color":"#d6e8cb","water|fill-color":"#bcd7ea","waterway|line-color":"#a9cbe3","building|fill-color":"#dfe2e6","building|fill-outline-color":"#cdd2d8","tunnel-motorway|line-color":"#efb04e","tunnel-trunk|line-color":"#f3c46e","tunnel-primary|line-color":"#f6d48c","tunnel-secondary|line-color":"#ffffff","tunnel-tertiary|line-color":"#ffffff","tunnel-minor|line-color":"#fbfcfd","road-service-casing|line-color":"#e8ebef","road-minor-casing|line-color":"#e6e9ed","road-tertiary-casing|line-color":"#d0d6dc","road-secondary-casing|line-color":"#c5ccd4","road-primary-casing|line-color":"#d4ae62","road-trunk-casing|line-color":"#d09a42","road-motorway-casing|line-color":"#c8882e","bridge-secondary-casing|line-color":"#c3c9d0","bridge-primary-casing|line-color":"#c3c9d0","bridge-trunk-casing|line-color":"#c3c9d0","bridge-motorway-casing|line-color":"#c3c9d0","road-track|line-color":"#c9c2b4","road-path|line-color":"#cfc7ba","road-service|line-color":"#f8f9fa","road-minor|line-color":"#fbfcfd","road-tertiary|line-color":"#ffffff","road-secondary|line-color":"#ffffff","road-primary|line-color":"#f6d48c","road-trunk|line-color":"#f3c46e","road-motorway|line-color":"#efb04e","platform|line-color":"#b8bec6","tram|line-color":"#7e8b98","rail-service|line-color":"#6d7884","rail|line-color":"#2a3540","rail-ties|line-color":"#f7f8fa","rail-tunnel|line-color":"#eef1f4","boundary-admin|line-color":"#b3a9bd","buildings-3d|fill-extrusion-color":"#d6dbe1"},
+ night:{"background|background-color":"#0c1118","landcover-wood|fill-color":"#0e1a15","landcover-grass|fill-color":"#0f1c17","landcover-farmland|fill-color":"#0f151a","landcover-sand|fill-color":"#161710","landuse-residential|fill-color":"#0f151d","landuse-industrial|fill-color":"#11161d","landuse-railway|fill-color":"#141922","landuse-school|fill-color":"#12171c","landuse-hospital|fill-color":"#181419","landuse-aerodrome|fill-color":"#10151c","landuse-park|fill-color":"#0d1d17","landuse-cemetery|fill-color":"#0e1a16","landuse-pitch|fill-color":"#0d1d17","water|fill-color":"#091828","waterway|line-color":"#0c2136","building|fill-color":"#161d27","building|fill-outline-color":"#1f2834","tunnel-motorway|line-color":"#e2b056","tunnel-trunk|line-color":"#c4964c","tunnel-primary|line-color":"#a7aea8","tunnel-secondary|line-color":"#8494a6","tunnel-tertiary|line-color":"#4a5866","tunnel-minor|line-color":"#2a3540","road-service-casing|line-color":"#12181f","road-minor-casing|line-color":"#151c24","road-tertiary-casing|line-color":"#1e2730","road-secondary-casing|line-color":"#33404e","road-primary-casing|line-color":"#555c58","road-trunk-casing|line-color":"#745622","road-motorway-casing|line-color":"#8a6424","bridge-secondary-casing|line-color":"#0a0e13","bridge-primary-casing|line-color":"#0a0e13","bridge-trunk-casing|line-color":"#0a0e13","bridge-motorway-casing|line-color":"#0a0e13","road-track|line-color":"#2c333b","road-path|line-color":"#2a3139","road-service|line-color":"#222c36","road-minor|line-color":"#2a3540","road-tertiary|line-color":"#4a5866","road-secondary|line-color":"#8494a6","road-primary|line-color":"#a7aea8","road-trunk|line-color":"#c4964c","road-motorway|line-color":"#e2b056","platform|line-color":"#3a4654","tram|line-color":"#46586a","rail-service|line-color":"#5c6c7c","rail|line-color":"#d5e2ee","rail-ties|line-color":"#070b10","rail-tunnel|line-color":"#0c1118","boundary-admin|line-color":"#3a3548","buildings-3d|fill-extrusion-color":"#314052"}};
+const FACTORY={day:{id:'default-day',name:'Gyári nappali',mode:'day'},night:{id:'default-night',name:'Gyári éjszakai',mode:'night'}};
+const isHex=v=>typeof v==='string'&&/^#[0-9a-fA-F]{6}$/.test(v);
+const low=v=>String(v).toLowerCase();
+function factoryColors(mode){const o={};CATS.forEach(([k])=>o[k]=FACT[mode][MAIN[k]]);return o}
+function cleanColors(c,mode){const o=factoryColors(mode);if(c&&typeof c==='object')CATS.forEach(([k])=>{if(isHex(c[k]))o[k]=low(c[k])});return o}
+/* ---------- tárolás ---------- */
+let DB=null;
+function load(){if(DB)return DB;let d=null;try{d=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){}
+ DB={profiles:[],active:{day:'default-day',night:'default-night'}};
+ if(d&&typeof d==='object'){
+  if(Array.isArray(d.profiles))d.profiles.forEach(p=>{if(p&&typeof p.id==='string'&&(p.mode==='day'||p.mode==='night')&&!/^default-/.test(p.id)&&!DB.profiles.some(x=>x.id===p.id))
+    DB.profiles.push({id:p.id,name:String(p.name||'Profil').slice(0,40),mode:p.mode,colors:cleanColors(p.colors,p.mode)})});
+  if(d.active&&typeof d.active==='object')['day','night'].forEach(m=>{const id=d.active[m];if(typeof id==='string'&&find(id,m))DB.active[m]=id})}
+ return DB}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){}}
+function find(id,mode){if(id===FACTORY[mode].id)return Object.assign({},FACTORY[mode],{colors:factoryColors(mode),factory:true});
+ const p=load().profiles.find(x=>x.id===id&&x.mode===mode);return p||null}
+function listFor(mode){return [find(FACTORY[mode].id,mode)].concat(load().profiles.filter(p=>p.mode===mode))}
+function activeOf(mode){const d=load();return find(d.active[mode],mode)||find(FACTORY[mode].id,mode)}
+/* ---------- színlevezetés ---------- */
+const rgb=h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];
+const hx=a=>'#'+a.map(v=>Math.max(0,Math.min(255,Math.round(v))).toString(16).padStart(2,'0')).join('');
+/* a gyári rétegszín viszonya a gyári fő színhez (csatornánként: világosítás a fehér felé / sötétítés arányosan) – a gyári fő színnél pontosan a gyári színt adja */
+function derive(c,m,d){const C=rgb(c),M=rgb(m),D=rgb(d);return hx(C.map((cv,i)=>{const mv=M[i],dv=D[i];
+  if(dv>=mv){const t=mv>=255?0:(dv-mv)/(255-mv);return cv+(255-cv)*t}
+  return mv<=0?cv:cv*dv/mv}))}
+function layerColors(mode,colors,exact){const F=FACT[mode],out={};
+ if(exact){Object.keys(F).forEach(k=>out[k]=F[k]);return out}
+ CATS.forEach(([k])=>{const m=F[MAIN[k]],c=colors[k]||m;MAP[k].forEach(lk=>{out[lk]=(lk===MAIN[k])?low(c):derive(c,m,F[lk])})});
+ return out}
+/* ---------- alkalmazás a MapLibre térképre ---------- */
+const themeNow=()=>{try{const K=window.K334ML;if(K&&K.theme)return K.theme()}catch(e){}return document.body.classList.contains('mbdark')?'night':'day'};
+let draft=null; /* {mode, colors} – élő előnézet mentés előtt */
+let boundGl=null,lastSig='';
+const P={n:{apply:0}};window.K334PROF=P;
+function wanted(mode){if(draft&&draft.mode===mode)return {colors:draft.colors,exact:false,id:'(szerkesztés)'};
+ const a=activeOf(mode);return {colors:a.colors,exact:!!a.factory,id:a.id}}
+function normC(v){if(typeof v!=='string')return '';v=v.trim().toLowerCase();const m=v.match(/^rgba?\(([^)]+)\)/);
+ if(m){const p=m[1].split(',').map(x=>parseFloat(x));return hx(p.slice(0,3))}const h=v.match(/^#([0-9a-f]{3})$/);if(h)return '#'+[...h[1]].map(c=>c+c).join('');return v}
+function drifted(gl,cols){const probe=['road-motorway|line-color','background|background-color','water|fill-color','rail|line-color'];
+ for(const lk of probe){const i=lk.indexOf('|'),id=lk.slice(0,i);try{if(gl.getLayer(id)&&normC(gl.getPaintProperty(id,lk.slice(i+1)))!==cols[lk])return true}catch(e){}}return false}
+function applyProfile(force){const K=window.K334ML,gl=K&&K.gl;if(!gl)return false;
+ /* isStyleLoaded() a style.load után még ~400 ms-ig hamis (csempék töltése), közben a rétegek már megvannak → csak a réteg megléte számít */
+ try{if(!gl.getLayer('road-motorway')&&!gl.getLayer('background'))return false}catch(e){return false}
+ const mode=(K.style==='night'||K.style==='day')?K.style:themeNow();
+ const w=wanted(mode),sig=mode+'|'+w.id+'|'+JSON.stringify(w.colors)+'|'+(gl._k334profStyle||0);
+ const cols=layerColors(mode,w.colors,w.exact);
+ /* a stílus újratöltése (pl. offline térkép letöltése / frissítése után) visszaállíthatja a gyári színeket: ha a kirajzolt szín eltér, újra alkalmazzuk */
+ if(!force&&sig===lastSig&&boundGl===gl&&!drifted(gl,cols))return true;
+ let n=0;
+ Object.keys(cols).forEach(lk=>{const i=lk.indexOf('|'),id=lk.slice(0,i),prop=lk.slice(i+1);
+  try{if(gl.getLayer(id)){gl.setPaintProperty(id,prop,cols[lk]);n++}}catch(e){}});
+ lastSig=sig;boundGl=gl;P.n.apply++;P.last={mode,id:w.id,exact:w.exact,layers:n};return true}
+P.apply=applyProfile;P.layerColors=layerColors;P.factory=FACT;P.map=MAP;P.cats=CATS;P.derive=derive;
+function bindGl(){const K=window.K334ML,gl=K&&K.gl;if(!gl||gl._k334prof)return;gl._k334prof=1;
+ const again=()=>{gl._k334profStyle=(gl._k334profStyle||0)+1;lastSig='';try{applyProfile(true)}catch(e){}};
+ try{gl.on('style.load',again)}catch(e){}
+ try{gl.on('styledata',()=>{try{applyProfile()}catch(e){}})}catch(e){}
+ try{gl.on('idle',()=>{try{applyProfile()}catch(e){}})}catch(e){}
+ again()}
+/* ---------- összevont Térkép beállítások blokk ---------- */
+function grp(id,title){let g=document.getElementById(id);if(!g){g=document.createElement('div');g.id=id;g.className='k334grp';
+  const h=document.createElement('b');h.className='k334grph';h.textContent=title;g.appendChild(h)}return g}
+function put(g,el){if(el&&el.parentNode!==g)g.appendChild(el)}
+function organize(){const t=document.getElementById('tiles');if(!t)return;const hud=t.closest('.hud');if(!hud)return;
+ if(hud.id!=='k334mapset')hud.id='k334mapset';
+ const h2=hud.querySelector(':scope>h2');if(h2&&h2.textContent.trim()!=='Térkép beállítások'&&(h2.textContent.trim()==='Térkép'))h2.textContent='Térkép beállítások';
+ const g1=grp('k334grpBase','Alaptérkép és offline'),g2=grp('k334grpProf','Térképprofilok'),g3=grp('k334grpView','Megjelenítés, rétegek, követés'),g4=grp('k334grpRoute','Útvonaltervező'),g5=grp('k334grpBtn','Térképgombok');
+ [g1,g2,g3,g4,g5].forEach(g=>{if(g.parentNode!==hud)hud.appendChild(g)});
+ put(g1,hud.querySelector('.k268bgrow')||document.getElementById('k268bgSel')&&document.getElementById('k268bgSel').closest('.k268bgrow'));
+ put(g1,document.getElementById('k334ml3drow'));
+ put(g1,document.getElementById('k334offrow'));
+ put(g1,document.getElementById('ktcRow'));
+ if(!document.getElementById('k334prof'))g2.appendChild(buildProf());
+ put(g3,t);put(g3,hud.querySelector('.mbrow'));put(g3,hud.querySelector('.bprow'));put(g3,hud.querySelector('.k275caprow'));
+ put(g4,document.getElementById('k232rtr'));
+ const kb=document.getElementById('k31box');if(kb)put(g5,kb);
+ const p=hud.querySelector(':scope>p.small');if(p)hud.appendChild(p);
+ g5.hidden=!kb}
+/* ---------- profil UI ---------- */
+let uiMode=null,stT=0;
+function status(msg){const s=document.getElementById('k334profSt');if(!s)return;s.textContent=msg||'';clearTimeout(stT);if(msg)stT=setTimeout(()=>{s.textContent=''},4000)}
+function buildProf(){const d=document.createElement('div');d.id='k334prof';
+ d.innerHTML='<div class="k334pmode" role="tablist"><button type="button" data-m="day" id="k334profDay">Nappali profilok</button><button type="button" data-m="night" id="k334profNight">Éjszakai profilok</button></div>'
+  +'<span class="small k334pnote" id="k334profNote"></span>'
+  +'<div class="k334prow"><label for="k334profSel"><b>Profil</b></label><select id="k334profSel"></select></div>'
+  +'<div class="k334prow"><input type="text" id="k334profName" maxlength="40" placeholder="Új profil neve" autocomplete="off" spellcheck="false" aria-label="Új profil neve"><button type="button" id="k334profNew">Új profil</button></div>'
+  +'<div class="k334prow"><button type="button" id="k334profSave">Mentés</button><button type="button" id="k334profDel">Törlés</button><button type="button" id="k334profCopy">Másolás (JSON)</button></div>'
+  +'<span class="small k334pst" id="k334profSt" role="status" aria-live="polite"></span>'
+  +'<div class="k334pcols">'+CATS.map(([k,n])=>'<div class="k334pcol"><label for="k334pc_'+k+'">'+n+'</label><input type="color" id="k334pc_'+k+'" data-k="'+k+'"><span class="k334phex" id="k334ph_'+k+'"></span></div>').join('')+'</div>';
+ d.querySelectorAll('.k334pmode button').forEach(b=>b.onclick=()=>setMode(b.dataset.m,true));
+ d.querySelector('#k334profSel').onchange=e=>selectProfile(e.target.value);
+ d.querySelector('#k334profNew').onclick=()=>newProfile();
+ d.querySelector('#k334profName').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();newProfile()}};
+ d.querySelector('#k334profSave').onclick=()=>saveProfile();
+ d.querySelector('#k334profDel').onclick=()=>deleteProfile();
+ d.querySelector('#k334profCopy').onclick=()=>copyProfile();
+ d.querySelectorAll('input[type=color]').forEach(inp=>inp.oninput=()=>colorChanged(inp.dataset.k,inp.value));
+ return d}
+function curMode(){if(!uiMode)uiMode=themeNow();return uiMode}
+function shownColors(){const m=curMode();if(draft&&draft.mode===m)return draft.colors;return activeOf(m).colors}
+function refreshUi(){const box=document.getElementById('k334prof');if(!box)return;const m=curMode(),d=load();
+ box.querySelectorAll('.k334pmode button').forEach(b=>b.classList.toggle('on',b.dataset.m===m));
+ const th=themeNow();const note=box.querySelector('#k334profNote');
+ const nt=(m==='day'?'Nappali':'Éjszakai')+' profilok'+(th===m?' · a térkép most '+(th==='day'?'nappali':'éjszakai')+' módban van':' · a térkép átváltott '+(th==='day'?'nappali':'éjszakai')+' módba');
+ if(note.textContent!==nt)note.textContent=nt;
+ const sel=box.querySelector('#k334profSel'),items=listFor(m),aid=d.active[m];
+ const sig=items.map(p=>p.id+':'+p.name).join('|')+'#'+aid;
+ if(sel.dataset.sig!==sig){sel.innerHTML=items.map(p=>'<option value="'+p.id.replace(/"/g,'')+'">'+p.name.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))+'</option>').join('');sel.dataset.sig=sig}
+ if(sel.value!==aid)sel.value=aid;
+ const a=activeOf(m);box.querySelector('#k334profDel').disabled=!!a.factory;
+ const cols=shownColors();CATS.forEach(([k])=>{const inp=box.querySelector('#k334pc_'+k),hx_=box.querySelector('#k334ph_'+k);
+  if(document.activeElement!==inp&&inp.value!==low(cols[k]))inp.value=low(cols[k]);if(hx_.textContent!==low(cols[k]))hx_.textContent=low(cols[k])})}
+P.ui=refreshUi;
+function previewTheme(m){if(themeNow()===m)return;const s=document.getElementById('tiles');if(!s)return;
+ try{s.value=m;s.dispatchEvent(new Event('change',{bubbles:true}))}catch(e){}
+ setTimeout(()=>{try{const K=window.K334ML;if(K&&K.applyTheme)K.applyTheme()}catch(e){}try{applyProfile()}catch(e){}refreshUi()},60)}
+function setMode(m,preview){if(m!=='day'&&m!=='night')return;if(draft&&draft.mode!==m)draft=null;uiMode=m;if(preview)previewTheme(m);refreshUi()}
+function selectProfile(id){const m=curMode(),p=find(id,m);if(!p)return;draft=null;load().active[m]=id;save();
+ if(themeNow()!==m)previewTheme(m);applyProfile(true);refreshUi();status('Aktív: '+p.name)}
+function uniqName(m,base){let n=base,i=2;const names=listFor(m).map(p=>p.name);while(names.indexOf(n)>=0)n=base+' ('+(i++)+')';return n}
+function newProfile(){const m=curMode(),inp=document.getElementById('k334profName');let nm=(inp.value||'').trim().slice(0,40);
+ if(!nm)nm=uniqName(m,m==='day'?'Nappali profil':'Éjszakai profil');
+ const cols=Object.assign({},shownColors());const id='p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+ load().profiles.push({id,name:nm,mode:m,colors:cleanColors(cols,m)});load().active[m]=id;draft=null;save();inp.value='';
+ applyProfile(true);refreshUi();status('Létrehozva: '+nm)}
+function saveProfile(){const m=curMode(),a=activeOf(m);
+ if(a.factory){const inp=document.getElementById('k334profName');status('A gyári profil nem módosítható – adj nevet, és az „Új profil” gombbal mentsd új profilként.');try{inp.focus()}catch(e){}return}
+ if(draft&&draft.mode===m){a.colors=cleanColors(draft.colors,m);draft=null}
+ save();applyProfile(true);refreshUi();status('Mentve: '+a.name)}
+function deleteProfile(){const m=curMode(),a=activeOf(m);if(a.factory){status('A gyári profil nem törölhető.');return}
+ const d=load();d.profiles=d.profiles.filter(p=>p.id!==a.id);d.active[m]=FACTORY[m].id;draft=null;save();applyProfile(true);refreshUi();status('Törölve: '+a.name+' · visszaállt: '+FACTORY[m].name)}
+function exportObj(){const m=curMode(),a=activeOf(m);const colors=cleanColors(shownColors(),m);return {id:a.id,name:a.name,mode:m,colors}}
+P.exportObj=exportObj;
+function copyProfile(){const txt=JSON.stringify(exportObj(),null,2);
+ const done=()=>status('A profil JSON-ja a vágólapra került.');
+ const fallback=()=>{try{const ta=document.createElement('textarea');ta.value=txt;ta.setAttribute('readonly','');ta.style.position='fixed';ta.style.left='-9999px';document.body.appendChild(ta);ta.select();const ok=document.execCommand('copy');ta.remove();
+   if(ok)done();else showTxt(txt)}catch(e){showTxt(txt)}};
+ try{if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).then(done,fallback);return}}catch(e){}
+ fallback()}
+function showTxt(txt){let ta=document.getElementById('k334profJson');if(!ta){ta=document.createElement('textarea');ta.id='k334profJson';ta.readOnly=true;ta.rows=6;ta.style.width='100%';ta.style.boxSizing='border-box';document.getElementById('k334profSt').after(ta)}
+ ta.value=txt;try{ta.select()}catch(e){}status('A vágólap nem érhető el – a JSON lent kijelölve, kézzel másolható.')}
+function colorChanged(k,v){if(!isHex(v))return;const m=curMode();if(!draft||draft.mode!==m)draft={mode:m,colors:Object.assign({},activeOf(m).colors)};
+ draft.colors[k]=low(v);if(themeNow()!==m)previewTheme(m);applyProfile(true);refreshUi()}
+/* téma követése: ha a térkép nappali/éjszakai módja kívülről vált, a profil-lista is kövesse, ha nem szerkeszt éppen */
+let lastTheme=null;
+function tick(){try{organize()}catch(e){}
+ try{bindGl();applyProfile()}catch(e){}
+ try{const th=themeNow();if(lastTheme===null){lastTheme=th;uiMode=th}else if(th!==lastTheme){lastTheme=th;if(!draft)uiMode=th}refreshUi()}catch(e){}}
+[0,300,900,1800,3500].forEach(d=>setTimeout(tick,d));
+setInterval(tick,1000);
+})();
+</script>
 </body></html>
