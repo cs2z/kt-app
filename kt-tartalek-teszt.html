@@ -43853,4 +43853,751 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 window.K334BWOUT={scan,lenKm,hav,line,fmt,cache:C,liveKey,schedKey};
 })();
 </script>
+<script id="k334fdautojs">/* === KT v3.34: k334fdauto (2026-12-27) – Offline rendszám automatikus FD módba kapcsolása induláskor (⚠ helyett) ===
+ Műszakkezdés előtt a térképi 🔍 keresőből kiválasztott, ekkor még nem élő rendszám (OFF / ASP / nincs élő menete a FUTÁR-ban) megjegyzése.
+ Amint a jármű élő menetre vált (fleetCache: friss jel + tripId), és a busz Megfigyelt (sárga háromszög, kov), egyszer automatikusan
+ bekapcsol rajta a kék FD (Forda busz) mód – ugyanazzal a váltással, mint a busz ablak FD gombja (k67dTap 'fd', tartalék: k60FbSet).
+ Egyszeri átváltás: utána kézi FD-kikapcsolás vagy KT-váltás esetén nem kapcsol vissza. Ha a felhasználó a buszt időközben KT-re vagy FD-re
+ tette, vagy levette róla a megfigyelést / a csempét, nem avatkozik be. Mobil (kt-tartalek) és asztali (kt-asztali) változatban egyaránt. */
+(function(){
+if(window.__k334fdauto)return;window.__k334fdauto=1;
+const SK='k334fdauto_v1',TTL=18*3600*1000;
+const W=new Map();   /* p → {t, kov, tile}  várakozó (keresőből választott, akkor nem élő) rendszámok */
+const LOG=[];
+const np=p=>{try{return typeof normPlate==='function'?normPlate(String(p||'')):String(p||'').toUpperCase().replace(/[^A-Z0-9]/g,'')}catch(e){return String(p||'')}};
+function log(p,ev,x){LOG.push(Object.assign({t:Date.now(),p,ev},x||{}));if(LOG.length>80)LOG.shift()}
+function save(){try{const o={};W.forEach((v,p)=>{o[p]=v});sessionStorage.setItem(SK,JSON.stringify(o))}catch(e){}}
+function load(){try{const o=JSON.parse(sessionStorage.getItem(SK)||'{}');Object.keys(o).forEach(p=>{const v=o[p];if(v&&Date.now()-(v.t||0)<TTL)W.set(p,v)})}catch(e){}}
+
+/* élő menet: a flottában van, friss jel és tripId (k66State 'on'); ASP (jel van, menet nincs) és OFF nem élő */
+function liveTrip(p){try{
+ if(typeof k66State==='function')return k66State(p)==='on';
+ const v=typeof tiVeh==='function'?tiVeh(p):null;if(!v||!v.location||!v.tripId)return false;
+ if(v.lastUpdateTime&&typeof nowS==='function'&&nowS()-v.lastUpdateTime>=900)return false;return true}catch(e){return false}}
+function fleetReady(){try{return !!(typeof fleetCache!=='undefined'&&fleetCache&&Array.isArray(fleetCache.list))}catch(e){return false}}
+const isKov=p=>{try{return typeof kovOn==='function'&&!!kovOn(p)}catch(e){return false}};
+const isKT=p=>{try{return typeof tkMy==='function'&&tkMy()===p}catch(e){return false}};
+/* FD = K60.fb.p (a busz ablak FD gombjának .on állapota, k67dFdOn); RT.p a KT-re váltás után is a buszon maradhat, ezért nem mérvadó */
+const isFD=p=>{try{return typeof K60!=='undefined'&&!!K60&&!!K60.fb&&!!K60.fb.p&&np(K60.fb.p)===p}catch(e){return false}};
+function hasTile(p){try{const s=typeof kjLoad==='function'?kjLoad():null;return !!(s&&s.t&&s.t[p])}catch(e){return false}}
+
+function fdOn(p){
+ if(typeof k67dTap==='function'){k67dTap(p,'fd');if(isFD(p))return 'k67dTap'}
+ /* tartalék út */
+ try{if(isKT(p)&&typeof LS!=='undefined')LS.del('myplate')}catch(e){}
+ let ln='',f='';try{const m=document.querySelector('.mapwrap>.qmenu[data-plate="'+p+'"]');if(m&&typeof k60Def==='function'){const d=k60Def(m);ln=d.ln||'';f=d.f||''}}catch(e){}
+ try{if(typeof k60FbSet==='function')k60FbSet(p,ln,f);else if(typeof rtLoad==='function'&&(typeof RT==='undefined'||RT.p!==p))rtLoad(p,false)}catch(e){}
+ try{if(isKov(p)&&typeof kovSet==='function')kovSet(p,false)}catch(e){}
+ try{if(typeof kjAdd==='function')kjAdd(p)}catch(e){}
+ return 'k60FbSet';
+}
+
+function note(p){p=np(p);if(!p||p.indexOf('T:')===0)return;
+ if(!fleetReady())return;
+ if(liveTrip(p)){if(W.delete(p))save();return}
+ W.set(p,{t:Date.now(),kov:isKov(p)?1:0,tile:hasTile(p)?1:0});save();log(p,'wait')}
+
+function drop(p,why){W.delete(p);save();log(p,'drop',{why})}
+
+function check(){
+ if(!W.size||!fleetReady())return;
+ for(const [p,v] of [...W]){
+  if(Date.now()-(v.t||0)>TTL){drop(p,'ttl');continue}
+  const kov=isKov(p),tile=hasTile(p);
+  if(kov)v.kov=1; if(tile)v.tile=1;
+  if(!liveTrip(p)){
+   /* még nem élő: ha a felhasználó levette a megfigyelést vagy törölte a csempét, nem figyeljük tovább */
+   if(v.kov&&!kov){drop(p,'kov-ki');continue}
+   if(v.tile&&!tile&&!kov){drop(p,'csempe-torolve');continue}
+   continue;
+  }
+  /* élő menetre váltott → egyszeri döntés, a várakozás mindenképp véget ér */
+  W.delete(p);save();
+  if(isKT(p)){log(p,'skip',{why:'KT'});continue}
+  if(isFD(p)){log(p,'skip',{why:'FD már be'});continue}
+  if(!kov){log(p,'skip',{why:'nem megfigyelt'});continue}
+  let how='';try{how=fdOn(p)}catch(e){how='hiba '+e}
+  log(p,'fd',{how,fd:isFD(p),kov:isKov(p)});
+ }
+}
+
+/* keresőből választott rendszám (a meglévő kattintáskezelő után) */
+document.addEventListener('click',e=>{
+ try{const b=e.target&&e.target.closest&&e.target.closest('.mapwrap>.msr .msrl .msrr[data-p]');if(!b)return;
+  const p=b.dataset.p;setTimeout(()=>{try{note(p)}catch(_){}},0)}catch(_){}
+},true);
+
+load();
+setInterval(()=>{try{if(!document.hidden)check()}catch(_){}},1000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){try{check()}catch(_){}}});
+window.K334FDAUTO={note,check,waiting:()=>{const o={};W.forEach((v,p)=>{o[p]=v});return o},log:()=>LOG.slice(),liveTrip,isFD,isKov,isKT};
+})();
+</script>
+<script id="k334bustrailjs">/* === KT v3.34: busz infobox a haladási irány mögé húzva („mint egy kötélen”) – KKMD-414 ===
+   Zoltán kérése: menet közben a busz infobox (a buszon lévő kis térképes címke: ASP / KT / rendszám / viszonylat, .atc>.blk,
+   és az utolsó ismert hely .lkp>.lkpb címkéje) mindig a jármű MÖGÖTT legyen, a busz jelölő és – ha a közelben van – a GPS jelölő (.gpsme)
+   mögött is, soha ne a jármű előtt, hogy ne takarja az előtte lévő utat, kanyart, megállót.
+   – Irány: a meglévő hdOf (FUTÁR bearing, különben ≥ 10 m-es nyomvonal-irány), tartalék: a nyíl data-hd / data-k85, majd rendszámonként
+     az utolsó ismert irány; ha soha nem volt ismert irány: dél (Észak fel nézetben lefelé).
+   – Térképforgatás: a jelölők és címkék vízszintesek maradnak, a képernyőn a haladási irány = irány + térkép-elfordulás (getBearing, --kbr),
+     ezért a „mögötte” képernyő-irány = irány + 180° + elfordulás.
+   – A címke közepe a busz pontjából a mögötte-irányba húzott „kötélen” van: a doboznak a busz felé eső széle GAP px-re a ponttól,
+     így a teljes doboz a pont mögötti félsíkban marad. Ha a GPS jelölő a közelben (≤ NEAR px) és a kötél közelében van, a címke a GPS jelölő
+     mögé kerül (a GPS jel felé eső széle is mögötte marad).
+   – Nem nyúl a kézzel húzott címkéhez (userOff / .drag) és az asztali telephely-oszlopokhoz (.k67dcol).
+   – Futás: a címke-kiosztás (klRun / klLayout) és a flotta-rajzolás (fmFleetPaint, lkpShow) után, térképforgatáskor, és 250 ms-onként
+     (csak olvas + csak akkor ír, ha a hely ≥ 0,6 px-et változna). A klLayout _klo eltolását együtt vezeti, így nincs oda-vissza ugrálás.
+   – A 3D Vonat / Megálló csempe stílusához nem nyúl. */
+(function(){
+if(window.__k334bustrail)return;window.__k334bustrail=1;
+const GAP=14,NEAR=170,GPSR=15,BUSR=8,EPS=0.6;
+const LAST=new Map();
+const S={runs:0,moved:0,gps:0,fallback:0,err:0};
+const norm=b=>((b%360)+360)%360;
+function maps(){const out=[];
+ try{if(typeof focusMap!=='undefined'&&focusMap&&focusMap.eachLayer)out.push(focusMap)}catch(e){}
+ try{if(typeof busMap!=='undefined'&&busMap&&busMap.eachLayer&&out.indexOf(busMap)<0)out.push(busMap)}catch(e){}
+ return out}
+function mapBear(m){try{return m&&m.getBearing?(+m.getBearing()||0):0}catch(e){return 0}}
+function num(v){if(v==null||v==='')return null;const x=+v;return isNaN(x)?null:norm(x)}
+/* haladási irány (földrajzi, 0 = észak) + honnan */
+function heading(d,plate,el,isLkp){
+ let b=null;
+ try{if(d&&typeof hdOf==='function')b=num(hdOf(d))}catch(e){}
+ if(b==null&&d)b=num(d.bearing);
+ if(b==null&&isLkp&&plate){try{if(typeof k85PlHd==='function')b=num(k85PlHd(plate))}catch(e){}}
+ if(b==null&&el){const a=el.querySelector(isLkp?'.lkpd.arr,[data-hd]':':scope>.dot.arr[data-hd]');if(a)b=num(a.dataset.hdn!=null?a.dataset.hdn:a.dataset.hd)}
+ if(b==null&&el&&el.dataset&&el.dataset.k85!=null)b=num(el.dataset.k85);
+ const k=plate?String(plate).toUpperCase():'';
+ if(b!=null){if(k)LAST.set(k,b);return {b,src:'hd'}}
+ if(k&&LAST.has(k))return {b:LAST.get(k),src:'last'};
+ return {b:0,src:'south'} /* nincs ismert irány → dél felé mögé = lefelé (Észak fel) */}
+function ctr(r){return {x:r.left+r.width/2,y:r.top+r.height/2}}
+function gpsPts(m){const out=[];try{const c=m.getContainer();c.querySelectorAll('.gpsme').forEach(g=>{if(!g.getClientRects().length)return;const r=g.getBoundingClientRect();if(r.width)out.push(ctr(r))})}catch(e){}return out}
+/* téglalap és kör átfedése */
+function rectHitCircle(R,c,rad){const x=Math.max(R.left,Math.min(c.x,R.right)),y=Math.max(R.top,Math.min(c.y,R.bottom));return Math.hypot(c.x-x,c.y-y)<rad}
+function shiftBox(box,dx,dy){box.style.left=((parseFloat(box.style.left)||0)+dx)+'px';box.style.top=((parseFloat(box.style.top)||0)+dy)+'px'}
+/* egy címke elhelyezése a kötélen */
+function place(m,o){
+ const box=o.box,anchor=o.anchor;if(!box||!anchor||!box.getClientRects().length||!anchor.getClientRects().length)return;
+ const A=ctr(anchor.getBoundingClientRect()),br=box.getBoundingClientRect(),w=br.width,h=br.height;if(w<2||h<2)return;
+ const H=heading(o.d,o.plate,o.el,o.lkp);if(H.src!=='hd')S.fallback++;
+ const mb=mapBear(m),th=(H.b+180+mb)*Math.PI/180,ux=Math.sin(th),uy=-Math.cos(th);
+ const ext=(Math.abs(ux)*w+Math.abs(uy)*h)/2; /* a doboz fél-kiterjedése a kötél irányában */
+ let t=GAP+ext; /* a középpont távolsága a busz pontjától */
+ /* GPS jelölő a közelben: a címke a GPS jelölő mögé is kerüljön, és ne üljön rá */
+ let gpsUsed=false;const G=o.gps||[];
+ for(const g of G){const gx=g.x-A.x,gy=g.y-A.y,dg=Math.hypot(gx,gy);if(dg>NEAR)continue;
+  const s=gx*ux+gy*uy,lat=Math.abs(gx*uy-gy*ux);
+  if(lat>Math.max(w,h)/2+GPSR+6)continue; /* messze oldalra esik a kötéltől */
+  gpsUsed=true;
+  const tg=s+GPSR+4+ext;if(tg>t)t=tg}
+ if(gpsUsed)S.gps++;
+ let cx=A.x+ux*t,cy=A.y+uy*t;
+ const C=ctr(br);let dx=cx-C.x,dy=cy-C.y;
+ /* átfedés-ellenőrzés a GPS / busz jelölővel: ha mégis ráülne, tovább a kötélen */
+ for(let i=0;i<40;i++){const R={left:br.left+dx,right:br.right+dx,top:br.top+dy,bottom:br.bottom+dy};
+  let hit=rectHitCircle(R,A,BUSR+2);
+  if(!hit)for(const g of G){if(Math.hypot(g.x-A.x,g.y-A.y)<=NEAR&&rectHitCircle(R,g,GPSR+2)){hit=true;break}}
+  if(!hit)break;t+=3;dx=A.x+ux*t-C.x;dy=A.y+uy*t-C.y}
+ if(Math.abs(dx)<EPS&&Math.abs(dy)<EPS){mark(o,H,mb);return}
+ shiftBox(box,dx,dy);
+ if(!o.lkp){const k=box._klo||[0,0];box._klo=[k[0]+dx,k[1]+dy]}
+ S.moved++;mark(o,H,mb);
+ try{if(o.lkp){if(typeof k88FixLkp==='function')k88FixLkp(o.el)}else if(typeof k88FixAtc==='function')k88FixAtc(o.el)}catch(e){}}
+function mark(o,H,mb){try{const b=o.box;b.dataset.k334trail=Math.round(H.b)+'/'+Math.round(norm(mb))+'/'+H.src}catch(e){}}
+function userMoved(l,blk){try{if(blk.classList.contains('drag'))return true;if(l._ktUO&&l._ktKey&&l._ktUO[l._ktKey])return true}catch(e){}return false}
+function runMap(m){const G=gpsPts(m);
+ m.eachLayer(l=>{try{const el=l._icon;if(!el||!el.classList)return;
+  if(el.classList.contains('atcw')){
+   if(el.classList.contains('k67dcol'))return;
+   const atc=el.querySelector('.atc'),blk=atc&&atc.querySelector(':scope>.blk');if(!blk)return;
+   if(userMoved(l,blk))return;
+   const dot=atc.querySelector(':scope>.dot')||atc;
+   const d=l._ktD||null,plate=(d&&d.plate)||(blk.dataset&&(blk.dataset.plate||blk.dataset.tl))||l._ktKey||'';
+   place(m,{el:atc,box:blk,anchor:dot,d,plate,gps:G,lkp:false});return}
+  const lkp=el.classList.contains('lkp')?el:el.querySelector('.lkp');
+  if(lkp&&!lkp.classList.contains('dot')){const b=lkp.querySelector('.lkpb'),p=lkp.querySelector('.lkpd');if(!b||!p)return;
+   place(m,{el:lkp,box:b,anchor:p,d:null,plate:lkp.dataset.p||'',gps:G,lkp:true})}
+ }catch(e){S.err++}})}
+let busy=false,raf=0;
+function run(){if(busy)return;busy=true;S.runs++;try{maps().forEach(m=>{try{if(m.getContainer&&m.getContainer().offsetWidth)runMap(m)}catch(e){S.err++}})}finally{busy=false}}
+function sched(){if(raf)return;raf=requestAnimationFrame(()=>{raf=0;run()})}
+function hook(name,after){try{const o=window[name];if(typeof o!=='function'||o._k334trail)return;const f=function(){const r=o.apply(this,arguments);try{after()}catch(e){}return r};f._k334trail=1;
+  try{Object.keys(o).forEach(k=>{f[k]=o[k]})}catch(e){}
+  window[name]=f;try{eval(name+'=f')}catch(e){}}catch(e){}}
+function start(){
+ hook('klRun',run);hook('klLayout',run);hook('fmFleetPaint',sched);hook('lkpShow',sched);const bind=()=>{maps().forEach(m=>{if(m._k334trail)return;m._k334trail=1;m.on('rotate rotateend moveend zoomend viewreset',sched)})};
+ bind();setInterval(()=>{bind();if(!document.hidden)run()},250);
+ setTimeout(run,300)}
+window.K334TRAIL={run,sched,heading,last:LAST,S,GAP,NEAR,ver:'v3.34 KKMD-414'};
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+})();
+</script>
+<script id="k334fddirjs">/* === KT v3.34: FD módban automatikusan csak az aktuális haladási irány útvonalvonala (KKMD-415) ===
+   Háttér: a k299 modul KT és FD módban is kirajzolja mindkét irányt: dirPts1 = aktuális menet (k299l1),
+   dirPts2 = ellenirány / visszaút (k299l2 + k299l2c tok + k299t2 végpontok + k296arr2 nyilak).
+   Ez a modul FD módban (K60.fb.p vagy RT.p aktív, és nincs Saját busz KT) elrejti a k299 ellenirányú
+   elemeit és a „Menet útvonala” 2-menetes visszaútját (K65D.L2: k65d2line / k65d2case / k65dt), így csak az
+   aktuális irány vonala látszik. A rétegeket nem törli, csak elrejti (display:none), ezért FD kikapcsolásakor
+   vagy KT-ra váltáskor a normál (kétirányú) megjelenítés azonnal, változatlanul visszaáll.
+   Irányváltás a végállomáson (új tripId / directionId): ha a k299 még a régi menetet tartja nyilván
+   (dirTid), meghívja a window.__k299SyncDir(false)-t, amely újratölti az aktuális irány vonalát. */
+(function(){
+if(window.__k334fddir)return;window.__k334fddir=1;
+const CLS='k334fddir';
+const np=p=>typeof normPlate==='function'?normPlate(p||''):String(p||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+
+const css=document.createElement('style');
+css.id='k334fddircss';
+css.textContent='/*k334fddir*/html.'+CLS+' .leaflet-overlay-pane path.k299l2,html.'+CLS+' .leaflet-overlay-pane path.k299l2c,'+
+ 'html.'+CLS+' .leaflet-overlay-pane path.k299t2,html.'+CLS+' .leaflet-marker-pane .k296arr2,html.'+CLS+' .leaflet-marker-icon.k296arr2,'+
+ 'html.'+CLS+' .leaflet-overlay-pane path.k65d2line,html.'+CLS+' .leaflet-overlay-pane path.k65d2case,html.'+CLS+' .leaflet-overlay-pane path.k65dt'+
+ '{display:none!important}';
+(document.head||document.documentElement).appendChild(css);
+
+/* FD aktív-e? Ugyanaz a sorrend, mint a k299ActiveModePlate: KT (Saját busz) megelőzi az FD-t. */
+function fdPlate(){
+ try{const my=typeof tkMy==='function'?np(tkMy()):'';if(my)return ''}catch(_){}
+ try{const fd=(typeof K60!=='undefined'&&K60.fb&&K60.fb.p)?np(K60.fb.p):'';if(fd)return fd}catch(_){}
+ try{const rt=(typeof RT!=='undefined'&&RT.p)?np(RT.p):'';if(rt)return rt}catch(_){}
+ return '';
+}
+
+const S={fd:'',key:'',lastSync:0,syncs:0,changes:0,lastRt:0,rtSyncs:0};
+window.K334FDDIR=S;
+S.fdPlate=fdPlate;
+
+function veh(p){
+ try{const F=typeof fleetCache!=='undefined'?fleetCache:null;return F&&Array.isArray(F.list)?F.list.find(x=>x&&x.licensePlate&&np(x.licensePlate)===p)||null:null}catch(_){return null}
+}
+
+function tick(){
+ try{
+  const p=fdPlate();
+  const root=document.documentElement;
+  if(!!p!==root.classList.contains(CLS))root.classList.toggle(CLS,!!p);
+  if(p!==S.fd){S.fd=p;S.key='';if(p)S.changes++}
+  if(!p){unhideFs();return}
+  const v=veh(p);
+  const tid=(v&&v.tripId&&!v.stale)?String(v.tripId):'';
+  let dir='';
+  try{const R=(typeof fleetCache!=='undefined'&&fleetCache&&fleetCache.refs)||null;const tr=R&&R.trips&&tid?R.trips[tid]:null;if(tr&&tr.directionId!=null)dir=String(tr.directionId)}catch(_){}
+  const key=p+'|'+tid+'|'+dir;
+  const K=window.__k299;
+  const stale=!!(K&&tid&&K.dirPlate===p&&K.dirTid&&K.dirTid!==tid);
+  const changed=key!==S.key;
+  if(changed)S.key=key;
+  if((stale||(changed&&tid))&&typeof window.__k299SyncDir==='function'&&Date.now()-S.lastSync>700){
+   S.lastSync=Date.now();S.syncs++;
+   try{Promise.resolve(window.__k299SyncDir(false)).catch(()=>{})}catch(_){}
+  }
+  /* Az RT (FD menet) vonala és a kijelölt busz rshape vonala csak a saját, ~40 mp-es / fókusz ütemében
+     frissül; irányváltáskor a régi irány vonala addig kint maradna. Ezért, ha ezek még a régi menetet
+     mutatják, ugyanazt a frissítést indítjuk el, amit az RT időzítője is használ (rtLoad fit=false). */
+  try{
+   if(tid&&Date.now()-S.lastRt>3000){
+    const rtStale=(typeof RT!=='undefined'&&RT.p&&np(RT.p)===p&&RT.tid&&String(RT.tid)!==tid);
+    let fsStale=false;
+    try{fsStale=(typeof focus!=='undefined'&&focus&&np(focus.plate)===p&&typeof focusShapeTrip!=='undefined'&&focusShapeTrip&&String(focusShapeTrip)!==tid)}catch(_){}
+    if((rtStale||fsStale)&&typeof rtLoad==='function'){
+     S.lastRt=Date.now();S.rtSyncs=(S.rtSyncs||0)+1;
+     Promise.resolve(rtLoad(p,false)).catch(()=>{});
+    }
+   }
+  }catch(_){}
+  /* A kijelölt busz rshape vonala (focusShape) a saját ütemében frissül; amíg a régi menetet mutatja,
+     FD-ben elrejtjük (csak elrejtés, nem törlés), és amint az új menetre frissült vagy az FD kikapcsol, visszaáll. */
+  try{
+   let fsStale=false;
+   try{fsStale=!!(tid&&typeof focus!=='undefined'&&focus&&np(focus.plate)===p&&typeof focusShapeTrip!=='undefined'&&focusShapeTrip&&String(focusShapeTrip)!==tid)}catch(_){}
+   if(fsStale)hideFs();else unhideFs();
+  }catch(_){}
+ }catch(_){}
+}
+S.tick=tick;
+
+const FSH=[];
+function hideFs(){
+ try{
+  if(typeof focusShape==='undefined'||!focusShape||!focusShape.eachLayer)return;
+  focusShape.eachLayer(l=>{const el=l&&(l._path||(l.getElement&&l.getElement()));if(!el)return;if(!FSH.includes(el))FSH.push(el);if(el.style.display!=='none'||el.dataset.k334fddir!=='1'){el.dataset.k334fddir='1';el.style.display='none'}});
+  S.fsHidden=FSH.length;
+ }catch(_){}
+}
+function unhideFs(){
+ if(!FSH.length)return;
+ while(FSH.length){const el=FSH.pop();try{if(el.dataset.k334fddir==='1'){el.style.display='';delete el.dataset.k334fddir}}catch(_){}}
+ S.fsHidden=0;
+}
+S.hideFs=hideFs;S.unhideFs=unhideFs;
+
+/* Gyors reagálás FD be/ki kapcsolásra és menetváltásra */
+['k67dTap','k67dClear','k60FbSet','rtLoad','rtClear','ownSet','k67dOffKT','k95Draw','k95Clear'].forEach(fn=>{
+ try{
+  if(typeof window[fn]==='function'&&!window[fn]._k334fddir){
+   const o=window[fn];
+   const w=function(){const r=o.apply(this,arguments);setTimeout(tick,0);setTimeout(tick,120);return r};
+   w._k334fddir=1;window[fn]=w;
+  }
+ }catch(_){}
+});
+try{if(typeof fmFleetPaint==='function'&&!fmFleetPaint._k334fddir){const o=fmFleetPaint;const w=function(){const r=o.apply(this,arguments);tick();return r};w._k334fddir=1;fmFleetPaint=w}}catch(_){}
+
+setInterval(()=>{if(!document.hidden)tick()},500);
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',tick);else tick();
+})();
+</script>
+<script id="k334fdstoprightjs">/* === KT v3.34: FD módban a megálló-infoboxok fixen a haladási irány jobb oldalán (KKMD-416) ===
+   Zoltán kérése: FD módban a megálló pöttyök maradjanak pontosan az útvonalvonalon (eredeti helyükön), a megálló-infobox
+   címkék (.slbl.rtlbl – RT „Forda busz” megállók, és a cián zászló .slbl.rtlbl.k295slbl címkéi) viszont legyenek határozottan
+   eltolva a haladási irány jobb oldalára, soha ne a bal oldalra.
+   – FD aktív: ugyanaz a sorrend, mint a k299 / k334fddir: Saját busz (KT, tkMy) megelőzi az FD-t; FD = K60.fb.p vagy RT.p.
+   – Helyi érintő: a megállóhoz legközelebbi aktuális irányú útvonal-szakasz (RT.L rtline, különben k299 dirPts1), iránya a
+     megállósorrend (előző → következő megálló) szerint tájolva; útvonal-geometria nélkül az előző/következő megálló vektora.
+   – Térképforgatás: minden pont a latLngToContainerPoint képernyő-pontjában számol (a leaflet-rotate ezt már elforgatva adja),
+     a címkék a norotate markerPane-ben vízszintesen állnak, így az eltolás képernyő-pixelben értendő.
+   – Jobb normális: a haladási irány +90° óramutató szerint (képernyőn (tx,ty) → (−ty,tx)). A teljes doboz a jobb oldalon marad:
+     a doboznak a vonal felé eső széle GAP px-re a megállótól.
+   – Ütközés: a meglévő címke-elrendező (klRun) UTÁN fut, és csak az FD megálló-címkéket helyezi át; ütközésnél a jobb oldalon
+     maradva kijjebb tol a jobb normális mentén, vagy az érintő mentén csúsztat; ha nincs ütközésmentes hely, a legkisebb
+     átfedésű jobb oldali helyet választja. Bal oldalra soha nem kerül. kcol (elrejtett) FD címkét újra láthatóvá tesz.
+   – Kilépéskor (FD ki / KT) visszaállítja az eredeti elhelyezést, és újrafuttatja a klRun-t.
+   A 3D Vonat/Megálló csempékhez és a pöttyökhöz nem nyúl. Mobil + asztali. */
+(function(){
+'use strict';
+if(window.__k334fdsr)return;window.__k334fdsr=1;
+const GAP=16, STEP=22, TS=[0,1,-1,2,-2,3,-3], MAXK=6;
+const np=p=>typeof normPlate==='function'?normPlate(p||''):String(p||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+const S={runs:0,placed:0,moved:0,collisionsResolved:0,forced:0,restored:0,fd:'',last:null,err:null};
+window.K334FDSR=S;
+const css=document.createElement('style');css.id='k334fdsrllcss';
+css.textContent='/*k334fdsr*/html.k334fdsron .leaflet-marker-icon.slbl.rtlbl>svg.kll{display:none!important}'+ 'svg.k334fdsrll{position:absolute;width:1px;height:1px;overflow:visible;pointer-events:none;z-index:-1}svg.k334fdsrll line{stroke-width:1.2;stroke-linecap:square}';
+(document.head||document.documentElement).appendChild(css);
+
+function fdPlate(){
+ try{const my=typeof tkMy==='function'?np(tkMy()):'';if(my)return ''}catch(_){}
+ try{const fd=(typeof K60!=='undefined'&&K60.fb&&K60.fb.p)?np(K60.fb.p):'';if(fd)return fd}catch(_){}
+ try{const rt=(typeof RT!=='undefined'&&RT.p)?np(RT.p):'';if(rt)return rt}catch(_){}
+ return '';
+}
+S.fdPlate=fdPlate;
+
+function flat(ll,out){if(!ll)return out;if(Array.isArray(ll)){ll.forEach(x=>flat(x,out));return out}if(ll.lat!=null)out.push([ll.lat,ll.lng]);return out}
+function routeLL(){
+ const out=[];
+ try{if(typeof RT!=='undefined'&&RT&&RT.L)RT.L.eachLayer(l=>{if(l instanceof L.Polyline&&!(l instanceof L.Polygon)&&/\brtline\b/.test(String(l.options&&l.options.className||'')))flat(l.getLatLngs(),out)})}catch(_){}
+ if(out.length>1)return out;
+ try{const K=window.__k299;if(K&&Array.isArray(K.dirPts1)&&K.dirPts1.length>1)return K.dirPts1.map(p=>Array.isArray(p)?[+p[0],+p[1]]:[p.lat,p.lng])}catch(_){}
+ return null;
+}
+function stopLists(){
+ const L=[];
+ try{if(typeof RT!=='undefined'&&RT&&RT.D&&RT.D.list&&RT.D.list.length)L.push(RT.D.list)}catch(_){}
+ try{const K=window.__k295;if(K&&K.stD&&K.stD.list&&K.stD.list.length&&L.indexOf(K.stD.list)<0)L.push(K.stD.list)}catch(_){}
+ return L;
+}
+function hav(a,b,c,d){const t=Math.PI/180,dLa=(c-a)*t,dLo=(d-b)*t,s=Math.sin(dLa/2)**2+Math.cos(a*t)*Math.cos(c*t)*Math.sin(dLo/2)**2;return 2*6371000*Math.asin(Math.min(1,Math.sqrt(s)))}
+
+/* megálló → sorrend szerinti szomszédok */
+function indexOf(lists,sid,ll){
+ for(const L of lists){let i=-1;if(sid)i=L.findIndex(o=>String(o.sid)===String(sid));
+  if(i<0){let bd=25;L.forEach((o,j)=>{const d=hav(ll.lat,ll.lng,o.lat,o.lon);if(d<bd){bd=d;i=j}})}
+  if(i>=0)return {L,i}}
+ return null;
+}
+function orderVec(m,L,i){
+ const P=o=>m.latLngToContainerPoint([o.lat,o.lon]);
+ let a=i-1,b=i+1;const c=P(L[i]);
+ while(a>=0&&Math.hypot(P(L[a]).x-c.x,P(L[a]).y-c.y)<2)a--;
+ while(b<L.length&&Math.hypot(P(L[b]).x-c.x,P(L[b]).y-c.y)<2)b++;
+ const pa=a>=0?P(L[a]):null,pb=b<L.length?P(L[b]):null;
+ if(pa&&pb)return [pb.x-pa.x,pb.y-pa.y];
+ if(pb)return [pb.x-c.x,pb.y-c.y];
+ if(pa)return [c.x-pa.x,c.y-pa.y];
+ return null;
+}
+/* helyi érintő képernyő-irányban */
+function tangent(m,anchor,lists,sid,ll,route){
+ const ix=indexOf(lists,sid,ll);
+ const ov=ix?orderVec(m,ix.L,ix.i):null;
+ let tv=null;
+ if(route&&route.length>1){
+  let bd=1e18,bs=null;
+  for(let k=1;k<route.length;k++){
+   const A=m.latLngToContainerPoint(route[k-1]),B=m.latLngToContainerPoint(route[k]);
+   const dx=B.x-A.x,dy=B.y-A.y,L2=dx*dx+dy*dy;if(L2<0.25)continue;
+   let t=((anchor.x-A.x)*dx+(anchor.y-A.y)*dy)/L2;t=t<0?0:t>1?1:t;
+   const qx=A.x+t*dx-anchor.x,qy=A.y+t*dy-anchor.y,d=qx*qx+qy*qy;
+   if(d<bd){bd=d;bs=[dx,dy]}
+  }
+  if(bs&&bd<60*60){tv=bs;if(ov&&(tv[0]*ov[0]+tv[1]*ov[1])<0)tv=[-tv[0],-tv[1]]}
+ }
+ if(!tv&&ov)tv=ov;
+ if(!tv&&ix){ /* egyetlen megálló: nincs irány */ }
+ if(!tv)return null;
+ const l=Math.hypot(tv[0],tv[1]);if(!(l>0.01))return null;
+ return [tv[0]/l,tv[1]/l];
+}
+S.tangent=tangent;
+
+function curT(sp){const s=String(sp.style.translate||'').trim();if(!s)return [0,0];const a=s.split(/\s+/).map(parseFloat);return [a[0]||0,a[1]||0]}
+function setT(sp,dx,dy){dx=Math.round(dx);dy=Math.round(dy);const v=(dx||dy)?dx+'px '+dy+'px':'';if(sp.style.translate!==v)sp.style.translate=v;sp._klo=[dx,dy]}
+
+function lead(el,sp,ax,ay,nx,ny,w,h){
+ /* saját vezetővonal (nem svg.kll): a klRun a saját kll-jét törli/újrarajzolja, a childList-figyelője pedig minden
+    beszúrásra/törlésre újrafuttatná → végtelen oda-vissza. A kl saját kll-jét FD címkén CSS rejti el. */
+ let s=el.querySelector(':scope>svg.k334fdsrll');
+ if(!s){s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('class','k334fdsrll');s.innerHTML='<line x1="0" y1="0"/>';el.insertBefore(s,el.firstChild);S.leadAdded=(S.leadAdded||0)+1}
+ const ir=el.getBoundingClientRect(),mr=focusMap.getContainer().getBoundingClientRect();
+ s.style.left=Math.round(ax-(ir.left-mr.left))+'px';s.style.top=Math.round(ay-(ir.top-mr.top))+'px';
+ const px=Math.max(nx,Math.min(0,nx+w)),py=Math.max(ny,Math.min(0,ny+h)),L0=Math.hypot(px,py)||1,r0=Math.min(5,L0/2);
+ const li=s.firstChild;li.setAttribute('x1',(px/L0*r0).toFixed(1));li.setAttribute('y1',(py/L0*r0).toFixed(1));li.setAttribute('x2',Math.round(px));li.setAttribute('y2',Math.round(py));
+ let c='#fff';try{c=getComputedStyle(sp).borderTopColor||c}catch(_){}
+ li.setAttribute('stroke',c);s.style.color=c;
+ el.classList.add('klo');
+}
+function restore(el){
+ const sp=el.querySelector(':scope>span');
+ if(sp&&sp._k334fdsr){sp.style.translate=sp._k334fdsr.tr||'';sp._klo=sp._k334fdsr.klo||[0,0];delete sp._k334fdsr;
+  const s=el.querySelector(':scope>svg.k334fdsrll');if(s)s.remove();
+  el.classList.remove('klo');S.restored++}
+}
+function restoreAll(){try{document.querySelectorAll('.leaflet-marker-icon.slbl').forEach(restore)}catch(_){}
+ try{if(typeof klSched==='function')klSched(true)}catch(_){}}
+
+function rectsOverlap(a,b,pad){return Math.min(a.x1,b.x1)-Math.max(a.x0,b.x0)>-(pad||0)&&Math.min(a.y1,b.y1)-Math.max(a.y0,b.y0)>-(pad||0)}
+function ovArea(a,b){const w=Math.min(a.x1,b.x1)-Math.max(a.x0,b.x0)+2,h=Math.min(a.y1,b.y1)-Math.max(a.y0,b.y0)+2;return w>0&&h>0?w*h:0}
+
+let busy=false,pending=false;
+function apply(){
+ if(busy){pending=true;return}
+ if(typeof focusMap==='undefined'||!focusMap)return;
+ busy=true;S.runs++;
+ try{
+  const p=fdPlate();S.fd=p;
+  const mc=focusMap.getContainer();
+  const root=document.documentElement;if(!!p!==root.classList.contains('k334fdsron'))root.classList.toggle('k334fdsron',!!p);
+  if(!p){if(S.had){S.had=false;restoreAll()}return}
+  S.had=true;
+  if(!mc||!mc.offsetWidth)return;
+  const m=focusMap,mr=mc.getBoundingClientRect(),W=mr.width,H=mr.height;
+  const lists=stopLists(),route=routeLL();
+  const els=[...mc.querySelectorAll('.leaflet-marker-icon.slbl.rtlbl:not(.sopen)')];
+  if(!els.length){S.last={n:0};return}
+  /* marker példányok: DOM elem → réteg */
+  const byEl=new Map();
+  m.eachLayer(l=>{if(l instanceof L.Marker&&l._icon&&l._icon.classList&&l._icon.classList.contains('slbl'))byEl.set(l._icon,l)});
+  const items=[];
+  els.forEach(el=>{
+   if(el.classList.contains('k295dup')||el.style.display==='none')return;
+   const sp=el.querySelector(':scope>span');const l=byEl.get(el);if(!sp||!l)return;
+   let ll;try{ll=l.getLatLng()}catch(_){return}
+   const a=m.latLngToContainerPoint(ll);
+   items.push({el,sp,l,ll,ax:a.x,ay:a.y,sid:sp.dataset.sid||''});
+  });
+  /* sorrend: megálló-index szerint */
+  items.forEach(o=>{const ix=indexOf(lists,o.sid,o.ll);o.ord=ix?ix.i:1e6});
+  items.sort((a,b)=>a.ord-b.ord);
+  /* akadályok: egyéb látható címkék, busz-infoboxok, vezérlők, ablakok (nem FD megálló-címkék) */
+  const obs=[];
+  const R=r=>({x0:r.left-mr.left,y0:r.top-mr.top,x1:r.right-mr.left,y1:r.bottom-mr.top});
+  const addO=e=>{if(!e||!e.getClientRects().length)return;const cs=getComputedStyle(e);if(cs.visibility==='hidden'||cs.display==='none'||+cs.opacity===0)return;const r=R(e.getBoundingClientRect());if(r.x1-r.x0<2||r.y1-r.y0<2)return;obs.push(r)};
+  mc.querySelectorAll('.leaflet-marker-icon.slbl:not(.rtlbl)>span,.leaflet-marker-icon.tmkic .tmk.tmp:not(.kcol):not(.kmrg),.atc .blk,.leaflet-control,.leaflet-popup,.slbl.sopen>span').forEach(addO);
+  const placed=[],dots=[];
+  items.forEach(o=>dots.push([o.ax,o.ay]));
+  mc.querySelectorAll('.leaflet-interactive.sdot,.leaflet-marker-icon .dot').forEach(e=>{const r=e.getBoundingClientRect();if(r.width)dots.push([r.left+r.width/2-mr.left,r.top+r.height/2-mr.top])});
+  let n=0,res=0,forced=0;const report=[];
+  items.forEach(o=>{
+   const t=tangent(m,o,lists,o.sid,o.ll,route);
+   if(!t){report.push({sid:o.sid,skip:'nincs irány'});return}
+   const nx=-t[1],ny=t[0]; /* +90° óramutató szerint */
+   if(o.el.classList.contains('kcol'))o.el.classList.remove('kcol');
+   if(!o.sp._k334fdsr)o.sp._k334fdsr={tr:o.sp.style.translate||'',klo:o.sp._klo?o.sp._klo.slice():null};
+   const r=o.sp.getBoundingClientRect();const w=r.width,h=r.height;if(w<1||h<1)return;
+   const ct=curT(o.sp);
+   const baseCx=(r.left+r.right)/2-mr.left-ct[0]-o.ax, baseCy=(r.top+r.bottom)/2-mr.top-ct[1]-o.ay; /* természetes középpont a horgonyhoz képest */
+   const ext=Math.abs(nx)*w/2+Math.abs(ny)*h/2;
+   const stepT=Math.max(24,Math.min(w*0.6,80));
+   let best=null,bs=1e18,clean=false,tried=0;
+   for(let k=0;k<=MAXK&&!clean;k++){
+    const d=ext+GAP+k*STEP;
+    for(const q of TS){
+     tried++;
+     const cx=o.ax+nx*d+t[0]*q*stepT, cy=o.ay+ny*d+t[1]*q*stepT;
+     const bx={x0:cx-w/2,y0:cy-h/2,x1:cx+w/2,y1:cy+h/2};
+     let s=0;
+     placed.forEach(b=>{s+=ovArea(bx,b)});
+     obs.forEach(b=>{s+=ovArea(bx,b)*0.6});
+     dots.forEach(dd=>{if(Math.abs(dd[0]-o.ax)<1&&Math.abs(dd[1]-o.ay)<1)return;if(dd[0]>bx.x0-3&&dd[0]<bx.x1+3&&dd[1]>bx.y0-3&&dd[1]<bx.y1+3)s+=60});
+     const ox=Math.max(0,-bx.x0)+Math.max(0,bx.x1-W),oy=Math.max(0,-bx.y0)+Math.max(0,bx.y1-H);
+     s+=(ox*h+oy*w)*0.8;
+     s+=k*3+Math.abs(q)*2;
+     if(s<bs){bs=s;best={cx,cy,bx,k,q,d}}
+     if(s<0.5){clean=true;break}
+    }
+   }
+   if(!best)return;
+   if(best.k||best.q)res++;
+   if(!clean)forced++;
+   const dx=best.cx-o.ax-baseCx, dy=best.cy-o.ay-baseCy; /* translate a középpontra hat */
+   setT(o.sp,dx,dy);
+   lead(o.el,o.sp,o.ax,o.ay,best.cx-w/2-o.ax,best.cy-h/2-o.ay,w,h);
+   placed.push(best.bx);n++;
+   const proj=(best.cx-o.ax)*nx+(best.cy-o.ay)*ny;
+   report.push({sid:o.sid,tx:+t[0].toFixed(3),ty:+t[1].toFixed(3),proj:+proj.toFixed(1),k:best.k,q:best.q,clean});
+  });
+  S.placed=n;S.collisionsResolved=res;S.forced=forced;S.last=report;
+ }catch(e){S.err=String(e&&e.stack||e)}
+ finally{busy=false;if(pending){pending=false;sched(30)}}
+}
+S.apply=apply;
+
+let tm=0;
+function sched(d){clearTimeout(tm);tm=setTimeout(()=>{try{apply()}catch(_){}},d==null?40:d)}
+S.sched=sched;
+
+function hook(){
+ try{if(typeof klRun==='function'&&!klRun._k334fdsr){const o=klRun;const w=function(){const r=o.apply(this,arguments);if(!busy)apply();return r};w._k334fdsr=1;
+  try{Object.keys(o).forEach(k=>w[k]=o[k])}catch(_){}
+  klRun=w;window.klRun=w}}catch(_){}
+ try{if(typeof focusMap!=='undefined'&&focusMap&&!focusMap._k334fdsr){focusMap._k334fdsr=1;focusMap.on('moveend zoomend rotate rotateend resize',()=>sched(60))}}catch(_){}
+}
+function start(){hook();setInterval(()=>{if(!document.hidden){hook();apply()}},700);sched(200)}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+})();
+</script>
+<script id="k334smoothjs">
+/*k334smooth (v3.34, KKMD-418, 2026-12-27): Tabletes térkép-rángatás javítása (a KKMD-412 vizsgálat alapján).
+ 1) Folyamatos GPS-követés közben a k282Follow eddig K282.ME = 500 ms-enként küldött 'moveend'-et, amire a k246Draw (clearLayers + állomásjelölők
+    újraépítése), az fmFleetPaint és a klSched fél másodpercenként teljes réteg-újrarajzolást indított → a 4 GB-os Android tableten fél másodpercenként
+    megakadt a mozgás. Javítás: K282.ME = 2800 ms, így folyamatos mozgás közben legfeljebb ~2,8 mp-enként jön a közbenső 'moveend'.
+    A megálláskor / követés végén / kézi szünetkor küldött k282PanEnd 'moveend', valamint a valódi (kézi húzás, nagyítás) 'moveend' változatlanul azonnal lefut.
+ 2) Keresős rárepülés (msJump → flyTo, az offline k205Jump ággal együtt): a keresőből választott buszra ugrás előtt a GPS-követés a KT szokásos
+    kézi-mozdulat szünetét kapja (followOff → K208.g = most, K208.HOLD = 10 mp), így a flyTo végén a követés nem rántja vissza azonnal a térképet;
+    10 mp után a követés ugyanúgy folytatódik, mint kézi térképmozgatás után.
+ Nem nyúl: MapLibre jumpTo szinkron, k282Follow / k282PanEnd kódja, a követés egyéb szabályai. Mobil (kt-tartalek) és asztali (kt-asztali) változatban egyaránt. */
+(function(){
+if(window.__k334smooth)return;window.__k334smooth=1;
+const ME=2800,LOG=[];
+function log(ev,x){LOG.push(Object.assign({t:Date.now(),ev},x||{}));if(LOG.length>60)LOG.shift()}
+/* 1) közbenső moveend ritkítása folyamatos GPS-követés alatt */
+function meApply(){try{if(typeof K282==='undefined'||!K282)return false;if(K282.ME!==ME){const was=K282.ME;K282.ME=ME;log('me',{was,now:ME})}return true}catch(e){return false}}
+if(!meApply()){let n=0;const t=setInterval(()=>{if(meApply()||++n>40)clearInterval(t)},250)}
+/* 2) keresős ugrás (msJump): a GPS-követés szüneteltetése a KT kézi-mozdulat szünetével */
+function pause(){try{if(typeof followOff==='function'){followOff(typeof focusMap!=='undefined'?focusMap:null);return 'followOff'}
+  if(typeof K208!=='undefined'&&K208){K208.g=Date.now();return 'K208.g'}}catch(e){}return ''}
+function jumpWrap(){try{if(typeof msJump!=='function'||msJump._k334smooth)return typeof msJump==='function';
+  const o=msJump,w=function(p){const how=pause();log('msJump',{p:String(p||''),how});return o.apply(this,arguments)};
+  w._k334smooth=1;w._k334orig=o;msJump=w;return true}catch(e){return false}}
+if(!jumpWrap()){let n=0;const t=setInterval(()=>{if(jumpWrap()||++n>40)clearInterval(t)},250)}
+window.K334SMOOTH={ME,apply:meApply,wrap:jumpWrap,pause,log:()=>LOG.slice(),me:()=>{try{return K282.ME}catch(e){return null}}};
+})();
+</script>
+<script id="k334depsndjs">/* === KT v3.34: k334depsnd (2026-12-27, KKMD-417) – Indulási hangjelzés javítás és szignálválasztó a Beállításokba ===
+ 1a) Az indulási hangjelzés (5:00 prep · 3:30 ready · 0:03 d3 · 0:02 d2 · 0:00 go) eddig csak a látható .dphase[data-own="1"] sávból szólt.
+     Most: ha van Saját busz (KT, myplate) VAGY FD módban követett busz (K60.fb.p), és ismert a következő indulása, térkép nézetben / zárt Treff panel mellett is
+     ugyanúgy szól. Források: a DOM .dphase sávjai (ha a buszhoz tartoznak), OWNDEP / ownday (Saját busz), a busz FUTÁR menete (trip-details: indulás előtti
+     várakozás a Treffen) és a forda napi terve (menet vége után a következő feladat indulása). Ugyanaz a PH állapot és szabály, mint az eredetiben → fázisonként egyszer, dupla nélkül.
+ 1b) beep(): ha az AudioContext nincs, létrehozza; ha suspended, resume()-ot kér, és a hangot a resume után játssza le (nem dobja el némán).
+ 2)  Beállítások → „Hangjelzés” sor alatt Szignál választó + Próba gomb. Szignálok (Web Audio, offline): chime (Pályaudvari dallam, alap), bimbam, bell, soft, classic.
+     Mentés: LS 'sndTone' (localStorage kt_sndTone). A „♪ Hang teszt” is a választott szignált játssza. Mobil + asztali. */
+(function(){
+if(window.__k334depsnd)return;window.__k334depsnd=1;
+const LOG=[];function log(ev,x){LOG.push(Object.assign({t:Date.now(),ev},x||{}));if(LOG.length>120)LOG.shift()}
+const np=p=>{try{return typeof normPlate==='function'?normPlate(String(p||'')):String(p||'').toUpperCase().replace(/[^A-Z0-9]/g,'')}catch(e){return String(p||'').toUpperCase()}};
+const now=()=>{try{return nowS()}catch(e){return Math.floor(Date.now()/1000)}};
+
+/* ================= 2) Szignálok ================= */
+const TONES=[['chime','Pályaudvari dallam'],['bimbam','Bim-bam'],['bell','Csengő'],['soft','Lágy jelzés'],['classic','Klasszikus síp']];
+const TIDS=TONES.map(t=>t[0]);
+function tone(){let t=null;try{t=LS.get('sndTone')}catch(e){}return TIDS.indexOf(t)>=0?t:'chime'}
+function setTone(t){if(TIDS.indexOf(t)<0)return tone();try{LS.set('sndTone',t)}catch(e){}return t}
+
+/* ================= 1b) AudioContext ================= */
+function acGet(){try{if(typeof AC==='undefined'||!AC){const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;AC=new C()}}catch(e){return null}return AC}
+function acWake(){const ac=acGet();if(!ac)return null;try{if(ac.state!=='running'&&ac.state!=='closed'&&ac.resume){const p=ac.resume();if(p&&p.catch)p.catch(()=>{})}}catch(e){}return ac}
+
+/* hang-szintézis: egy „ütés” = {f, at, d, vol, kind} */
+function partial(ac,type,f,t,dur,vol,atk){
+ const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);
+ g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(Math.max(0.0002,vol),t+atk);
+ g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+ o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+dur+0.05);
+}
+function strike(ac,tn,s){
+ const t=s.at,f=s.f,v=s.vol;
+ if(tn==='bell'){ /* tiszta, lágy csengő: alaphang + halk felhangok, hosszú természetes lecsengés */
+  const d=Math.max(1.1,s.d*3);
+  partial(ac,'sine',f,t,d,v,0.006);partial(ac,'sine',f*2.0,t,d*0.55,v*0.28,0.005);partial(ac,'sine',f*3.01,t,d*0.3,v*0.10,0.004);
+ }else if(tn==='chime'){ /* állomási gong: szinusz + oktáv/duodecima felhang, lágy lecsengés */
+  const d=Math.max(0.9,s.d*2.6);
+  partial(ac,'sine',f,t,d,v,0.012);partial(ac,'sine',f*2,t,d*0.6,v*0.22,0.010);partial(ac,'triangle',f*3,t,d*0.3,v*0.06,0.008);
+ }else if(tn==='bimbam'){ /* harangjáték: szinusz + kvint/oktáv, közepes lecsengés */
+  const d=Math.max(0.8,s.d*2.4);
+  partial(ac,'sine',f,t,d,v,0.008);partial(ac,'sine',f*1.5,t,d*0.5,v*0.14,0.006);partial(ac,'sine',f*2,t,d*0.45,v*0.18,0.006);
+ }else{ /* soft: meleg, kerek háromszög, lágy fel- és lefutás */
+  const d=Math.max(0.28,s.d*1.4);
+  partial(ac,'triangle',f,t,d,v*0.9,0.05);partial(ac,'sine',f*2,t,d*0.6,v*0.12,0.05);
+ }
+}
+/* a régi minták (SND_PAT) ritmusát megtartjuk (5 / 3 / dupla / hosszú), a hangmagasságot a szignál dallamára cseréljük */
+const MEL={
+ chime:{prep:[659.25,783.99,987.77,1318.51],ready:[783.99,987.77,1318.51],dbl:[987.77,1318.51],go:[1318.51,987.77,783.99,659.25]},
+ bell:{prep:[1046.5],ready:[880],dbl:[1174.66],go:[1046.5,1318.51]},
+ soft:{prep:[523.25,659.25],ready:[587.33,698.46],dbl:[659.25],go:[659.25,523.25,440]}
+};
+function plan(tn,seq){
+ const S=[],t0=(AC?AC.currentTime:0)+0.03,n=seq.length,isGo=n===1&&seq[0][1]>=1;
+ let t=t0;
+ if(tn==='bimbam'){
+  if(isGo){ /* bim-bam, bim-bam */
+   [659.25,523.25,659.25,523.25].forEach((f,i)=>S.push({f,at:t0+i*0.5,d:0.5,vol:0.32}));return S}
+  const pairs=n>=5?3:n>=3&&n<5?2:1; /* prep: 3 bim-bam, ready: 2, d3/d2: 1 */
+  for(let i=0;i<pairs;i++){S.push({f:659.25,at:t,d:0.42,vol:0.32});S.push({f:523.25,at:t+0.42,d:0.5,vol:0.32});t+=1.0}
+  return S;
+ }
+ const M=MEL[tn]||MEL.chime,step=tn==='soft'?0.30:0.34;
+ if(isGo){M.go.forEach((f,i)=>S.push({f,at:t0+i*(tn==='bell'?0.55:0.42),d:0.6,vol:0.32}));return S}
+ if(n===2){M.dbl.forEach((f,i)=>S.push({f,at:t0+i*0.20,d:0.3,vol:0.32}));return S}
+ const mel=n>=5?M.prep:M.ready;
+ for(let i=0;i<n;i++)S.push({f:mel[i%mel.length],at:t0+i*step,d:step,vol:0.30});
+ return S;
+}
+function render(tn,seq){const ac=AC;if(!ac)return false;try{plan(tn,seq).forEach(s=>strike(ac,tn,s));return true}catch(e){log('render-err',{m:String(e)});return false}}
+function classic(seq){ /* az eredeti négyszöghullám, változatlanul */
+ let t=AC.currentTime+0.02;
+ seq.forEach(([f,d,g])=>{const o=AC.createOscillator(),v=AC.createGain();o.type='square';o.frequency.value=f;v.gain.setValueAtTime(0.0001,t);v.gain.exponentialRampToValueAtTime(0.25,t+0.01);v.gain.setValueAtTime(0.25,t+d-0.02);v.gain.exponentialRampToValueAtTime(0.0001,t+d);o.connect(v);v.connect(AC.destination);o.start(t);o.stop(t+d+0.01);t+=d+(g||0.08)});return true}
+function play(seq){const tn=tone();return tn==='classic'?classic(seq):render(tn,seq)}
+
+function beepNew(seq){
+ const ac=acWake();if(!ac)return false;
+ if(ac.state==='running'){try{return play(seq)}catch(e){return false}}
+ /* suspended / interrupted: resume után, ha közben (≤1,5 mp) elindul; különben nem szól (nem marad későbbre beragadva) */
+ const tn=tone(),at=Date.now();
+ try{const p=ac.resume&&ac.resume();
+  const go=()=>{try{if(ac.state==='running'&&Date.now()-at<1500){playToneForced(tn,seq)}}catch(e){}};
+  if(p&&p.then)p.then(go,()=>{});else setTimeout(go,120);
+ }catch(e){}
+ log('resume',{st:ac.state});
+ return true; /* megpróbáltuk; a SND_LOG audio jelzője így nem „néma eldobás” */
+}
+function playToneForced(tn,seq){return tn==='classic'?classic(seq):render(tn,seq)}
+try{if(typeof beep==='function'&&!beep._k334snd){const w=function(seq){return beepNew(seq||[])};w._k334snd=1;beep=w;window.beep=w}}catch(e){log('hook-beep',{m:String(e)})}
+
+/* ================= 2) Beállítások: Szignál választó ================= */
+function ui(){
+ const row=document.querySelector('.sndrow');if(!row)return;
+ let r=document.getElementById('sndToneRow');
+ if(!r){
+  r=document.createElement('div');r.className='row sndtonerow';r.id='sndToneRow';
+  r.style.cssText='margin-top:8px;align-items:center;gap:10px;flex-wrap:wrap';
+  r.innerHTML='<label for="sndToneSel"><b>Szignál</b></label><select id="sndToneSel" aria-label="Figyelmeztető szignál" style="min-height:36px;font-size:15px;padding:4px 8px;border-radius:8px;max-width:100%"></select>'+
+   '<button type="button" class="btn sm2" id="sndToneTry">▶ Próba</button>';
+  const sel=r.querySelector('#sndToneSel');TONES.forEach(([id,nm])=>{const o=document.createElement('option');o.value=id;o.textContent=nm;sel.appendChild(o)});
+  row.parentNode.insertBefore(r,row.nextSibling);
+  sel.addEventListener('change',()=>{setTone(sel.value);preview()});
+  r.querySelector('#sndToneTry').addEventListener('click',()=>{preview()});
+ }
+ const sel=r.querySelector('#sndToneSel');if(sel&&sel.value!==tone()&&document.activeElement!==sel)sel.value=tone();
+}
+function preview(){try{acWake()}catch(e){}
+ setTimeout(()=>{let ok=false;try{ok=beep(typeof SND_PAT!=='undefined'&&SND_PAT.ready?SND_PAT.ready:[[660,.18,.14],[660,.18,.14],[660,.18]])}catch(e){}
+  try{if(navigator.vibrate)navigator.vibrate([180,120,180])}catch(e){}
+  try{SND_LOG.push({ph:'proba',tone:tone(),audio:ok})}catch(e){}
+  try{sndState()}catch(e){}
+  const s=document.getElementById('sndState');if(s&&!ok)s.textContent='a böngésző nem engedi a hangot – csak vizuális jelzés';
+ },60)}
+
+/* ================= 1a) Indulás térkép / FD módban ================= */
+const INFO={};   /* p → {dep, trip, at, src, busy, next} */
+function watched(){
+ const S=[];const add=(p,why)=>{p=np(p);if(p&&p.indexOf('T:')!==0&&!S.some(x=>x.p===p))S.push({p,why})};
+ try{add(LS.get('myplate'),'KT')}catch(e){}
+ try{if(typeof K60!=='undefined'&&K60&&K60.fb&&K60.fb.p)add(K60.fb.p,'FD')}catch(e){}
+ return S;
+}
+function domDeps(p,why){
+ const out=[];
+ try{document.querySelectorAll('.dphase[data-own="1"][data-dep]').forEach(e=>{if(why==='KT')out.push(+e.dataset.dep)})}catch(e){}
+ try{if(typeof focus!=='undefined'&&focus&&np(focus.plate)===p)document.querySelectorAll('#focusOut .dphase[data-dep]').forEach(e=>out.push(+e.dataset.dep))}catch(e){}
+ if(why==='KT'){
+  try{if(typeof OWNDEP!=='undefined'&&OWNDEP&&np(OWNDEP.p)===p&&OWNDEP.t)out.push(+OWNDEP.t)}catch(e){}
+  try{if(typeof ownNext==='function'){const o=ownNext();if(o&&o.x&&o.x.t)out.push(+o.x.t)}}catch(e){}
+ }
+ return out.filter(x=>x>0);
+}
+async function vehOf(p){
+ try{if(typeof tiVeh==='function'){const v=tiVeh(p);if(v&&v.tripId)return {v,trips:(fleetCache&&fleetCache.refs&&fleetCache.refs.trips)||{}}}}catch(e){}
+ try{const j=await api('vehicles-for-location.json',{query:p,includeReferences:'trips'});const v=((j.data||{}).list||[]).find(x=>np(x.licensePlate)===p);
+  return v?{v,trips:((j.data||{}).references||{}).trips||{}}:null}catch(e){return null}
+}
+async function tripStart(tid){
+ const d=(await api('trip-details.json',{tripId:tid,includeReferences:'stops,trips'})).data;const sts=(d&&d.entry&&d.entry.stopTimes)||[];
+ return {d,sts,f:sts[0]||null};
+}
+async function resolve(p){
+ const I=INFO[p]||(INFO[p]={});if(I.busy)return;I.busy=1;
+ try{
+  const R=await vehOf(p);if(!R||!R.v){I.dep=null;I.at=Date.now();return}
+  const v=R.v;
+  const T=await tripStart(v.tripId),sts=T.sts,f=T.f;if(!f){I.dep=null;I.at=Date.now();return}
+  const trip=Object.assign({},(((T.d||{}).references||{}).trips||{})[v.tripId]||{},R.trips[v.tripId]||{});if(!trip.blockId&&v.blockId)trip.blockId=v.blockId;
+  const n=now(),fT=f.predictedDepartureTime||f.departureTime||f.arrivalTime;
+  let k=sts.findIndex(x=>v.stopSequence!=null&&x.stopSequence===v.stopSequence);if(k<0&&v.stopId)k=sts.findIndex(x=>x.stopId===v.stopId);
+  let ended=false;try{ended=typeof tripEnded==='function'&&tripEnded(T.d,v)}catch(e){}
+  let dep=null,src='';
+  if(ended){
+   /* menet vége → a forda következő feladata (napi terv) */
+   try{const L0=trip.blockId&&typeof dayPlan==='function'?await dayPlan(trip.blockId,v.serviceDate,[v.routeId]):null;
+    const nx=L0&&typeof nextTask==='function'?nextTask(L0,v.tripId,null):null;
+    if(nx){dep=(typeof effDep==='function'&&effDep(nx))||nx.dep;src='next'}}catch(e){}
+  }else if(fT&&(k===0||(k<0&&n<fT+600))){dep=fT;src='trip'}
+  else if(fT&&n<fT){dep=fT;src='trip'}
+  I.dep=dep?Math.round(dep):null;I.src=src;I.trip=v.tripId;I.at=Date.now();
+  log('resolve',{p,dep:I.dep,src,trip:v.tripId});
+ }catch(e){log('resolve-err',{p,m:String(e&&e.message||e)})}
+ finally{I.busy=0}
+}
+let lastPoll=0;
+function poll(){
+ const t=Date.now();if(t-lastPoll<15000)return;lastPoll=t;
+ const W=watched();Object.keys(INFO).forEach(p=>{if(!W.some(x=>x.p===p))delete INFO[p]});
+ W.forEach(x=>{resolve(x.p)});
+}
+function extraDeps(){
+ const n=now(),out={};
+ watched().forEach(({p,why})=>{
+  const c=domDeps(p,why).filter(d=>d>n-120);
+  const I=INFO[p];if(I&&I.dep&&I.dep>n-120)c.push(I.dep);
+  if(!c.length)return;
+  /* a legközelebbi jövőbeli (vagy épp elmúlt) indulás */
+  /* a már lezajlott (>6 mp-cel elmúlt) indulás ne takarja el a következőt */
+  const fut=c.filter(d=>d>=n-6);if(!fut.length)return;
+  fut.sort((a,b)=>a-b);out[Math.round(fut[0])]=p;
+ });
+ return out;
+}
+function check(){
+ let on=true;try{on=typeof sndOn!=='function'||sndOn()}catch(e){}
+ const n=now(),D=extraDeps();
+ for(const k in D){
+  const dep=+k,left=dep-n,lv=sndLevel(left)+(left<-5?0.5:0),o=PH[k];
+  if(o!=null&&Math.floor(lv)>Math.floor(o)&&lv%1===0){
+   /* ha ugyanebben a tickben a DOM-os út már leadta, nem szól újra */
+   let dup=false;try{dup=SND_LOG.some(x=>String(x.k)===String(k)&&x.ph===SND_STEPS[Math.floor(lv)-1][0]&&Math.abs((x.t||0)-n)<=1)}catch(e){}
+   if(!dup){sndPhase(SND_STEPS[Math.floor(lv)-1][0],k);log('snd',{p:D[k],ph:SND_STEPS[Math.floor(lv)-1][0],dep,on})}
+  }
+  PH[k]=lv;
+ }
+}
+try{if(typeof phaseTick==='function'&&!phaseTick._k334snd){const o=phaseTick;const w=function(){const r=o.apply(this,arguments);try{check()}catch(e){log('check-err',{m:String(e)})}return r};w._k334snd=1;
+ try{Object.keys(o).forEach(k=>w[k]=o[k])}catch(_){}
+ phaseTick=w;window.phaseTick=w}}catch(e){log('hook-tick',{m:String(e)})}
+
+function start(){ui();poll();setInterval(()=>{try{ui()}catch(e){}try{if(!document.hidden)poll()}catch(e){}},2000)}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+window.K334DEPSND={tone,setTone,TONES,watched,extraDeps,info:()=>INFO,resolve,log:()=>LOG.slice(),check,ui,pollNow:()=>{lastPoll=0;poll()}};
+})();
+</script>
 </body></html>
