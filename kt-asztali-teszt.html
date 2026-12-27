@@ -9530,7 +9530,7 @@ function synReload(ch,D){let det=SYN.k264det;SYN.k264det=null;if(!det||!det.leng
 setInterval(()=>{try{if(synOn()&&srvActive()&&!document.hidden)synTick(false)}catch(e){}},4000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){SYN.lastGet=0;synTick(false)}});
 /* --- párosítás: QR + másolható link (a töredékben: szerver, token, szinkron-azonosító; soha nem query string) --- */
-const PAIR_BASE='https://cs2z.github.io/kt-app/kt-tartalek.html';
+const PAIR_BASE=(function(){try{if(/-teszt\.html$/i.test(location.pathname||''))return 'https://cs2z.github.io/kt-app/kt-tartalek-teszt.html'}catch(e){}return 'https://cs2z.github.io/kt-app/kt-tartalek.html'})();/*k334qrtest*/
 function pairLink(){const o={v:1,u:srvBase(),t:srvTok(),s:LS.get('sync_id')};const b=btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');return PAIR_BASE+'#pair='+b}
 function pairQR(txt,cv){const q=KTQR(0,'M');q.addData(txt);q.make();const n=q.getModuleCount(),m=4,px=Math.max(3,Math.floor(300/(n+2*m)));cv.width=cv.height=(n+2*m)*px;
  const c=cv.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,cv.width,cv.height);c.fillStyle='#000';for(let r=0;r<n;r++)for(let k=0;k<n;k++)if(q.isDark(r,k))c.fillRect((k+m)*px,(r+m)*px,px,px);return n}
@@ -39560,13 +39560,12 @@ function load(){if(DB)return DB;let d=null;try{d=JSON.parse(localStorage.getItem
  DB={profiles:[],active:{day:'default-day',night:'default-night'}};
  if(d&&typeof d==='object'){
   if(Array.isArray(d.profiles))d.profiles.forEach(p=>{if(p&&typeof p.id==='string'&&(p.mode==='day'||p.mode==='night')&&!/^default-/.test(p.id)&&!DB.profiles.some(x=>x.id===p.id)){
-    const q={id:p.id,name:String(p.name||'Profil').slice(0,40),mode:p.mode,colors:cleanColors(p.colors,p.mode)};if(p.legacy&&typeof p.legacy==='object')q.legacy=p.legacy;else if(isLegacy(p.colors))q.legacy=p.colors;if(p.stopLayers&&typeof p.stopLayers==='object')q.stopLayers=p.stopLayers;/*k334gl*/if(p.vis&&typeof p.vis==='object')q.vis=p.vis;/*k334view: profilonkénti megjelenítés*/if(p.busLanes&&typeof p.busLanes==='object')q.busLanes=p.busLanes;/*k334bl: profilonkénti OSM buszsáv*/if(p.speedCameras&&typeof p.speedCameras==='object')q.speedCameras=p.speedCameras;/*k334sc: profilonkénti fix traffipax*/if(p.tachoOut&&typeof p.tachoOut==='object')q.tachoOut=p.tachoOut;/*k334to: profilonkénti Tachográf OUT kör*/Object.keys(p).forEach(k=>{if(!(k in q)&&k!=='updatedAt')q[k]=p[k]});/*k334profsync: jövőbeli profilmezők megőrzése*/DB.profiles.push(q)}});
+    const q={id:p.id,name:String(p.name||'Profil').slice(0,40),mode:p.mode,colors:cleanColors(p.colors,p.mode)};if(p.legacy&&typeof p.legacy==='object')q.legacy=p.legacy;else if(isLegacy(p.colors))q.legacy=p.colors;if(p.stopLayers&&typeof p.stopLayers==='object')q.stopLayers=p.stopLayers;/*k334gl*/if(p.vis&&typeof p.vis==='object')q.vis=p.vis;/*k334view: profilonkénti megjelenítés*/if(p.busLanes&&typeof p.busLanes==='object')q.busLanes=p.busLanes;/*k334bl: profilonkénti OSM buszsáv*/if(p.speedCameras&&typeof p.speedCameras==='object')q.speedCameras=p.speedCameras;/*k334sc: profilonkénti fix traffipax*/Object.keys(p).forEach(k=>{if(!(k in q)&&k!=='updatedAt')q[k]=p[k]});/*k334profsync: jövőbeli profilmezők megőrzése*/DB.profiles.push(q)}});
   if(d.active&&typeof d.active==='object')['day','night'].forEach(m=>{const id=d.active[m];if(typeof id==='string'&&find(id,m))DB.active[m]=id})
   if(d.factoryStops&&typeof d.factoryStops==='object')DB.factoryStops=d.factoryStops;/*k334gl: gyári profil megállórétegei*/
   if(d.factoryVis&&typeof d.factoryVis==='object')DB.factoryVis=d.factoryVis}/*k334view: gyári profil megjelenítése*/
   if(d.factoryBusLanes&&typeof d.factoryBusLanes==='object')DB.factoryBusLanes=d.factoryBusLanes;/*k334bl: gyári profil buszsávja*/
   if(d.factorySpeedCameras&&typeof d.factorySpeedCameras==='object')DB.factorySpeedCameras=d.factorySpeedCameras;/*k334sc: gyári profil fix traffipaxa*/
-  if(d.factoryTachoOut&&typeof d.factoryTachoOut==='object')DB.factoryTachoOut=d.factoryTachoOut;/*k334to: gyári profil Tachográf OUT köre*/
  return DB}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){}}
 function find(id,mode){if(id===FACTORY[mode].id)return Object.assign({},FACTORY[mode],{colors:factoryColors(mode),factory:true});
@@ -39726,7 +39725,7 @@ function uniqName(m,base){let n=base,i=2;const names=listFor(m).map(p=>p.name);w
 function newProfile(){const m=curMode(),inp=document.getElementById('k334profName');let nm=(inp.value||'').trim().slice(0,40);
  if(!nm)nm=uniqName(m,m==='day'?'Nappali profil':'Éjszakai profil');
  const cols=Object.assign({},shownColors());const id='p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
- const np={id,name:nm,mode:m,colors:cleanColors(cols,m)};const lg0=legacyOf(m);if(lg0&&!(draft&&draft.mode===m))np.legacy=lg0;try{if(window.K334GL&&K334GL.snapshot)np.stopLayers=K334GL.snapshot()}catch(e){}/*k334gl: az új profil átveszi a most látható megállórétegeket*/try{if(window.K334VIEW&&K334VIEW.snapshot)np.vis=K334VIEW.snapshot(m)}catch(e){}/*k334view*/try{if(window.K334BL&&K334BL.snapshot)np.busLanes=K334BL.snapshot()}catch(e){}/*k334bl: az új profil átveszi a most látható buszsáv-beállítást*/try{if(window.K334SC&&K334SC.snapshot)np.speedCameras=K334SC.snapshot()}catch(e){}/*k334sc: az új profil átveszi a most látható traffipax-beállítást*/try{if(window.K334TO&&K334TO.snapshot)np.tachoOut=K334TO.snapshot()}catch(e){}/*k334to: az új profil átveszi a most látható Tachográf OUT beállítást*/load().profiles.push(np);load().active[m]=id;draft=null;save();inp.value='';
+ const np={id,name:nm,mode:m,colors:cleanColors(cols,m)};const lg0=legacyOf(m);if(lg0&&!(draft&&draft.mode===m))np.legacy=lg0;try{if(window.K334GL&&K334GL.snapshot)np.stopLayers=K334GL.snapshot()}catch(e){}/*k334gl: az új profil átveszi a most látható megállórétegeket*/try{if(window.K334VIEW&&K334VIEW.snapshot)np.vis=K334VIEW.snapshot(m)}catch(e){}/*k334view*/try{if(window.K334BL&&K334BL.snapshot)np.busLanes=K334BL.snapshot()}catch(e){}/*k334bl: az új profil átveszi a most látható buszsáv-beállítást*/try{if(window.K334SC&&K334SC.snapshot)np.speedCameras=K334SC.snapshot()}catch(e){}/*k334sc: az új profil átveszi a most látható traffipax-beállítást*/load().profiles.push(np);load().active[m]=id;draft=null;save();inp.value='';
  applyProfile(true);refreshUi();status('Létrehozva: '+nm)}
 function saveProfile(){const m=curMode(),a=activeOf(m);
  if(a.factory){const inp=document.getElementById('k334profName');status('A gyári profil nem módosítható – adj nevet, és az „Új profil” gombbal mentsd új profilként.');try{inp.focus()}catch(e){}return}
@@ -42919,6 +42918,14 @@ window.K334SH={key:'kt_'+KEY,all:()=>exportList(),active:()=>active().map(x=>JSO
 #k334sc input.k334scnum[type=number]::-webkit-inner-spin-button,#k334sc input.k334scnum[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 #k334sc input.k334scnum[type=number]:focus{outline:none;border-color:#3d8bff;box-shadow:0 0 0 2px rgba(61,139,255,.35)}
 #k334sc .k334scpx{flex:0 0 auto;font-size:11px;opacity:.85}
+#k334sc .k334sclab{flex:0 0 auto;font-size:11px;opacity:.85}
+#k334sc .k334scicons{display:flex;align-items:center;gap:4px;flex:1 1 auto;min-width:0;flex-wrap:wrap}
+#k334sc button.k334scico{flex:0 0 auto;display:inline-flex;align-items:center;gap:4px;height:28px;box-sizing:border-box;margin:0;padding:2px 7px 2px 5px;border:1px solid rgba(120,170,255,.45);border-radius:6px;background:#16202b;color:#e8eef6;font:700 11.5px/1 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;cursor:pointer}
+#k334sc button.k334scico svg{display:block;width:18px;height:18px;flex:0 0 auto}
+#k334sc button.k334scico:hover{border-color:rgba(120,170,255,.85)}
+#k334sc button.k334scico.on{border-color:#3d8bff;background:rgba(61,139,255,.32);box-shadow:0 0 0 1px #3d8bff inset}
+#k334sc button.k334scico:focus-visible{outline:none;box-shadow:0 0 0 2px rgba(61,139,255,.55)}
+#k334sc input.k334scnum#k334sc_opacity{width:50px}
 #k334sc .k334scst{display:block;min-height:1.1em;margin-top:2px;font-size:11.5px;opacity:.85}
 </style>
 <script id="k334scjs">/*k334sc (v3.34, KKMD-402): Fix traffipaxok (OSM) – statikus országos GeoJSON, offline localStorage gyorsítótár, profilonként mentve*/
@@ -42929,21 +42936,38 @@ const LIVE='kt_speed_cams_v1';
 const CACHE='kt_speed_cams_cache_v1';
 const DEF_COLOR='#ef4444';
 const DEF_SIZE=6;
+const DEF_ICON='dot';
+const DEF_OPACITY=1;
+const OP_MIN=0.1,OP_MAX=1;
+const ICONS=[['dot','Pötty'],['camera','Kamera'],['radar','Radar'],['sign','Tábla'],['crosshair','Célkereszt']];
+const ICON_KEYS=ICONS.map(x=>x[0]);
+const IMG_PX=4,IMG_SIDE=128; /* 128 px canvas, pixelRatio 4 → 32 CSS px alapméret */
 const SIZE_MIN=1,SIZE_MAX=14;
 const SRC='k334sc-src';
 const LYR='k334sc-circle';
 const LBL='k334sc-label';
+const ILYR='k334sc-icon';
 const isHex=v=>typeof v==='string'&&/^#[0-9a-fA-F]{6}$/.test(v);
 const low=v=>String(v).toLowerCase();
-function defaults(){return {on:false,color:DEF_COLOR,size:DEF_SIZE}}
+function defaults(){return {on:false,color:DEF_COLOR,size:DEF_SIZE,icon:DEF_ICON,opacity:DEF_OPACITY}}
 function parseSize(v){if(v==null)return null;if(typeof v==='number')return isFinite(v)?v:null;const s=String(v).trim().replace(',', '.');if(!s||!/^[-+]?(\d+\.?\d*|\.\d+)$/.test(s))return null;const n=+s;return isFinite(n)?n:null}
 function clampSize(n,fb){const p=parseSize(n);if(p==null)return fb;return Math.round(Math.max(SIZE_MIN,Math.min(SIZE_MAX,p))*100)/100}
 function clean(src){const o=defaults();if(!src||typeof src!=='object')return o;
  o.on=src.on===true||src.on===1||src.on==='1';
  if(isHex(src.color))o.color=low(src.color);
  if(src.size!=null)o.size=clampSize(src.size,DEF_SIZE);
+ if(typeof src.icon==='string'&&ICON_KEYS.indexOf(src.icon)>=0)o.icon=src.icon;
+ if(src.opacity!=null)o.opacity=clampOpacity(src.opacity,DEF_OPACITY);
  return o}
-function clone(o){return {on:!!o.on,color:o.color,size:o.size}}
+function clone(o){return {on:!!o.on,color:o.color,size:o.size,icon:o.icon||DEF_ICON,opacity:(o.opacity==null?DEF_OPACITY:o.opacity)}}
+/* áttetszőség: tárolva 0.1–1; a felületen 10–100 % */
+function clampOpacity(v,fb){
+ const p=parseSize(v);if(p==null)return fb;
+ let f=p>1?p/100:p;
+ f=Math.max(OP_MIN,Math.min(OP_MAX,f));
+ return Math.round(f*1000)/1000
+}
+function opPct(o){return Math.round((o==null?DEF_OPACITY:o)*100)}
 
 let cache=null;
 let loading=null;
@@ -43046,6 +43070,59 @@ function loadData(){
  return loading
 }
 
+/* ---------- ikonrajzolás (canvas → MapLibre kép, szín szerint) ---------- */
+function iconImageId(icon,color){return 'k334sc-img-'+icon+'-'+String(color).replace('#','')}
+function drawIcon(icon,color){
+ const c=document.createElement('canvas');c.width=IMG_SIDE;c.height=IMG_SIDE;
+ const g=c.getContext('2d',{willReadFrequently:true});
+ const W='#ffffff';
+ g.lineJoin='round';g.lineCap='round';
+ const rr=(x,y,w,h,r)=>{g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()};
+ if(icon==='camera'){
+  /* traffipax kamera: kereső a tetőn, ház, objektív, tartó */
+  g.fillStyle=color;g.strokeStyle=W;g.lineWidth=6;
+  rr(40,8,34,18,5);g.fill();g.stroke();
+  rr(8,24,92,62,12);g.fill();g.stroke();
+  g.fillStyle=W;g.beginPath();g.arc(50,55,24,0,Math.PI*2);g.fill();
+  g.fillStyle=color;g.beginPath();g.arc(50,55,16,0,Math.PI*2);g.fill();
+  g.fillStyle=W;g.beginPath();g.arc(44,49,5,0,Math.PI*2);g.fill();
+  g.fillStyle=W;g.beginPath();g.arc(88,38,5,0,Math.PI*2);g.fill();
+  g.fillStyle=color;g.strokeStyle=W;g.lineWidth=5;
+  rr(56,86,18,34,4);g.fill();g.stroke();
+ }else if(icon==='radar'){
+  /* figyelmeztető háromszög */
+  g.beginPath();g.moveTo(64,8);g.lineTo(122,112);g.lineTo(6,112);g.closePath();
+  g.fillStyle=color;g.strokeStyle=W;g.lineWidth=7;g.fill();g.stroke();
+  g.fillStyle=W;rr(57,42,14,38,6);g.fill();
+  g.beginPath();g.arc(64,94,8,0,Math.PI*2);g.fill();
+ }else if(icon==='sign'){
+  /* sebességkorlátozó tábla: vastag színes gyűrű, fehér belső */
+  g.beginPath();g.arc(64,64,58,0,Math.PI*2);g.fillStyle=W;g.fill();
+  g.beginPath();g.arc(64,64,55,0,Math.PI*2);g.fillStyle=color;g.fill();
+  g.beginPath();g.arc(64,64,36,0,Math.PI*2);g.fillStyle=W;g.fill();
+  g.beginPath();g.arc(64,64,36,0,Math.PI*2);g.strokeStyle=color;g.lineWidth=3;g.stroke();
+ }else if(icon==='crosshair'){
+  /* célkereszt: fehér kontúr alatt színes kör + szálkereszt */
+  const draw=(stroke,lw,dot)=>{g.strokeStyle=stroke;g.lineWidth=lw;
+   g.beginPath();g.arc(64,64,40,0,Math.PI*2);g.stroke();
+   g.beginPath();g.moveTo(64,4);g.lineTo(64,44);g.moveTo(64,84);g.lineTo(64,124);
+   g.moveTo(4,64);g.lineTo(44,64);g.moveTo(84,64);g.lineTo(124,64);g.stroke();
+   if(dot){g.fillStyle=stroke;g.beginPath();g.arc(64,64,9,0,Math.PI*2);g.fill()}};
+  draw(W,18,false);
+  g.fillStyle=W;g.beginPath();g.arc(64,64,15,0,Math.PI*2);g.fill();
+  draw(color,9,true);
+ }
+ return g.getImageData(0,0,IMG_SIDE,IMG_SIDE)
+}
+function ensureIconImage(map,icon,color){
+ const id=iconImageId(icon,color);
+ try{if(!map.hasImage(id))map.addImage(id,drawIcon(icon,color),{pixelRatio:IMG_PX})}catch(e){return null}
+ return id
+}
+/* ez a MapLibre nem ismeri a text-halo-opacity-t: a halo átlátszósága a halo szín alfájában */
+function haloColor(op){return 'rgba(17,24,39,'+(Math.round(op*1000)/1000)+')'}
+function iconScale(size){return Math.round((size*2/ (IMG_SIDE/IMG_PX))*1000)/1000}
+
 function ensureLayer(map,cfg){
  if(!map.getSource(SRC)){
   map.addSource(SRC,{type:'geojson',data:cache});
@@ -43055,23 +43132,45 @@ function ensureLayer(map,cfg){
  }
  try{const s=map.getSource(SRC);if(s)s._k334sc=cache}catch(e){}
  const vis=cfg.on?'visible':'none';
+ const isDot=(cfg.icon||DEF_ICON)==='dot';
+ const op=(cfg.opacity==null)?DEF_OPACITY:cfg.opacity;
+ const cvis=(cfg.on&&isDot)?'visible':'none';
+ const ivis=(cfg.on&&!isDot)?'visible':'none';
  if(!map.getLayer(LYR)){
   map.addLayer({id:LYR,type:'circle',source:SRC,
-   layout:{visibility:vis},
+   layout:{visibility:cvis},
    paint:{
     'circle-radius':cfg.size,
     'circle-color':cfg.color,
     'circle-stroke-width':1.6,
     'circle-stroke-color':'#ffffff',
-    'circle-opacity':0.95,
-    'circle-stroke-opacity':1
+    'circle-opacity':0.95*op,
+    'circle-stroke-opacity':op
    }})
  }else{
   try{map.setPaintProperty(LYR,'circle-radius',cfg.size)}catch(e){}
   try{map.setPaintProperty(LYR,'circle-color',cfg.color)}catch(e){}
   try{map.setPaintProperty(LYR,'circle-stroke-color','#ffffff')}catch(e){}
-  try{map.setLayoutProperty(LYR,'visibility',vis)}catch(e){}
+  try{map.setPaintProperty(LYR,'circle-opacity',0.95*op)}catch(e){}
+  try{map.setPaintProperty(LYR,'circle-stroke-opacity',op)}catch(e){}
+  try{map.setLayoutProperty(LYR,'visibility',cvis)}catch(e){}
  }
+ /* SVG/canvas alapú ikonok symbol rétegen */
+ let img=null;
+ if(!isDot)img=ensureIconImage(map,cfg.icon,cfg.color);
+ if(!map.getLayer(ILYR)){
+  if(!isDot&&img){
+   map.addLayer({id:ILYR,type:'symbol',source:SRC,
+    layout:{visibility:ivis,'icon-image':img,'icon-size':iconScale(cfg.size),'icon-allow-overlap':true,'icon-ignore-placement':true,'icon-anchor':'center'},
+    paint:{'icon-opacity':op}},map.getLayer(LBL)?LBL:undefined)
+  }
+ }else{
+  if(img){try{map.setLayoutProperty(ILYR,'icon-image',img)}catch(e){}}
+  try{map.setLayoutProperty(ILYR,'icon-size',iconScale(cfg.size))}catch(e){}
+  try{map.setPaintProperty(ILYR,'icon-opacity',op)}catch(e){}
+  try{map.setLayoutProperty(ILYR,'visibility',ivis)}catch(e){}
+ }
+ const lblOff=isDot?1.15:Math.round(((cfg.size+3)/11)*100)/100;
  if(!map.getLayer(LBL)){
   map.addLayer({id:LBL,type:'symbol',source:SRC,minzoom:13,
    layout:{
@@ -43079,22 +43178,27 @@ function ensureLayer(map,cfg){
     'text-field':['coalesce',['get','maxspeed'],''],
     'text-font':['Noto Sans Bold'],
     'text-size':11,
-    'text-offset':[0,1.15],
+    'text-offset':[0,lblOff],
     'text-anchor':'top',
     'text-allow-overlap':true,
     'text-ignore-placement':true
    },
    paint:{
     'text-color':'#ffffff',
-    'text-halo-color':'#111827',
-    'text-halo-width':1.4
+    'text-halo-color':haloColor(op),
+    'text-halo-width':1.4,
+    'text-opacity':op,
    }})
  }else{
   try{map.setLayoutProperty(LBL,'visibility',vis)}catch(e){}
+  try{map.setLayoutProperty(LBL,'text-offset',[0,lblOff])}catch(e){}
+  try{map.setPaintProperty(LBL,'text-opacity',op)}catch(e){}
+  try{map.setPaintProperty(LBL,'text-halo-color',haloColor(op))}catch(e){}
  }
 }
 function hideLayer(map){
  try{if(map.getLayer(LYR))map.setLayoutProperty(LYR,'visibility','none')}catch(e){}
+ try{if(map.getLayer(ILYR))map.setLayoutProperty(ILYR,'visibility','none')}catch(e){}
  try{if(map.getLayer(LBL))map.setLayoutProperty(LBL,'visibility','none')}catch(e){}
 }
 function applyMap(){
@@ -43114,7 +43218,7 @@ function bindGl(){
  try{map.on('style.load',again)}catch(e){}
  try{map.on('styledata',()=>{try{
   const cfg=readStored(modeNow());
-  if(cfg.on&&cache&&!map.getLayer(LYR))applyMap()
+  if(cfg.on&&cache&&(!map.getLayer(LYR)||!map.getLayer(LBL)||(cfg.icon!=='dot'&&!map.getLayer(ILYR))))applyMap()
  }catch(e){}})}catch(e){}
  again()
 }
@@ -43128,6 +43232,12 @@ function buildUi(){
   +'<label class="k334scname"><input type="checkbox" id="k334sc_on"><span>Fix traffipaxok (OSM)</span></label>'
   +'<input type="color" id="k334sc_color" aria-label="Fix traffipaxok szín" title="Szín" value="'+DEF_COLOR+'">'
   +'<div class="k334scctl"><input type="number" class="k334scnum" id="k334sc_size" min="1" max="14" step="0.5" inputmode="decimal" aria-label="Fix traffipaxok pontméret (px)" title="Pontméret 1–14 px" value="'+DEF_SIZE+'"><span class="k334scpx">px</span></div>'
+  +'</div>'
+  +'<div class="k334scrow k334scrow2"><span class="k334sclab">Ikon</span><div class="k334scicons" id="k334sc_icons" role="radiogroup" aria-label="Fix traffipaxok ikon">'
+  +ICONS.map(([k,nm])=>'<button type="button" class="k334scico" role="radio" aria-checked="false" data-icon="'+k+'" id="k334sc_icon_'+k+'" title="Ikon: '+nm+'" aria-label="Ikon: '+nm+'">'+previewSvg(k)+'<span>'+nm+'</span></button>').join('')
+  +'</div></div>'
+  +'<div class="k334scrow k334scrow3"><label class="k334sclab" for="k334sc_opacity">Áttetszőség</label>'
+  +'<div class="k334scctl"><input type="number" class="k334scnum" id="k334sc_opacity" min="10" max="100" step="1" inputmode="numeric" aria-label="Fix traffipaxok áttetszőség (%)" title="Áttetszőség 10–100 %" value="100"><span class="k334scpx">%</span></div>'
   +'</div><span class="k334scst" id="k334scSt" role="status"></span>';
  bl.after(d);
  d.querySelector('#k334sc_on').onchange=e=>change({on:!!e.target.checked});
@@ -43148,7 +43258,32 @@ function buildUi(){
  };
  sz.addEventListener('change',commit);
  sz.addEventListener('blur',commit);
+ d.querySelectorAll('button.k334scico').forEach(b=>{b.onclick=()=>change({icon:b.dataset.icon})});
+ const op=d.querySelector('#k334sc_opacity');
+ op.addEventListener('input',()=>{
+  const n=parseSize(op.value);
+  if(n==null||n<OP_MIN*100||n>OP_MAX*100)return;
+  change({opacity:n/100});
+ });
+ const commitOp=()=>{
+  const mode=uiMode();
+  const cur=opPct(readStored(mode).opacity);
+  const n=parseSize(op.value);
+  const v=(n==null)?cur:Math.round(Math.max(OP_MIN*100,Math.min(OP_MAX*100,n)));
+  if(v!==cur)change({opacity:v/100});
+  if(String(op.value)!==String(v))op.value=v;
+ };
+ op.addEventListener('change',commitOp);
+ op.addEventListener('blur',commitOp);
  refreshUi(true)
+}
+function previewSvg(k){
+ const A='<svg viewBox="0 0 32 32" aria-hidden="true" focusable="false">';
+ if(k==='dot')return A+'<circle cx="16" cy="16" r="8" class="k334scf" fill="#ef4444" stroke="#fff" stroke-width="2.4"/></svg>';
+ if(k==='camera')return A+'<rect x="10" y="3" width="9" height="5" rx="1.5" class="k334scf" fill="#ef4444" stroke="#fff" stroke-width="1.4"/><rect x="2.5" y="7" width="25" height="16" rx="3" class="k334scf" fill="#ef4444" stroke="#fff" stroke-width="1.6"/><circle cx="14" cy="15" r="6" fill="#fff"/><circle cx="14" cy="15" r="3.6" class="k334scf" fill="#ef4444"/><circle cx="23.5" cy="10.5" r="1.4" fill="#fff"/><rect x="15" y="23" width="5" height="7" rx="1" class="k334scf" fill="#ef4444" stroke="#fff" stroke-width="1.2"/></svg>';
+ if(k==='radar')return A+'<path d="M16 2.5 30 28.5 2 28.5Z" class="k334scf" fill="#ef4444" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/><rect x="14.2" y="11" width="3.6" height="9.5" rx="1.6" fill="#fff"/><circle cx="16" cy="24" r="2" fill="#fff"/></svg>';
+ if(k==='sign')return A+'<circle cx="16" cy="16" r="14" fill="#fff"/><circle cx="16" cy="16" r="13" class="k334scf" fill="#ef4444"/><circle cx="16" cy="16" r="8.6" fill="#fff"/></svg>';
+ return A+'<g stroke="#fff" stroke-width="5" stroke-linecap="round" fill="none"><circle cx="16" cy="16" r="9.5"/><path d="M16 1.5v7M16 23.5v7M1.5 16h7M23.5 16h7"/></g><g class="k334scs" stroke="#ef4444" stroke-width="2.6" stroke-linecap="round" fill="none"><circle cx="16" cy="16" r="9.5"/><path d="M16 1.5v7M16 23.5v7M1.5 16h7M23.5 16h7"/></g><circle cx="16" cy="16" r="2.6" class="k334scf" fill="#ef4444" stroke="#fff" stroke-width="1"/></svg>'
 }
 function change(patch){
  const mode=uiMode();
@@ -43156,6 +43291,8 @@ function change(patch){
  if('on' in patch)cfg.on=!!patch.on;
  if('color' in patch&&isHex(patch.color))cfg.color=low(patch.color);
  if('size' in patch)cfg.size=clampSize(patch.size,cfg.size);
+ if('icon' in patch&&ICON_KEYS.indexOf(patch.icon)>=0)cfg.icon=patch.icon;
+ if('opacity' in patch)cfg.opacity=clampOpacity(patch.opacity,cfg.opacity);
  writeStored(mode,cfg);
  refreshUi(true);
  if(mode===modeNow())applyMap();
@@ -43172,9 +43309,19 @@ function refreshUi(force){
  const on=box.querySelector('#k334sc_on');
  const col=box.querySelector('#k334sc_color');
  const sz=box.querySelector('#k334sc_size');
+ const op=box.querySelector('#k334sc_opacity');
  if(on&&on.checked!==!!cfg.on)on.checked=!!cfg.on;
  if(col&&document.activeElement!==col&&col.value.toLowerCase()!==cfg.color)col.value=cfg.color;
  if(sz&&document.activeElement!==sz&&String(sz.value)!==String(cfg.size))sz.value=cfg.size;
+ const pct=opPct(cfg.opacity);
+ if(op&&document.activeElement!==op&&String(op.value)!==String(pct))op.value=pct;
+ box.querySelectorAll('button.k334scico').forEach(b=>{
+  const sel=b.dataset.icon===(cfg.icon||DEF_ICON);
+  b.classList.toggle('on',sel);
+  if(b.getAttribute('aria-checked')!==String(sel))b.setAttribute('aria-checked',String(sel));
+  const sv=b.querySelector('svg');
+  if(sv&&sv._k334col!==cfg.color){sv._k334col=cfg.color;sv.querySelectorAll('.k334scf').forEach(e=>e.setAttribute('fill',cfg.color));sv.querySelectorAll('.k334scs').forEach(e=>e.setAttribute('stroke',cfg.color))}
+ });
 }
 G.ui=refreshUi;
 
@@ -43190,353 +43337,9 @@ document.addEventListener('click',e=>{const b=e.target&&e.target.closest&&e.targ
 setInterval(tick,1000);
 })();
 </script>
-<style id="k334tocss">
-/*k334to (v3.34, KKMD-404): Tachográf OUT (50 km) kör a Térképprofilokban*/
-#k334to{margin-top:8px;padding-top:2px}
-#k334to .k334torow{display:flex;align-items:center;gap:8px;margin:4px 0;min-width:0;flex-wrap:wrap}
-#k334to .k334toname{display:flex;align-items:center;gap:6px;min-width:0;flex:1 1 auto;font-size:12.5px;font-weight:700}
-#k334to .k334toname input{flex:0 0 auto;width:16px;height:16px;margin:0}
-#k334to .k334toname span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#k334to input[type=color]{flex:0 0 auto;width:38px;height:28px;padding:0;border:1px solid rgba(255,255,255,.35);border-radius:5px;background:transparent;cursor:pointer}
-#k334to select#k334to_depot{flex:1 1 150px;min-width:0;max-width:100%;height:28px;box-sizing:border-box;font:inherit;font-size:12.5px;padding:2px 6px;border-radius:6px}
-#k334to button#k334to_pick{flex:0 0 auto;font:inherit;font-size:12px;font-weight:700;padding:4px 10px;border-radius:8px;cursor:pointer;border:1px solid rgba(34,211,238,.7);background:rgba(34,211,238,.18);color:inherit}
-#k334to button#k334to_pick[hidden]{display:none!important}
-#k334to button#k334to_pick.on{background:rgba(34,211,238,.45)}
-#k334to .k334tost{display:block;min-height:1.1em;margin-top:2px;font-size:11.5px;opacity:.85}
-#k334ToBar{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:2147483052;background:#0a1322;border:2px solid #22d3ee;border-radius:10px;padding:8px 12px;color:#fff;display:flex;align-items:center;gap:8px;flex-wrap:wrap;max-width:calc(100vw - 20px);box-shadow:0 8px 24px rgba(0,0,0,.5);font:600 12.5px/1.3 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
-#k334ToBar[hidden]{display:none!important}
-#k334ToBar button{border-radius:6px;padding:7px 12px;font:700 12px/1.2 system-ui,sans-serif;cursor:pointer;border:1px solid rgba(255,255,255,.4);background:#1f2a3a;color:#fff}
-body.k334topicking .leaflet-container{cursor:crosshair!important}
-</style>
-<script id="k334tojs">/*k334to (v3.34, KKMD-404): Tachográf OUT (50 km) – geodetikus 50 km-es kör a választott KT telephely vagy saját pont körül, profilonként mentve*/
-(function(){
-'use strict';
-const LIVE='kt_tacho_out_v1';
-const DEF_COLOR='#22d3ee';
-const DEF_DEPOT='etele';
-const R_KM=6371.0088;
-const DIST_KM=50.0;
-const NVERT=128;
-const SRC_LINE='k334to-line-src';
-const SRC_CTR='k334to-center-src';
-const SRC_LBL='k334to-label-src';
-const LYR='k334to-line';
-const CTR='k334to-center';
-const LBL='k334to-label';
-const isHex=v=>typeof v==='string'&&/^#[0-9a-fA-F]{6}$/.test(v);
-const low=v=>String(v).toLowerCase();
-const D2R=Math.PI/180,R2D=180/Math.PI;
-
-/* ---------- telephelyek: a KT saját DEPOTS listája (Etele, Hunyadi, Mogyoródi, Pevdi, Szigethalom, javító FÓT) + a Beállításokban jóváhagyott új telephelyek ---------- */
-function slug(n){return String(n).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/telephely/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'')||'dep'}
-function depots(){
- const out=[],seen=new Set();
- const add=(n,lat,lon)=>{lat=+lat;lon=+lon;if(!n||!isFinite(lat)||!isFinite(lon))return;const k=String(n).trim().toLowerCase();if(seen.has(k))return;seen.add(k);
-  let id=slug(n),i=2;while(out.some(d=>d.id===id)||id==='custom')id=slug(n)+'-'+(i++);
-  out.push({id,name:String(n),lat,lon})};
- try{if(typeof DEPOTS!=='undefined'&&Array.isArray(DEPOTS))DEPOTS.forEach(d=>add(d[0],d[1],d[2]))}catch(e){}
- try{const L=JSON.parse(localStorage.getItem('k65dNew')||'[]');if(Array.isArray(L))L.forEach(d=>d&&add(d.name,d.lat,d.lon))}catch(e){}
- /* Etele legyen az első (alapértelmezett) */
- const ei=out.findIndex(d=>d.id===DEF_DEPOT);if(ei>0){const e=out.splice(ei,1)[0];out.unshift(e)}
- return out
-}
-function depotById(id){return depots().find(d=>d.id===id)||null}
-
-function defaults(){return {on:false,depotId:DEF_DEPOT,color:DEF_COLOR,customLat:null,customLon:null}}
-function num(v){if(v==null||v==='')return null;const n=+v;return isFinite(n)?n:null}
-function clean(src){const o=defaults();if(!src||typeof src!=='object')return o;
- o.on=src.on===true||src.on===1||src.on==='1';
- if(typeof src.depotId==='string'&&src.depotId)o.depotId=src.depotId;
- if(isHex(src.color))o.color=low(src.color);
- const la=num(src.customLat),lo=num(src.customLon);
- if(la!=null&&lo!=null&&Math.abs(la)<=90&&Math.abs(lo)<=180){o.customLat=Math.round(la*1e6)/1e6;o.customLon=Math.round(lo*1e6)/1e6}
- return o}
-function clone(o){return {on:!!o.on,depotId:o.depotId,color:o.color,customLat:o.customLat,customLon:o.customLon}}
-
-const G={n:{attach:0,pick:0},picking:false};
-window.K334TO=G;
-
-function prof(){return window.K334PROF||null}
-function modeNow(){const P=prof();try{if(P&&P.themeNow)return P.themeNow()}catch(e){}return document.body.classList.contains('mbdark')?'night':'day'}
-function uiMode(){const P=prof();try{if(P&&P.curMode)return P.curMode()}catch(e){}return modeNow()}
-
-function slotOf(mode){
- const P=prof();if(!P||!P.db)return null;
- const d=P.db();const a=P.activeOf(mode);
- if(!a)return null;
- if(a.factory){if(!d.factoryTachoOut||typeof d.factoryTachoOut!=='object')d.factoryTachoOut={};return {kind:'factory',mode,db:d,holder:d.factoryTachoOut}}
- const p=d.profiles.find(x=>x.id===a.id&&x.mode===mode);
- return p?{kind:'profile',mode,db:d,holder:p,profile:p}:null
-}
-function mirrorRead(mode){
- try{const m=JSON.parse(localStorage.getItem(LIVE)||'null');
-  if(m&&typeof m==='object'){
-   if(m[mode]&&typeof m[mode]==='object')return clean(m[mode]);
-   if(m.mode===mode&&m.tachoOut)return clean(m.tachoOut);
-  }}catch(e){}
- return null
-}
-function readStored(mode){
- const s=slotOf(mode);
- if(s){
-  if(s.kind==='factory'){
-   if(s.holder[mode]&&typeof s.holder[mode]==='object')return clean(s.holder[mode]);
-   return defaults()
-  }
-  if(s.profile.tachoOut&&typeof s.profile.tachoOut==='object')return clean(s.profile.tachoOut);
-  return defaults()
- }
- return mirrorRead(mode)||defaults()
-}
-function writeMirror(mode,c){
- let m={};
- try{const prev=JSON.parse(localStorage.getItem(LIVE)||'null');if(prev&&typeof prev==='object')m=prev}catch(e){}
- m[mode]=clone(c);
- m.mode=mode;
- m.id=(prof()&&prof().activeOf(mode)||{}).id||'';
- m.tachoOut=clone(c);
- try{localStorage.setItem(LIVE,JSON.stringify(m))}catch(e){}
-}
-function writeStored(mode,cfg){
- const c=clean(cfg);
- const s=slotOf(mode);
- if(s){
-  if(s.kind==='factory')s.holder[mode]=clone(c);
-  else s.profile.tachoOut=clone(c);
-  try{prof().persist()}catch(e){}
- }
- writeMirror(mode,c)
-}
-G.snapshot=function(){return clone(readStored(uiMode()))};
-G.read=readStored;
-
-/* ---------- geodetikus kör (gömb, R = 6371.0088 km) ---------- */
-function dest(lat,lon,brgDeg,distKm){
- const d=distKm/R_KM,t=brgDeg*D2R,p1=lat*D2R,l1=lon*D2R;
- const sp2=Math.sin(p1)*Math.cos(d)+Math.cos(p1)*Math.sin(d)*Math.cos(t);
- const p2=Math.asin(Math.max(-1,Math.min(1,sp2)));
- const l2=l1+Math.atan2(Math.sin(t)*Math.sin(d)*Math.cos(p1),Math.cos(d)-Math.sin(p1)*Math.sin(p2));
- return [((l2*R2D+540)%360)-180,p2*R2D]
-}
-function ring(lat,lon){const c=[];for(let i=0;i<NVERT;i++)c.push(dest(lat,lon,i*360/NVERT,DIST_KM));c.push(c[0].slice());return c}
-G.ring=ring;G.dest=dest;
-function centerOf(cfg){
- if(cfg.depotId==='custom'){
-  if(cfg.customLat==null||cfg.customLon==null)return null;
-  return {lat:cfg.customLat,lon:cfg.customLon,name:'Saját pont'}
- }
- const d=depotById(cfg.depotId)||depotById(DEF_DEPOT)||depots()[0];
- return d?{lat:d.lat,lon:d.lon,name:d.name}:null
-}
-G.center=function(){return centerOf(readStored(modeNow()))};
-
-function gl(){const K=window.K334ML;return K&&K.gl?K.gl:null}
-function setStatus(msg){const s=document.getElementById('k334toSt');if(s)s.textContent=msg||''}
-
-function fcLine(c){return {type:'FeatureCollection',features:c?[{type:'Feature',properties:{},geometry:{type:'LineString',coordinates:ring(c.lat,c.lon)}}]:[]}}
-function fcCtr(c){return {type:'FeatureCollection',features:c?[{type:'Feature',properties:{name:c.name},geometry:{type:'Point',coordinates:[c.lon,c.lat]}}]:[]}}
-function fcLbl(c){if(!c)return {type:'FeatureCollection',features:[]};const n=dest(c.lat,c.lon,0,DIST_KM);return {type:'FeatureCollection',features:[{type:'Feature',properties:{label:'OUT 50 km'},geometry:{type:'Point',coordinates:n}}]}}
-
-function setSrc(map,id,data){
- const s=map.getSource(id);
- const sig=JSON.stringify(data);
- if(!s){map.addSource(id,{type:'geojson',data});return}
- if(s._k334to!==sig){try{s.setData(data)}catch(e){}}
- s._k334to=sig
-}
-function ensureLayers(map,cfg,c){
- setSrc(map,SRC_LINE,fcLine(c));
- setSrc(map,SRC_CTR,fcCtr(c));
- setSrc(map,SRC_LBL,fcLbl(c));
- const vis=(cfg.on&&c)?'visible':'none';
- if(!map.getLayer(LYR)){
-  map.addLayer({id:LYR,type:'line',source:SRC_LINE,layout:{visibility:vis,'line-join':'round','line-cap':'round'},
-   paint:{'line-color':cfg.color,'line-width':2.5,'line-dasharray':[6,3],'line-opacity':0.9}});
-  G.n.attach++
- }else{
-  try{map.setPaintProperty(LYR,'line-color',cfg.color)}catch(e){}
-  try{map.setLayoutProperty(LYR,'visibility',vis)}catch(e){}
- }
- if(!map.getLayer(CTR)){
-  map.addLayer({id:CTR,type:'circle',source:SRC_CTR,layout:{visibility:vis},
-   paint:{'circle-radius':4.5,'circle-color':cfg.color,'circle-opacity':0.55,'circle-stroke-width':1.5,'circle-stroke-color':'#ffffff','circle-stroke-opacity':0.8}})
- }else{
-  try{map.setPaintProperty(CTR,'circle-color',cfg.color)}catch(e){}
-  try{map.setLayoutProperty(CTR,'visibility',vis)}catch(e){}
- }
- if(!map.getLayer(LBL)){
-  map.addLayer({id:LBL,type:'symbol',source:SRC_LBL,layout:{visibility:vis,
-   'text-field':['get','label'],'text-font':['Noto Sans Bold'],'text-size':13,
-   'text-offset':[0,-0.6],'text-anchor':'bottom','text-allow-overlap':true,'text-ignore-placement':true},
-   paint:{'text-color':cfg.color,'text-halo-color':'#0b1220','text-halo-width':2}})
- }else{
-  try{map.setPaintProperty(LBL,'text-color',cfg.color)}catch(e){}
-  try{map.setLayoutProperty(LBL,'visibility',vis)}catch(e){}
- }
-}
-function applyMap(){
- const map=gl();if(!map)return;
- const cfg=readStored(modeNow());
- const c=centerOf(cfg);
- try{if(!map.isStyleLoaded||map.isStyleLoaded()||map.getStyle())ensureLayers(map,cfg,c)}catch(e){}
-}
-G.apply=applyMap;
-
-let bound=null;
-function bindGl(){
- const map=gl();if(!map||map===bound)return;
- bound=map;
- const again=()=>{try{applyMap()}catch(e){}};
- try{map.on('style.load',again)}catch(e){}
- try{map.on('styledata',()=>{try{if(!map.getLayer(LYR)||!map.getSource(SRC_LINE))applyMap()}catch(e){}})}catch(e){}
- again()
-}
-
-/* ---------- felület ---------- */
-function optsHtml(cfg){
- const L=depots();
- let h=L.map(d=>'<option value="'+d.id+'">'+d.name.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))+'</option>').join('');
- if(cfg.depotId!=='custom'&&!L.some(d=>d.id===cfg.depotId))h+='<option value="'+cfg.depotId.replace(/"/g,'')+'">'+cfg.depotId.replace(/[&<>]/g,'')+'</option>';
- h+='<option value="custom">Saját pont</option>';
- return h
-}
-function buildUi(){
- const box=document.getElementById('k334prof');if(!box||document.getElementById('k334to'))return;
- const sc=document.getElementById('k334sc');
- if(!sc)return; /* a Fix traffipaxok (OSM) sor alá kerül */
- const d=document.createElement('div');d.id='k334to';
- d.innerHTML='<div class="k334torow">'
-  +'<label class="k334toname"><input type="checkbox" id="k334to_on"><span>Tachográf OUT (50 km)</span></label>'
-  +'<input type="color" id="k334to_color" aria-label="Tachográf OUT kör szín" title="Szín" value="'+DEF_COLOR+'">'
-  +'</div><div class="k334torow">'
-  +'<select id="k334to_depot" aria-label="Tachográf OUT kör középpontja" title="Középpont: telephely vagy saját pont"></select>'
-  +'<button type="button" id="k334to_pick" hidden title="Saját pont kijelölése a térképen">Kijelöl</button>'
-  +'</div><span class="k334tost" id="k334toSt" role="status"></span>';
- sc.after(d);
- d.querySelector('#k334to_on').onchange=e=>change({on:!!e.target.checked});
- d.querySelector('#k334to_color').oninput=e=>change({color:e.target.value});
- d.querySelector('#k334to_depot').onchange=e=>{change({depotId:e.target.value});
-  const cfg=readStored(uiMode());
-  if(cfg.depotId==='custom'&&(cfg.customLat==null))setStatus('Saját pont: nyomd meg a „Kijelöl” gombot, majd kattints a térképre.')};
- d.querySelector('#k334to_pick').onclick=()=>{if(G.picking)cancelPick();else startPick()};
- refreshUi(true)
-}
-function change(patch){
- const mode=uiMode();
- const cfg=readStored(mode);
- if('on' in patch)cfg.on=!!patch.on;
- if('color' in patch&&isHex(patch.color))cfg.color=low(patch.color);
- if('depotId' in patch&&typeof patch.depotId==='string'&&patch.depotId)cfg.depotId=patch.depotId;
- if('customLat' in patch)cfg.customLat=patch.customLat;
- if('customLon' in patch)cfg.customLon=patch.customLon;
- writeStored(mode,cfg);
- refreshUi(true);
- if(mode===modeNow())applyMap();
- const c=centerOf(cfg);
- if(cfg.on&&c)setStatus('Középpont: '+c.name+' · 50 km sugarú kör');
- else if(!(cfg.depotId==='custom'&&cfg.customLat==null))setStatus('');
-}
-let uiSig='';
-function refreshUi(force){
- const box=document.getElementById('k334to');if(!box)return;
- const mode=uiMode();
- const cfg=readStored(mode);
- const L=depots();
- const sig=mode+'|'+JSON.stringify(cfg)+'|'+L.map(d=>d.id).join(',')+'|'+(G.picking?1:0);
- if(!force&&sig===uiSig)return;
- uiSig=sig;
- const on=box.querySelector('#k334to_on');
- const col=box.querySelector('#k334to_color');
- const sel=box.querySelector('#k334to_depot');
- const pk=box.querySelector('#k334to_pick');
- if(on&&on.checked!==!!cfg.on)on.checked=!!cfg.on;
- if(col&&document.activeElement!==col&&col.value.toLowerCase()!==cfg.color)col.value=cfg.color;
- if(sel){
-  const oh=optsHtml(cfg);
-  if(sel._k334to!==oh){sel.innerHTML=oh;sel._k334to=oh}
-  if(document.activeElement!==sel&&sel.value!==cfg.depotId)sel.value=cfg.depotId;
- }
- if(pk){pk.hidden=cfg.depotId!=='custom';pk.classList.toggle('on',!!G.picking)}
-}
-
-/* ---------- saját pont kijelölése a térképen ---------- */
-let pickMode=null;
-function bar(){
- let b=document.getElementById('k334ToBar');
- if(b)return b;
- b=document.createElement('div');b.id='k334ToBar';b.hidden=true;
- b.innerHTML='<span id="k334ToTxt">Tachográf OUT: kattints a térképre a saját ponthoz</span><button type="button" id="k334ToCancel">Mégse</button>';
- document.body.appendChild(b);
- b.querySelector('#k334ToCancel').onclick=()=>cancelPick();
- return b
-}
-function startPick(){
- pickMode=uiMode();
- G.picking=true;
- try{if(window.K334MR&&typeof K334MR.state==='function'&&K334MR.state().drawing&&typeof K334MR.stop==='function')K334MR.stop()}catch(_){}
- try{if(typeof showTab==='function')showTab('map')}catch(_){}
- bar().hidden=false;
- document.body.classList.add('k334topicking');
- refreshUi(true)
-}
-function endPick(){
- G.picking=false;
- const b=document.getElementById('k334ToBar');if(b)b.hidden=true;
- document.body.classList.remove('k334topicking');
-}
-function backToSettings(){
- try{if(typeof showTab==='function')showTab('set')}catch(_){}
- setTimeout(()=>{try{const g=document.getElementById('k334to');if(g)g.scrollIntoView({block:'center'})}catch(_){}},150)
-}
-function cancelPick(){if(!G.picking)return;endPick();backToSettings();refreshUi(true)}
-function finishPick(lat,lon){
- const mode=pickMode||uiMode();
- const cfg=readStored(mode);
- cfg.depotId='custom';
- cfg.customLat=Math.round(lat*1e6)/1e6;
- cfg.customLon=Math.round(lon*1e6)/1e6;
- cfg.on=true;
- writeStored(mode,cfg);
- G.n.pick++;
- endPick();
- backToSettings();
- refreshUi(true);
- applyMap();
- setStatus('Saját pont: '+cfg.customLat.toFixed(5)+', '+cfg.customLon.toFixed(5)+' · 50 km sugarú kör')
-}
-G.pick=(lat,lon)=>finishPick(+lat,+lon);
-let downPt=null;
-document.addEventListener('pointerdown',e=>{downPt={x:e.clientX,y:e.clientY}},true);
-document.addEventListener('click',ev=>{
- if(!G.picking)return;
- if(ev.target&&ev.target.closest&&ev.target.closest('#k334ToBar'))return;
- if(typeof focusMap==='undefined'||!focusMap)return;
- const mapEl=focusMap.getContainer();
- if(!mapEl||!ev.target||!mapEl.contains(ev.target))return;
- if(ev.target.closest&&ev.target.closest('.leaflet-control,.leaflet-popup'))return;
- if(downPt&&Math.hypot(ev.clientX-downPt.x,ev.clientY-downPt.y)>8)return;
- ev.preventDefault();ev.stopPropagation();if(ev.stopImmediatePropagation)ev.stopImmediatePropagation();
- const r=mapEl.getBoundingClientRect();
- const ll=focusMap.containerPointToLatLng([ev.clientX-r.left,ev.clientY-r.top]);
- finishPick(ll.lat,ll.lng)
-},true);
-document.addEventListener('keydown',e=>{if(G.picking&&e.key==='Escape')cancelPick()},true);
-
-function tick(){
- try{buildUi()}catch(e){}
- try{bindGl()}catch(e){}
- try{refreshUi()}catch(e){}
- try{if(!G.picking||true)applyMap()}catch(e){}
-}
-document.addEventListener('change',e=>{const id=e.target&&e.target.id;if(id==='k334profSel')setTimeout(()=>{try{refreshUi(true)}catch(_){}try{applyMap()}catch(_){}},0)},true);
-document.addEventListener('click',e=>{const b=e.target&&e.target.closest&&e.target.closest('#k334profNew,#k334profDel,#k334profDay,#k334profNight,#k334profSave');if(b)setTimeout(()=>{try{refreshUi(true)}catch(_){}try{applyMap()}catch(_){}},0)},true);
-[0,400,1200,2500,4500].forEach(t=>setTimeout(tick,t));
-setInterval(tick,1000);
-})();
-</script>
 <script id="k334profsync">/*k334profsync (v3.34, 2026-12-26): Térképprofilok (kt_map_profiles_v1) kétirányú automatikus eszközszinkron a meglévő KT szinkronon (SYNC_KEYS).
  Szinkronkulcs: k334prof_sync_v1 → localStorage kt_k334prof_sync_v1 =
- {ver:1, updatedAt, hash, profiles:{[id]:{...profil, updatedAt}}, deleted:{[id]:törlésIdeje}, factory:{updatedAt, stopLayers?, vis?, busLanes?, speedCameras?, tachoOut?}, active:{id, day, night, updatedAt}}.
+ {ver:1, updatedAt, hash, profiles:{[id]:{...profil, updatedAt}}, deleted:{[id]:törlésIdeje}, factory:{updatedAt, stopLayers?, vis?, busLanes?, speedCameras?}, active:{id, day, night, updatedAt}}.
  Profilonkénti időbélyeges összefésülés; törlés = síremlék (deleted[id]); azonos időbélyegnél a síremlék nyer. Üres / hiányzó távoli csomag nem törli a helyi profilokat.
  A helyi időbélyegek külön helyi nyilvántartásban (kt_k334prof_sync_meta_v1, NEM szinkronizált) élnek, így a korán (a modul előtt) beírt távoli csomag sem veszíti el a helyi változás idejét.
  Távoli változás után a DB újraolvasása, az aktív profil újraalkalmazása és a Térképprofilok + függő modulok frissítése oldal-újratöltés nélkül. */
@@ -43544,9 +43347,10 @@ setInterval(tick,1000);
 'use strict';
 if(window.K334PROFSYNC)return;
 const KEY='k334prof_sync_v1', DBK='kt_map_profiles_v1', META='kt_k334prof_sync_meta_v1', VER=1;
-const FACT={stopLayers:'factoryStops',vis:'factoryVis',busLanes:'factoryBusLanes',speedCameras:'factorySpeedCameras',tachoOut:'factoryTachoOut'};
+const FACT={stopLayers:'factoryStops',vis:'factoryVis',busLanes:'factoryBusLanes',speedCameras:'factorySpeedCameras'};
 const FDEF={day:'default-day',night:'default-night'};
-const S={applying:false,wired:false,booted:false,pendingRemote:null,lastRemote:'',dirty:false,applies:0,scans:0,lastScan:0,timer:null};
+const S={applying:false,wired:false,booted:false,pendingRemote:null,lastRemote:'',dirty:false,applies:0,scans:0,lastScan:0,timer:null,
+ needPush:false,pushWhy:'',pushTries:0,autoTicks:0,autoPuts:0,lastAuto:0,syncWasReady:false,watchEnv:null,watchDb:null,watchOn:null};
 
 const now=()=>{try{return typeof srvNow==='function'?srvNow():Date.now()}catch(_){return Date.now()}};
 const clone=x=>x==null?x:JSON.parse(JSON.stringify(x));
@@ -43705,13 +43509,10 @@ function refreshLive(){
  try{if(window.K334BL&&K334BL.ui)K334BL.ui(true)}catch(_){}
  try{if(window.K334SC&&K334SC.apply)K334SC.apply()}catch(_){}
  try{if(window.K334SC&&K334SC.ui)K334SC.ui(true)}catch(_){}
- try{if(window.K334TO&&K334TO.apply)K334TO.apply()}catch(_){}
- try{if(window.K334TO&&K334TO.ui)K334TO.ui(true)}catch(_){}
  [150,600,1500].forEach(t=>setTimeout(()=>{try{if(window.K334PROF&&K334PROF.apply)K334PROF.apply(true)}catch(_){}
   try{if(window.K334GL&&K334GL.apply)K334GL.apply()}catch(_){}
   try{if(window.K334BL&&K334BL.apply)K334BL.apply()}catch(_){}
-  try{if(window.K334SC&&K334SC.apply)K334SC.apply()}catch(_){}
-  try{if(window.K334TO&&K334TO.apply)K334TO.apply()}catch(_){}},t));
+  try{if(window.K334SC&&K334SC.apply)K334SC.apply()}catch(_){}},t));
 }
 
 /* távoli csomag befogadása */
@@ -43749,10 +43550,10 @@ function publish(L){
  const e=clone(L);e.hash=envHash(e);
  const prev=readEnv();
  e.updatedAt=prev&&prev.hash===e.hash?num(prev.updatedAt)||now():now();
- if(!prev||prev.hash!==e.hash)writeEnv(e);
+ if(!prev||prev.hash!==e.hash){writeEnv(e);if(!S.applying)markPush('publish')}
  return e;
 }
-function scheduleTick(){clearTimeout(S.timer);S.timer=setTimeout(()=>{try{if(typeof synTick==='function')synTick(true)}catch(_){}},400)}
+function scheduleTick(){markPush('merge')}
 
 /* helyi változás → csomag frissítése (a meglévő szinkronkör ezt küldi fel) */
 function syncOut(){
@@ -43769,6 +43570,71 @@ function syncOut(){
   publish(L);
  }
  S.lastLocalHash=(readEnv()||{}).hash;
+}
+
+
+/* ---------- KKMD-405: automatikus feltöltés (debounced), „Szinkron most” nélkül ----------
+ A meglévő szinkronkör (synTick(false)) {unchanged:true} válasznál nem tölti be a szerver kulcslistáját; ha SYN.known még null,
+ a synPending() üres, így a helyi profilcsomag nem megy fel. Ezért a profil-szinkron teljes (force) kört kér: synTick(true) → GET ?rev nélkül + PUT.
+ Csak akkor kér PUT-ot, ha a szerveren lévő csomag ténylegesen eltér a helyitől (tartalom, updatedAt/hash nélkül); különben nincs PUT → nincs hurok. */
+const PUSH_DEB=1200, PUSH_RETRY=2500, PUSH_MAX_TRIES=8;
+function syncReady(){try{return typeof synOn==='function'&&synOn()&&typeof srvActive==='function'&&srvActive()&&(SRV.feat||[]).includes('sync')&&typeof synTick==='function'}catch(_){return false}}
+function cmpCanon(e){if(!e)return '';const c=clone(e);delete c.updatedAt;delete c.hash;delete c._ts;return stable(c)}
+function srvProfEntry(){try{if(typeof SYN==='undefined'||!SYN||!SYN.known||typeof SYN.known!=='object')return undefined;return SYN.known[KEY]||null}catch(_){return undefined}}
+/* null = nem tudjuk (SYN.known még nincs), true/false = a szerver csomagja egyezik-e a helyivel */
+function serverMatches(){
+ const k=srvProfEntry();if(k===undefined)return null;
+ const loc=readEnv();
+ if(!k||typeof k.v!=='string'||k.v==='')return !loc||envEmpty(loc);
+ const r=parseEnv(k.v);if(!r)return false;
+ if(!loc)return envEmpty(r);
+ return cmpCanon(r)===cmpCanon(loc);
+}
+function markPush(why){
+ if(S.applying&&why!=='merge')return;
+ S.pushWhy=why||'';
+ if(!S.needPush)S.pushTries=0;
+ /* már ütemezett feltöltést nem tolunk későbbre (a DB-figyelő későbbi jelzése ne csússzon túl a ~2 mp-en) */
+ if(S.needPush&&S.timer)return;
+ S.needPush=true;
+ clearTimeout(S.timer);S.timer=setTimeout(()=>{S.timer=null;autoPush().catch(()=>{})},PUSH_DEB);
+}
+function retryPush(ms){clearTimeout(S.timer);S.timer=setTimeout(()=>{S.timer=null;autoPush().catch(()=>{})},ms||PUSH_RETRY)}
+async function autoPush(){
+ if(!S.needPush)return;
+ if(!S.wired){retryPush();return}
+ if(!syncReady())return; /* kikapcsolt szinkron: megjegyezzük, bekapcsoláskor a figyelő újraindítja */
+ try{if(typeof SYN!=='undefined'&&(SYN.busy||SYN.hold)){retryPush(800);return}}catch(_){}
+ try{if(typeof SYN!=='undefined'&&SYN.lastPut&&Date.now()-SYN.lastPut<2100){retryPush(2200-(Date.now()-SYN.lastPut));return}}catch(_){}
+ try{syncOut()}catch(_){}
+ const loc=readEnv();
+ if(!loc||(envEmpty(loc)&&srvProfEntry()===null)){S.needPush=false;return}
+ const m=serverMatches();
+ if(m===true){S.needPush=false;S.dirty=false;return}
+ if(S.pushTries>=PUSH_MAX_TRIES){S.needPush=false;return} /* nem pörgetjük: a következő valódi változás újraindítja */
+ S.pushTries++;
+ try{
+  /* teljes kör: ha SYN.known null (unchanged ág), a force GET betölti a szerver kulcslistáját, utána a PUT felküldi a helyi csomagot */
+  S.autoTicks++;S.lastAuto=Date.now();
+  await synTick(true);
+ }catch(_){}
+ const m2=serverMatches();
+ if(m2===true){S.needPush=false;S.dirty=false;S.autoPuts++;return}
+ if(S.needPush)retryPush();
+}
+/* figyelő: szinkron bekapcsolása / szinkron-azonosító megadása, illetve a helyi csomag vagy profil-DB változása */
+function watchAuto(){
+ let on=false;try{on=typeof synOn==='function'&&synOn()?String(localStorage.getItem('kt_sync_id')||''):false}catch(_){}
+ const ready=syncReady();
+ const env=localStorage.getItem('kt_'+KEY),db=localStorage.getItem(DBK);
+ if(S.watchOn===null){S.watchOn=on;S.watchEnv=env;S.watchDb=db;S.syncWasReady=ready;
+  if(ready)markPush('boot'); /* induláskor: ha a helyi csomag még nincs fent, menjen fel */
+  return}
+ if(on!==S.watchOn){S.watchOn=on;if(on){S.pushTries=0;markPush('sync-on')}}
+ if(ready&&!S.syncWasReady){S.syncWasReady=true;if(!S.needPush)markPush('ready')}else if(!ready)S.syncWasReady=false;
+ if(env!==S.watchEnv){S.watchEnv=env;if(!S.applying&&!S.needPush){const mm=serverMatches();if(mm!==true&&!(env==null))markPush('env')}}
+ if(db!==S.watchDb){S.watchDb=db;if(!S.applying){clearTimeout(S.deb2);S.deb2=setTimeout(()=>{try{syncOut();const mm=serverMatches();if(mm!==true)markPush('db')}catch(_){}},250)}}
+ if(S.needPush&&ready&&!S.timer)retryPush();
 }
 
 /* ---------- bekötés a meglévő eszközszinkronba ---------- */
@@ -43815,8 +43681,8 @@ function boot(){
 }
 boot();
 [300,1000,2500,5000].forEach(t=>setTimeout(()=>{try{boot();syncOut()}catch(_){}},t));
-setInterval(()=>{try{boot();syncOut()}catch(_){}},700);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){try{syncOut()}catch(_){}}});
+setInterval(()=>{try{boot();syncOut()}catch(_){}try{watchAuto()}catch(_){}},700);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){try{syncOut();watchAuto()}catch(_){}}});
 window.addEventListener('storage',e=>{if(e&&e.key===DBK)setTimeout(()=>{try{syncOut()}catch(_){}},0)});
 try{
  const P=Storage.prototype,o=P.setItem,rm=P.removeItem;
@@ -43828,7 +43694,7 @@ try{
  }
 }catch(_){}
 
-window.K334PROFSYNC={key:KEY,scan:syncOut,merge,localEnv,envelope:readEnv,accept:acceptRemote,state:()=>({applies:S.applies,scans:S.scans,dirty:S.dirty,wired:S.wired})};
+window.K334PROFSYNC={key:KEY,scan:syncOut,merge,localEnv,envelope:readEnv,accept:acceptRemote,state:()=>({applies:S.applies,scans:S.scans,dirty:S.dirty,wired:S.wired,needPush:S.needPush,pushWhy:S.pushWhy,pushTries:S.pushTries,autoTicks:S.autoTicks,autoPuts:S.autoPuts}),serverMatches,push:markPush};
 })();
 </script>
 </body></html>
