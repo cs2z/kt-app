@@ -9377,6 +9377,7 @@ setInterval(()=>{try{uiHeal('tick')}catch(e){}},20000);
   try{if(window.__k263&&window.__k263.txt)o+=window.__k263.txt()}catch(e){}/*k263-2*/
   o+='— ez a lap: uiHeal / 20 mp-es ütem / hosszú feladat ≥200 ms (legújabb elöl) —\n';
   P.slice().reverse().forEach(x=>{o+=hm(x[1])+' '+(x[0]==='h'?'uiHeal '+x[2]+' '+x[3]+' ms'+(x[4]?' (rejtett)':''):x[0]==='s'?'ütem '+x[2]+' ms'+(x[3]?' ('+x[3]+')':''):x[0]==='m'?'térkép '+x[2]+(x[3]?' – '+x[3]:''):'hosszú feladat '+x[2]+' ms')/*k267-4a*/+'\n'});
+  try{if(window.__k334xtraceSec)o+=window.__k334xtraceSec()}catch(e){}/*k334xtrace*/
   return o};
  window.k180Mount=function(){const set=document.getElementById('tab-set');if(!set||document.getElementById('k180Box'))return;
   const d=document.createElement('details');d.className='hud';d.id='k180Box';
@@ -44526,6 +44527,150 @@ try{if(typeof phaseTick==='function'&&!phaseTick._k334snd){const o=phaseTick;con
 function start(){ui();poll();setInterval(()=>{try{ui()}catch(e){}try{if(!document.hidden)poll()}catch(e){}},2000)}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
 window.K334DEPSND={tone,setTone,TONES,watched,extraDeps,info:()=>INFO,resolve,log:()=>LOG.slice(),check,ui,pollNow:()=>{lastPoll=0;poll()}};
+})();
+</script>
+<script id="k334xtracejs">/* === KT v3.34: k334xtrace (2026-12-27, KKMD-419) – × bezárás nyomkövető ===
+ A busz ablak × (.qx) megnyomásakor 5 mp-es figyelési ablak indul. Minden bejegyzés AZONNAL, szinkron módon a localStorage 'kt_xtrace'
+ gyűrűs pufferbe kerül (max 60 sor, ~8 KB), így ha a következő lépésben befagy a főszál és pagehide sem fut le, az utolsó ENTER sor
+ újraindítás után is ott marad. Az ablakon kívül a becsomagolt függvények nem írnak semmit (0 többlet írás).
+ Az rAF / setTimeout életjelek megmutatják, ha a JS lefutott (EXIT qmClose), de a festés (böngésző / GPU-compositor) akadt el.
+ A diagnosztikai napló (Indulási napló → Másolás, k180 txt) végére kerül: „— × bezárás nyomkövető (kt_xtrace) —”. */
+(function(){
+if(window.__k334xtrace)return;window.__k334xtrace=1;
+var KEY='kt_xtrace',MAXL=60,MAXB=8000,WIN=5000,until=0,seq=0,bootId='';
+function p2(n){return (n<10?'0':'')+n}
+function p3(n){return (n<100?'0':'')+(n<10?'0':'')+n}
+function ts(){var d=new Date();return p2(d.getHours())+':'+p2(d.getMinutes())+':'+p2(d.getSeconds())+'.'+p3(d.getMilliseconds())}
+function rd(){try{return localStorage.getItem(KEY)||''}catch(e){return ''}}
+function mark(tag,info){
+ try{
+  var line=ts()+' '+tag+(info!=null&&info!==''?' '+info:'');
+  if(line.length>400)line=line.slice(0,400);
+  var s=rd(),a=s?s.split('\n'):[];
+  a=a.filter(function(x){return x!==''});
+  a.push(line);
+  /* a gyakori klRun/klLayout sorok ne tolják ki a × esemény, qmClose és ALIVE sorokat:
+     előbb a legrégebbi részlet-sor (ENTER/EXIT/SETTLED klRun, klLayout, fmFleetPaint, rtLoad, rtClear, k60FbSet, K334TRAIL.run, __k299SyncDir) esik ki */
+  var guard=0;
+  function det(x){return /^\d\d:\d\d:\d\d\.\d\d\d (?:ENTER|EXIT|SETTLED|REJECT|THROW) (?:klRun|klLayout|fmFleetPaint|rtLoad|rtClear|k60FbSet|K334TRAIL\.run|__k299SyncDir)\b/.test(x)}
+  function drop(){for(var i=0;i<a.length-1;i++){if(det(a[i])){a.splice(i,1);return}}a.shift()}
+  while(a.length>MAXL&&guard++<500)drop();
+  var out=a.join('\n');
+  while(out.length>MAXB&&a.length>1&&guard++<1000){drop();out=a.join('\n')}
+  localStorage.setItem(KEY,out);
+ }catch(e){}
+}
+function active(){return Date.now()<until}
+function np(p){try{return typeof normPlate==='function'?normPlate(String(p||'')):String(p||'').toUpperCase().replace(/[^A-Z0-9]/g,'')}catch(e){return String(p||'')}}
+function snap(ev){
+ var a=[];
+ try{
+  var t=ev&&ev.target;if(t&&t.nodeType===3)t=t.parentNode;
+  var q=t&&t.closest&&t.closest('.qmenu,.lpmenu');
+  var plate=q&&q.dataset&&q.dataset.plate||'';
+  if(!plate){var m=document.querySelector('.mapwrap>.qmenu[data-plate]');plate=m&&m.dataset.plate||''}
+  a.push('busz='+(plate||'-'));
+  if(q&&!q.dataset.plate)a.push('ablak='+(q.className||'').toString().slice(0,40));
+ }catch(e){a.push('busz=?')}
+ try{a.push('FD='+((typeof K60!=='undefined'&&K60&&K60.fb&&K60.fb.p)||'-'))}catch(e){a.push('FD=?')}
+ try{var kv=(typeof kovL==='function')?kovL():JSON.parse(localStorage.getItem('kt_kovet')||'[]');a.push('⚠='+(Array.isArray(kv)&&kv.length?kv.join(','):'-'))}catch(e){a.push('⚠=?')}
+ try{var my='';try{my=LS.get('myplate')||''}catch(e){my=localStorage.getItem('kt_myplate')||''}a.push('KT='+(my||'-'))}catch(e){a.push('KT=?')}
+ try{var P=window.K334PROF,pr='-';if(P&&typeof P.activeOf==='function'&&typeof P.curMode==='function'){var md=P.curMode(),ap=P.activeOf(md);pr=((ap&&ap.name)||'-')+'/'+md}a.push('profil='+pr)}catch(e){a.push('profil=?')}
+ try{a.push('qmenu='+document.querySelectorAll('.qmenu').length)}catch(e){}
+ try{a.push('látható='+(document.visibilityState||'?'))}catch(e){}
+ try{a.push('fs='+(document.fullscreenElement||document.body.classList.contains('fs')?'1':'0'))}catch(e){}
+ return a.join(' ');
+}
+function arm(why){
+ var id=++seq;until=Date.now()+WIN;
+ try{requestAnimationFrame(function(){mark('ALIVE rAF1','#'+id);try{requestAnimationFrame(function(){mark('ALIVE rAF2','#'+id)})}catch(e){}})}catch(e){}
+ try{setTimeout(function(){mark('ALIVE t0','#'+id)},0)}catch(e){}
+ try{setTimeout(function(){mark('ALIVE t150','#'+id)},150)}catch(e){}
+ try{setTimeout(function(){mark('ALIVE t600','#'+id)},600)}catch(e){}
+ try{setTimeout(function(){mark('ALIVE t1500','#'+id+' '+snap(null))},1500)}catch(e){}
+ try{setTimeout(function(){if(id===seq)mark('END ablak','#'+id)},WIN+50)}catch(e){}
+}
+function trigOf(t){try{if(!t)return '';if(t.nodeType===3)t=t.parentNode;if(!t.closest)return '';if(t.closest('.qx'))return '.qx';if(t.closest('[data-k234c="napi"],[data-q="forda"],.qfd,[data-dk="napi"]'))return 'forda-btn';return ''}catch(e){return ''}}
+['pointerdown','touchstart','click'].forEach(function(type){
+ document.addEventListener(type,function(e){
+  try{
+   var tr=trigOf(e.target);if(!tr)return;
+   var extra='';
+   if(type==='pointerdown')extra=' ptr='+(e.pointerType||'?');
+   if(type==='touchstart')extra=' touches='+(e.touches?e.touches.length:'?');
+   mark(type+' '+tr,'#'+(seq+1)+extra+' '+snap(e));
+   arm(type+':'+tr);
+  }catch(x){}
+ },{capture:true,passive:true});
+});
+function wrapOne(name,get,set){
+ try{
+  var o=get();
+  if(typeof o!=='function'||o._k334xtr)return false;
+  var w=function(){
+   var on=active(),t0=0;
+   if(on){try{t0=performance.now()}catch(e){}mark('ENTER '+name)}
+   var r;
+   try{r=o.apply(this,arguments)}
+   catch(err){if(on||active())mark('THROW '+name,String(err&&err.message||err).slice(0,160));throw err}
+   finally{
+    if(on||active()){
+     var ms=0;try{ms=Math.round(performance.now()-t0)}catch(e){}
+     mark('EXIT '+name,ms+'ms');
+     if(r&&typeof r.then==='function'){
+      try{r.then(function(){if(on||active())mark('SETTLED '+name)},function(err){if(on||active())mark('REJECT '+name,String(err&&err.message||err).slice(0,160))})}catch(e){}
+     }
+    }
+   }
+   return r;
+  };
+  try{Object.keys(o).forEach(function(k){try{w[k]=o[k]}catch(e){}})}catch(e){}
+  w._k334xtr=1;w._k334xtrOrig=o;
+  set(w);
+  return true;
+ }catch(e){return false}
+}
+function gget(n){try{var f=(0,eval)(n);return f}catch(e){try{return window[n]}catch(x){return undefined}}}
+function gset(n,w){var ok=false;try{(0,eval)(n+'=w');ok=true}catch(e){}try{if(window[n]!==w)window[n]=w}catch(e){}return ok}
+var WRAPPED=[];
+function wrapAll(){
+ ['qmClose','k27Open','fdwOpen','ownSet','setFs','klRun','klLayout','fmFleetPaint','rtLoad','rtClear','k60FbSet'].forEach(function(n){
+  if(WRAPPED.indexOf(n)>=0)return;
+  var f=gget(n);
+  if(typeof f!=='function')return;
+  if(f._k334xtr){WRAPPED.push(n);return}
+  if(wrapOne(n,function(){return gget(n)},function(w){gset(n,w)}))WRAPPED.push(n);
+ });
+ if(WRAPPED.indexOf('K334TRAIL.run')<0){
+  try{var T=window.K334TRAIL;if(T&&typeof T.run==='function'){if(T.run._k334xtr||wrapOne('K334TRAIL.run',function(){return T.run},function(w){T.run=w}))WRAPPED.push('K334TRAIL.run')}}catch(e){}
+ }
+ if(WRAPPED.indexOf('__k299SyncDir')<0){
+  try{var s=window.__k299SyncDir;if(typeof s==='function'){if(s._k334xtr||wrapOne('__k299SyncDir',function(){return window.__k299SyncDir},function(w){window.__k299SyncDir=w}))WRAPPED.push('__k299SyncDir')}}catch(e){}
+ }
+}
+wrapAll();
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',wrapAll);
+window.addEventListener('load',function(){wrapAll();setTimeout(wrapAll,1500)});
+/* ha egy későbbi modul újracsomagolná a qmClose-t, a mi burkunk kívül maradjon */
+setInterval(function(){try{var f=gget('qmClose');if(typeof f==='function'&&!f._k334xtr){WRAPPED=WRAPPED.filter(function(x){return x!=='qmClose'});wrapAll()}}catch(e){}},3000);
+
+window.addEventListener('error',function(e){try{if(!active())return;mark('ERROR',String(e&&e.message||'').slice(0,160)+' @'+String(e&&e.filename||'').split('/').pop()+':'+(e&&e.lineno||''))}catch(x){}});
+window.addEventListener('unhandledrejection',function(e){try{if(!active())return;var r=e&&e.reason;mark('UNHANDLED',String(r&&r.message||r||'').slice(0,160))}catch(x){}});
+window.addEventListener('pagehide',function(){try{if(active())mark('pagehide','(az × után rendes elhagyás / újratöltés)')}catch(e){}});
+
+try{
+ bootId=String(Date.now());
+ var prev=rd();
+ mark('BOOT',(prev?'előző nyomkövetés megmaradt · ':'')+'wrapped='+(WRAPPED.join(',')||'-')+' · '+snap(null));
+}catch(e){}
+setTimeout(function(){try{wrapAll();mark('WRAP',WRAPPED.join(',')||'-')}catch(e){}},2500);
+
+window.__k334xtraceSec=function(){
+ var s='';try{s=localStorage.getItem(KEY)||''}catch(e){}
+ s=String(s||'').replace(/\s+$/,'');
+ return '— × / Forda nyomkövető (kt_xtrace) —\n'+(s?s+'\n':'(nincs rögzített ×/Forda nyomkövetés)\n');
+};
+window.K334XTRACE={mark:mark,arm:arm,active:active,wrapped:function(){return WRAPPED.slice()},read:rd,snap:snap};
 })();
 </script>
 </body></html>
