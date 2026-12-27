@@ -44022,13 +44022,16 @@ function runMap(m){const G=gpsPts(m);
    place(m,{el:lkp,box:b,anchor:p,d:null,plate:lkp.dataset.p||'',gps:G,lkp:true})}
  }catch(e){S.err++}})}
 let busy=false,raf=0;
-function run(){if(busy)return;busy=true;S.runs++;try{maps().forEach(m=>{try{if(m.getContainer&&m.getContainer().offsetWidth)runMap(m)}catch(e){S.err++}})}finally{busy=false}}
+/* KKMD-419: a kötél-elhelyezés DOM-írásai (k88FixAtc / k88FixLkp) ne indítsák újra a KL.mo → klRun láncot */
+function klHold(){let prev=false;try{if(typeof KL!=='undefined'&&KL){prev=!!KL.busy;KL.busy=true}}catch(e){}return prev}
+function klRelease(prev){try{if(typeof KL!=='undefined'&&KL){if(KL.mo)KL.mo.takeRecords();KL.busy=prev}}catch(e){}}
+function run(){if(busy)return;busy=true;S.runs++;const klPrev=klHold();try{maps().forEach(m=>{try{if(m.getContainer&&m.getContainer().offsetWidth)runMap(m)}catch(e){S.err++}})}finally{klRelease(klPrev);busy=false}}
 function sched(){if(raf)return;raf=requestAnimationFrame(()=>{raf=0;run()})}
 function hook(name,after){try{const o=window[name];if(typeof o!=='function'||o._k334trail)return;const f=function(){const r=o.apply(this,arguments);try{after()}catch(e){}return r};f._k334trail=1;
   try{Object.keys(o).forEach(k=>{f[k]=o[k]})}catch(e){}
   window[name]=f;try{eval(name+'=f')}catch(e){}}catch(e){}}
 function start(){
- hook('klRun',run);hook('klLayout',run);hook('fmFleetPaint',sched);hook('lkpShow',sched);const bind=()=>{maps().forEach(m=>{if(m._k334trail)return;m._k334trail=1;m.on('rotate rotateend moveend zoomend viewreset',sched)})};
+ hook('klRun',run);/* KKMD-419: a klLayout hook kivéve – a klRun már meghívja a klLayout-ot */hook('fmFleetPaint',sched);hook('lkpShow',sched);const bind=()=>{maps().forEach(m=>{if(m._k334trail)return;m._k334trail=1;m.on('rotate rotateend moveend zoomend viewreset',sched)})};
  bind();setInterval(()=>{bind();if(!document.hidden)run()},250);
  setTimeout(run,300)}
 window.K334TRAIL={run,sched,heading,last:LAST,S,GAP,NEAR,ver:'v3.34 KKMD-414'};
@@ -44264,8 +44267,14 @@ function restore(el){
   const s=el.querySelector(':scope>svg.k334fdsrll');if(s)s.remove();
   el.classList.remove('klo');S.restored++}
 }
-function restoreAll(){try{document.querySelectorAll('.leaflet-marker-icon.slbl').forEach(restore)}catch(_){}
- try{if(typeof klSched==='function')klSched(true)}catch(_){}}
+/* KKMD-419: saját DOM-írás (svg.k334fdsrll beszúrás/törlés) ne indítsa újra a KL.mo → klRun láncot */
+function klHold(){let prev=false;try{if(typeof KL!=='undefined'&&KL){prev=!!KL.busy;KL.busy=true}}catch(_){}return prev}
+function klRelease(prev){try{if(typeof KL!=='undefined'&&KL){if(KL.mo)KL.mo.takeRecords();KL.busy=prev}}catch(_){}}
+function restoreAll(){const n0=S.restored;const prev=klHold();
+ try{document.querySelectorAll('.leaflet-marker-icon.slbl').forEach(restore)}catch(_){}
+ finally{klRelease(prev)}
+ /* csak akkor kér új klRun-t, ha ténylegesen visszaállított legalább 1 címkét */
+ if(S.restored>n0){try{if(typeof klSched==='function')klSched(true)}catch(_){}}}
 
 function rectsOverlap(a,b,pad){return Math.min(a.x1,b.x1)-Math.max(a.x0,b.x0)>-(pad||0)&&Math.min(a.y1,b.y1)-Math.max(a.y0,b.y0)>-(pad||0)}
 function ovArea(a,b){const w=Math.min(a.x1,b.x1)-Math.max(a.x0,b.x0)+2,h=Math.min(a.y1,b.y1)-Math.max(a.y0,b.y0)+2;return w>0&&h>0?w*h:0}
@@ -44275,6 +44284,7 @@ function apply(){
  if(busy){pending=true;return}
  if(typeof focusMap==='undefined'||!focusMap)return;
  busy=true;S.runs++;
+ const klPrev=klHold();
  try{
   const p=fdPlate();S.fd=p;
   const mc=focusMap.getContainer();
@@ -44350,7 +44360,7 @@ function apply(){
   });
   S.placed=n;S.collisionsResolved=res;S.forced=forced;S.last=report;
  }catch(e){S.err=String(e&&e.stack||e)}
- finally{busy=false;if(pending){pending=false;sched(30)}}
+ finally{klRelease(klPrev);busy=false;if(pending){pending=false;sched(30)}}
 }
 S.apply=apply;
 
@@ -44393,6 +44403,57 @@ function jumpWrap(){try{if(typeof msJump!=='function'||msJump._k334smooth)return
   w._k334smooth=1;w._k334orig=o;msJump=w;return true}catch(e){return false}}
 if(!jumpWrap()){let n=0;const t=setInterval(()=>{if(jumpWrap()||++n>40)clearInterval(t)},250)}
 window.K334SMOOTH={ME,apply:meApply,wrap:jumpWrap,pause,log:()=>LOG.slice(),me:()=>{try{return K282.ME}catch(e){return null}}};
+})();
+
+/*k334klstorm (v3.34, KKMD-419, 2026-12-27): védőkorlát a klRun / klSched vihar ellen.
+ A telefonos kt_xtrace napló (14:14) szerint a Forda-ablak megnyitása után a klRun → klLayout ~18 ms-onként újraindította magát
+ (egy futás ~40 ms, 100% CPU, a lap befagyott). Ha egy klRun-hívás az előző klRun vége után 140 ms-on belül jönne (akár a KL.mo
+ MutationObserver közvetlen hívásából, akár klSched rAF-ból), nem fut le azonnal: egy közös, legalább 150 ms-os setTimeout-ba
+ vonjuk össze. Ha 1 mp alatt így is több mint 6 klRun futna le, a késleltetés 300 ms. A normál címke-elrendezés így is
+ legfeljebb ~0,15–0,3 mp-en belül lefut, de a főszál nem kerülhet 18 ms-os 100%-os hurokba. A saját időzítőből induló futás
+ nem számít „túl korainak”, különben 300 ms-os fojtásnál (300 > 140) sosem futna le. */
+(function(){
+if(window.__k334klstorm)return;window.__k334klstorm=1;
+const GAP=140, DELAY=150, WIN=1000, MAXN=6, SLOW=300;
+const S={runs:0,deferred:0,coalesced:0,slow:0,lastDefer:0,installed:false};
+let lastEnd=-1e9, timer=0, fromTimer=false, logT=0;
+const ends=[];
+function note(why){S.lastDefer=Date.now();
+ try{const X=window.K334XTRACE;if(X&&typeof X.mark==='function'&&typeof X.active==='function'&&X.active()&&Date.now()-logT>1000){logT=Date.now();X.mark('FOJT klRun',why+' · deferred='+S.deferred+' slow='+S.slow)}}catch(e){}}
+function install(){
+ try{
+  if(typeof klRun!=='function')return false;
+  if(klRun._k334storm){S.installed=true;return true}
+  const o=klRun;
+  const w=function(){
+   const now=performance.now();
+   while(ends.length&&now-ends[0]>WIN)ends.shift();
+   const early=!fromTimer&&(now-lastEnd<GAP);
+   const many=ends.length>=MAXN;
+   if(timer){S.coalesced++;return false}
+   if(early||many){
+    const d=many?SLOW:DELAY;
+    if(many)S.slow++; else S.deferred++;
+    note(many?'1 mp alatt >'+MAXN+' futás → '+SLOW+' ms':'<'+GAP+' ms az előző vége óta → '+DELAY+' ms');
+    timer=setTimeout(()=>{timer=0;fromTimer=true;try{klRun()}catch(e){}finally{fromTimer=false}},d);
+    return false;
+   }
+   let r;
+   try{r=o.apply(this,arguments)}
+   finally{lastEnd=performance.now();ends.push(lastEnd);S.runs++}
+   return r;
+  };
+  w._k334storm=1;
+  try{Object.keys(o).forEach(k=>{w[k]=o[k]})}catch(e){}
+  try{klRun=w}catch(e){}
+  try{window.klRun=w}catch(e){}
+  S.installed=true;return true;
+ }catch(e){return false}
+}
+if(!install()){let n=0;const t=setInterval(()=>{if(install()||++n>40)clearInterval(t)},250)}
+/* ha egy későbbi modul a becsomagolatlan eredetit állítaná vissza, nem várható; ha újracsomagol, a külső hívás úgyis rajtunk megy át, ha mi vagyunk kívül.
+   A saját időzítő a mindenkori klRun-t hívja, így a későbbi külső burkok (pl. nyomkövető) is látják a futást. */
+window.K334STORM={S,GAP,DELAY,SLOW,MAXN,install};
 })();
 </script>
 <script id="k334depsndjs">/* === KT v3.34: k334depsnd (2026-12-27, KKMD-417) – Indulási hangjelzés javítás és szignálválasztó a Beállításokba ===
