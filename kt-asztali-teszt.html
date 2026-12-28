@@ -45590,6 +45590,8 @@ css.textContent=[
 '.k334aam>.k334aai.stale{opacity:.5}',
 /* k334aafarcol: egyedi szín a távoli, infobox nélküli nyilaknak / rombuszoknak (csak ha választottak) */
 'html.k334aafarc .leaflet-container .vdot.k334aa,html.k334aafarc .leaflet-container .vdot.k334ad,html.k334aafarc .k334aam>.k334aai{background:var(--k334aafarcol)!important;background-color:var(--k334aafarcol)!important;background-image:none!important}',
+/* k334aaclosecol (KKMD-433, Zoltán t2539u): ugyanaz az egyedi nyílszín a közeli, infoboxos busz-nyilakra is (.atc>.dot: nyíl, utolsó irányú nyíl, rombusz). A sötét körvonal (.atc>.arro) marad. Alap (üres) színnél a html.k334aafarc osztály nincs fent, így nincs felülírás. */
+'html.k334aafarc .leaflet-container .atc>.dot{background:var(--k334aafarcol)!important;background-color:var(--k334aafarcol)!important;background-image:none!important}',
 'html.k334aafarc #arrSzFarRow .arrpv i{background:var(--k334aafarcol)!important}',
 '#arrSzFarRow input[type=color]{flex:0 0 auto;width:38px;height:28px;padding:0;border:1px solid rgba(255,255,255,.35);border-radius:5px;background:transparent;cursor:pointer}',
 '#arrSzFarRow .arrSzFarDef{flex:0 0 auto;font:inherit;font-size:11px;padding:3px 7px;border-radius:6px;cursor:pointer;color:inherit;opacity:1}'
@@ -47707,6 +47709,470 @@ html body .mapwrap>.k283bar{
  if(window.ResizeObserver){try{const ro=new ResizeObserver(sched);ro.observe(document.documentElement);const mw=document.querySelector('.mapwrap');if(mw)ro.observe(mw)}catch(_){}}
  addEventListener('resize',sched);
  setInterval(place,250);
+ sched();
+})();
+</script>
+<style id="k334navrowcss">
+/* k334navrow (v3.34, 2026-12-28, Zoltán t2540u): busz ablak navigációs gombsáv (.qdst .qdnav: Waze · BudapestGO · Google · ÚTVONAL · ASP követés)
+   – minden gomb egyforma magas (az ÚTVONAL gomb 38 px-es magassága), egy sorban, balra zárva, egyenletes 6 px térközzel.
+   Ok: a .qtrip .k24 margin:6px 6px 0 0 a három navi ikonra is hatott (6 px-szel lejjebb, 12 px térköz), a magasságok 48 / 38 / 36 px voltak.
+   Csak ez a sor változik; a vonatpótló busz ablak (.k232w[data-k232="v"]) saját méretezése érintetlen. */
+html body .mapwrap>.qmenu[data-plate].k24m:not(.k232w) .qtrip .qdst .qdnav,
+html body.kdesk .mapwrap>.qmenu[data-plate].k24m:not(.k232w) .qtrip .qdst .qdnav{
+ display:flex!important;flex-flow:row nowrap!important;align-items:center!important;justify-content:flex-start!important;
+ gap:6px!important;
+}
+html body .mapwrap>.qmenu[data-plate].k24m:not(.k232w) .qtrip .qdst .qdnav>a.nav3.k24,
+html body.kdesk .mapwrap>.qmenu[data-plate].k24m:not(.k232w) .qtrip .qdst .qdnav>a.nav3.k24,
+html body .mapwrap>.qmenu[data-plate].k24m:not(.k232w) .qtrip .qdst .qdnav>.qdrt.k24,
+html body.kdesk .mapwrap>.qmenu[data-plate].k24m:not(.k232w) .qtrip .qdst .qdnav>.qdrt.k24,
+html body .mapwrap>.qmenu[data-plate].k24m:not(.k232w) .qtrip .qdst .qdnav>.qbtn.trl,
+html body.kdesk .mapwrap>.qmenu[data-plate].k24m:not(.k232w) .qtrip .qdst .qdnav>.qbtn.trl{
+ box-sizing:border-box!important;
+ height:38px!important;min-height:38px!important;max-height:38px!important;
+ margin:0!important;align-self:center!important;
+}
+html body .mapwrap>.qmenu[data-plate].k24m:not(.k232w) .qtrip .qdst .qdnav>a.nav3.k24,
+html body.kdesk .mapwrap>.qmenu[data-plate].k24m:not(.k232w) .qtrip .qdst .qdnav>a.nav3.k24{
+ display:inline-flex!important;align-items:center!important;justify-content:center!important;
+}
+</style>
+<style id="k334navhudcss">
+/* k334navhud (v3.34, 2026-12-28, Zoltán t2541u–t2545u, KKMD-435): a zöld útvonal-doboz (.mapwrap>.rtrc.k430rb) áttervezése.
+   Kerekített doboz, dupla keret, a két vonal közti csatorna balról jobbra töltődik a megtett út arányában.
+   Bal ◀ összecsukó háromszög nincs. Bal oldalon, felül kilógva Waze-stílusú km/h kör + piros keretes buszos sebességhatár-tábla.
+   Nagyobb, függőlegesen kissé nyújtott km / min / érkezés. Jobb oldalt nagyobb, kerek, kilógó piros ✕. */
+html body .mapwrap>.rtrc.k430rb.k435hud,
+html body.kdesk .mapwrap>.rtrc.k430rb.k435hud{
+ overflow:visible!important;
+ border:0!important;
+ border-radius:20px!important;
+ background:rgba(1,6,4,.95)!important;
+ box-shadow:0 0 10px rgba(57,255,20,.28),0 4px 14px rgba(0,0,0,.55)!important;
+ min-height:44px!important;
+ height:auto!important;
+ padding:5px 58px 5px 84px!important;
+ gap:7px!important;
+ align-items:center!important;
+ isolation:isolate;
+}
+html body .mapwrap>.rtrc.k430rb.k435hud>.rtcol,
+html body .mapwrap>.rtrc.k430rb.k435hud>.rtico{display:none!important}
+html body .mapwrap>.rtrc.k430rb.k435hud.rtmin{
+ width:auto!important;height:auto!important;max-width:calc(100% - 16px)!important;overflow:visible!important;
+ display:flex!important;padding:5px 58px 5px 84px!important;
+}
+html body .mapwrap>.rtrc.k430rb.k435hud.rtmin>*:not(.rtico):not(.rtcol){display:revert!important}
+html body .mapwrap>.rtrc.k430rb.k435hud.rtmin>.k435ring,
+html body .mapwrap>.rtrc.k430rb.k435hud>.k435ring{display:block!important}
+html body .mapwrap>.rtrc.k430rb.k435hud.rtmin>.k435spd{display:block!important}
+html body .mapwrap>.rtrc.k430rb.k435hud.rtmin>.k430modes{display:inline-flex!important}
+
+html body .mapwrap>.rtrc.k430rb>.k435ring{
+ position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;overflow:visible;z-index:0;
+}
+html body .mapwrap>.rtrc.k430rb>.k435ring .k435ch{fill:#0b2410}
+html body .mapwrap>.rtrc.k430rb>.k435ring .k435pf{fill:#7dff4a}
+html body .mapwrap>.rtrc.k430rb>.k435ring .k435ol,
+html body .mapwrap>.rtrc.k430rb>.k435ring .k435il{fill:none;stroke:#39ff14;stroke-width:1.7}
+html body .mapwrap>.rtrc.k430rb.err>.k435ring .k435ol,
+html body .mapwrap>.rtrc.k430rb.err>.k435ring .k435il{stroke:#ff4552}
+
+html body .mapwrap>.rtrc.k430rb.k435hud>*:not(.k435ring):not(.k435spd):not(.rtx):not(.rtcol):not(.rtico){position:relative;z-index:1}
+html body .mapwrap>.rtrc.k430rb.k435hud>.k435spd{position:absolute!important;left:0!important;bottom:0!important;top:auto!important;right:auto!important}
+
+html body .mapwrap>.rtrc.k430rb>.k435spd{
+ position:absolute;left:6px;top:-24px;width:62px;height:62px;z-index:3;pointer-events:none;
+}
+html body .mapwrap>.rtrc.k430rb .k435dial{
+ position:absolute;left:0;top:0;width:62px;height:62px;border-radius:50%;
+ background:radial-gradient(circle at 50% 42%,#1a1f24 0%,#07090c 72%);
+ box-shadow:0 2px 8px rgba(0,0,0,.65),inset 0 0 0 2px #2a3138;
+ display:flex;flex-direction:column;align-items:center;justify-content:center;
+}
+html body .mapwrap>.rtrc.k430rb .k435segs{position:absolute;inset:0;width:62px;height:62px;pointer-events:none}
+html body .mapwrap>.rtrc.k430rb .k435segs circle{fill:none;stroke:#3d474f;stroke-width:3.2;stroke-dasharray:2.2 3.4;stroke-linecap:butt}
+html body .mapwrap>.rtrc.k430rb .k435spd.over .k435segs circle{stroke:#ff5555}
+html body .mapwrap>.rtrc.k430rb .k435num{
+ display:block;color:#f4fff2;font:900 26px/0.9 var(--mono);letter-spacing:-.02em;
+ transform:scaleY(1.16);transform-origin:center 60%;
+ text-shadow:0 1px 0 rgba(0,0,0,.6);
+}
+html body .mapwrap>.rtrc.k430rb .k435spd.over .k435num{color:#ff5555;text-shadow:0 0 6px rgba(255,85,85,.55)}
+html body .mapwrap>.rtrc.k430rb .k435unit{
+ display:block;margin-top:1px;color:#c5d0c8;font:800 9px/1 var(--mono);letter-spacing:.04em;
+ transform:scaleY(1.12);
+}
+html body .mapwrap>.rtrc.k430rb .k435lim{
+ position:absolute;right:-12px;bottom:-1px;top:auto;width:30px;height:30px;border-radius:50%;
+ background:#fff;border:3.5px solid #e10600;box-sizing:border-box;
+ display:flex;align-items:center;justify-content:center;
+ box-shadow:0 1px 4px rgba(0,0,0,.45);
+}
+html body .mapwrap>.rtrc.k430rb .k435lim[hidden]{display:none!important}
+html body .mapwrap>.rtrc.k430rb .k435lim span{
+ color:#111;font:900 13px/1 var(--mono);transform:scaleY(1.12);
+}
+html body .mapwrap>.rtrc.k430rb .k435lim.d3 span{font-size:11px}
+
+html body .mapwrap>.rtrc.k430rb.k435hud .k430modes{gap:4px!important}
+html body .mapwrap>.rtrc.k430rb.k435hud .k430m{
+ min-width:28px!important;height:28px!important;font-size:15px!important;line-height:1!important;border-radius:6px!important;
+ display:inline-flex!important;align-items:center!important;justify-content:center!important;padding:0!important;
+ text-align:center!important;
+}
+html body .mapwrap>.rtrc.k430rb.k435hud .rtv{
+ font-size:19.5px!important;font-weight:900!important;line-height:1.05!important;
+ display:inline-block;transform:scaleY(1.16);transform-origin:center center;
+ white-space:nowrap;color:#ffd400!important;text-shadow:0 0 6px rgba(255,212,0,.45)!important;
+}
+html body .mapwrap>.rtrc.k430rb.k435hud .k430eta{
+ font-size:19.5px!important;font-weight:900!important;line-height:1.05!important;
+ display:inline;transform:none;
+ white-space:nowrap;color:#ffffff!important;text-shadow:0 0 5px rgba(255,255,255,.35)!important;
+}
+html body .mapwrap>.rtrc.k430rb.k435hud .rtv{max-width:100%;}
+html body .mapwrap>.rtrc.k430rb.k435hud .rts{
+ font-size:12px!important;max-width:92px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:0 1 auto;
+}
+html body .mapwrap>.rtrc.k430rb.k435hud>.rtx{
+ position:absolute!important;right:0!important;bottom:0!important;top:auto!important;left:auto!important;
+ transform:none!important;
+ width:54px!important;height:54px!important;
+ border-radius:50%!important;
+ border:2.5px solid #ff5a66!important;
+ background:radial-gradient(circle at 50% 35%,#5a1218,#1a0407 78%)!important;
+ color:#ff6b75!important;
+ font:900 28px/46px var(--mono)!important;
+ box-shadow:0 0 8px rgba(255,69,82,.55),0 2px 6px rgba(0,0,0,.6)!important;
+ z-index:4!important;
+ display:flex!important;align-items:center!important;justify-content:center!important;
+ padding:0!important;
+}
+@media (max-width:420px){
+ html body .mapwrap>.rtrc.k430rb.k435hud,
+ html body .mapwrap>.rtrc.k430rb.k435hud.rtmin{
+  padding:5px 52px 5px 78px!important;gap:4px!important;min-height:44px!important;
+ }
+ html body .mapwrap>.rtrc.k430rb.k435hud>.k435spd{left:0!important;bottom:0!important;top:auto!important;width:58px;height:58px}
+ html body .mapwrap>.rtrc.k430rb .k435dial,html body .mapwrap>.rtrc.k430rb .k435segs{width:58px;height:58px}
+ html body .mapwrap>.rtrc.k430rb .k435num{font-size:24px}
+ html body .mapwrap>.rtrc.k430rb .k435lim{width:28px;height:28px;right:-11px;bottom:-1px;top:auto}
+ html body .mapwrap>.rtrc.k430rb.k435hud .k430m{min-width:24px!important;height:26px!important;padding:0!important;font-size:14px!important;line-height:1!important;display:inline-flex!important;align-items:center!important;justify-content:center!important}
+ html body .mapwrap>.rtrc.k430rb.k435hud .rtv{font-size:16px!important;letter-spacing:-.04em;transform:scale(0.52,1.18);transform-origin:left center;color:#ffd400!important}
+ html body .mapwrap>.rtrc.k430rb.k435hud .k430eta{font-size:16px!important;color:#fff!important}
+ html body .mapwrap>.rtrc.k430rb.k435hud>.rtx{width:52px!important;height:52px!important;right:0!important;bottom:0!important;top:auto!important;transform:none!important}
+ html body .mapwrap>.rtrc.k430rb.k435hud .rts{max-width:54px;font-size:11px!important}
+}
+html body .mapwrap>.rtrc.k430rb.k435hud>.rtx{font-size:0!important;color:transparent!important}
+html body .mapwrap>.rtrc.k430rb.k435hud>.rtx svg.k435x{width:78%;height:78%;display:block;pointer-events:none}
+html body .mapwrap>.rtrc.k430rb.k435hud>.rtx svg.k435x path{stroke:#ff6b75;stroke-width:3.4;stroke-linecap:round;fill:none}
+</style>
+<script id="k334navhudjs">/*k334navhud (v3.34, KKMD-435): dupla keretes haladásjelző, Waze km/h, buszos sebességhatár a zöld útvonal-dobozon.*/
+(function(){
+ if(window.__k334navhud)return;window.__k334navhud=1;
+ const H={route:null,pts:null,mode:null,base:0,edges:null,shape:null,fetching:null,calls:0,prog:0,limit:null,speed:null,prevFix:null,derived:null};
+ window.__k435=H;
+
+ function chip(){return document.querySelector('.mapwrap>.rtrc')}
+ function mode(){try{return window.__k333.rtMode()}catch(_){return ''}}
+
+ function rr(x,y,w,h,r){
+  r=Math.max(0,Math.min(r,w/2,h/2));
+  return 'M'+(x+r)+','+y+'H'+(x+w-r)+'A'+r+','+r+' 0 0 1 '+(x+w)+','+(y+r)+'V'+(y+h-r)+'A'+r+','+r+' 0 0 1 '+(x+w-r)+','+(y+h)+'H'+(x+r)+'A'+r+','+r+' 0 0 1 '+x+','+(y+h-r)+'V'+(y+r)+'A'+r+','+r+' 0 0 1 '+(x+r)+','+y+'Z';
+ }
+ function drawRing(c){
+  let svg=c.querySelector(':scope>.k435ring');
+  if(!svg){
+   svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+   svg.setAttribute('class','k435ring');svg.setAttribute('aria-hidden','true');
+   c.insertBefore(svg,c.firstChild);
+  }
+  const w=Math.max(1,c.offsetWidth), h=Math.max(1,c.offsetHeight);
+  svg.setAttribute('viewBox','0 0 '+w+' '+h);
+  svg.setAttribute('width',w);svg.setAttribute('height',h);
+  const sw=1.7, gap=5;
+  const oIn=sw/2;
+  const iIn=sw+gap+sw/2;
+  const R=20;
+  const outer=rr(oIn,oIn,w-2*oIn,h-2*oIn,Math.max(2,R-oIn));
+  const inner=rr(iIn,iIn,Math.max(1,w-2*iIn),Math.max(1,h-2*iIn),Math.max(1,R-iIn));
+  const p=Math.max(0,Math.min(1,H.prog||0));
+  const cid='k435clip';
+  svg.innerHTML='<defs><clipPath id="'+cid+'"><rect x="0" y="0" width="'+(w*p).toFixed(2)+'" height="'+h+'"></rect></clipPath></defs>'
+   +'<path class="k435ch" fill-rule="evenodd" d="'+outer+' '+inner+'"></path>'
+   +'<path class="k435pf" fill-rule="evenodd" clip-path="url(#'+cid+')" d="'+outer+' '+inner+'"></path>'
+   +'<path class="k435ol" d="'+outer+'"></path>'
+   +'<path class="k435il" d="'+inner+'"></path>';
+  svg.dataset.p=p.toFixed(3);
+ }
+
+ function ensureSpd(c){
+  let s=c.querySelector(':scope>.k435spd');
+  if(s)return s;
+  s=document.createElement('div');s.className='k435spd';s.setAttribute('aria-hidden','true');
+  s.innerHTML='<div class="k435dial"><svg class="k435segs" viewBox="0 0 62 62"><circle cx="31" cy="31" r="27.2"></circle></svg><b class="k435num">--</b><small class="k435unit">km/h</small></div><div class="k435lim" hidden><span></span></div>';
+  c.appendChild(s);
+  return s;
+ }
+
+ function uncollapse(c){
+  if(!c.classList.contains('rtmin'))return;
+  c.classList.remove('rtmin');
+  c.style.left='50%';c.style.top='';c.style.right='';c.style.transform='translateX(-50%)';
+  const b=c.querySelector('.rtico');if(b)b.setAttribute('aria-expanded','true');
+ }
+
+ function hav(a,b,c,d){const R=6371000,q=Math.PI/180,dl=(c-a)*q,dn=(d-b)*q;const s=Math.sin(dl/2)**2+Math.cos(a*q)*Math.cos(c*q)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.min(1,Math.sqrt(s)))}
+
+ function enc6(pts){
+  let out='',plat=0,plon=0;
+  for(const p of pts){
+   const ila=Math.round(p[0]*1e6), ilo=Math.round(p[1]*1e6);
+   for(let d of [ila-plat, ilo-plon]){
+    d=d<0?~(d<<1):(d<<1);
+    while(d>=0x20){out+=String.fromCharCode((0x20|(d&0x1f))+63);d>>=5}
+    out+=String.fromCharCode(d+63);
+   }
+   plat=ila;plon=ilo;
+  }
+  return out;
+ }
+ function dec6(s){
+  const o=[];let i=0,la=0,lo=0;s=s||'';
+  while(i<s.length){
+   for(const k of [0,1]){
+    let b,sh=0,r=0;
+    do{b=s.charCodeAt(i++)-63;r|=(b&31)<<sh;sh+=5}while(b>=32);
+    const d=(r&1)?~(r>>1):(r>>1);
+    if(k===0)la+=d;else lo+=d;
+   }
+   o.push([la/1e6,lo/1e6]);
+  }
+  return o;
+ }
+
+ function effLimit(raw,road,inside){
+  if(raw==null||raw===''||!isFinite(+raw)||+raw<=0)return null;
+  raw=+raw;
+  if(inside===true)return Math.min(raw,50);
+  if(road==='motorway')return Math.min(raw,80);
+  return Math.min(raw,70);
+ }
+ H.effLimit=effLimit;
+
+ function nearest(pts,lat,lon){
+  const kx=111320*Math.cos(lat*Math.PI/180),ky=110540;
+  let best=Infinity,idx=0,along=0,cum=0;
+  for(let i=0;i<pts.length-1;i++){
+   const ax=(pts[i][1]-lon)*kx, ay=(pts[i][0]-lat)*ky;
+   const bx=(pts[i+1][1]-lon)*kx, by=(pts[i+1][0]-lat)*ky;
+   const dx=bx-ax, dy=by-ay, L2=dx*dx+dy*dy;
+   let t=L2?(-(ax*dx+ay*dy))/L2:0; t=t<0?0:t>1?1:t;
+   const d=Math.hypot(ax+t*dx, ay+t*dy);
+   const seg=hav(pts[i][0],pts[i][1],pts[i+1][0],pts[i+1][1]);
+   if(d<best){best=d;idx=i+(t>=0.5?1:0);along=cum+t*seg}
+   cum+=seg;
+  }
+  return {idx,off:best,along,total:cum};
+ }
+
+ function posNow(r){
+  try{
+   if(typeof gps!=='undefined'&&gps.pos&&isFinite(+gps.pos.lat)&&isFinite(+gps.pos.lon)){
+    const fresh=!gps.pos.t||Date.now()-gps.pos.t<30000;
+    if(fresh)return {lat:+gps.pos.lat,lon:+gps.pos.lon,gps:true};
+   }
+  }catch(_){}
+  if(r&&r.pts&&r.pts.length)return {lat:+r.pts[0][0],lon:+r.pts[0][1],gps:false};
+  return null;
+ }
+
+ function edgeAt(idx){
+  const E=H.edges;if(!E||!E.length)return null;
+  let hit=null;
+  for(const e of E){
+   const a=e.begin_shape_index, b=e.end_shape_index;
+   if(a==null||b==null)continue;
+   if(idx>=a&&idx<=b){hit=e;break}
+  }
+  if(!hit){
+   let bd=Infinity;
+   for(const e of E){
+    const a=+e.begin_shape_index||0, b=+e.end_shape_index||0;
+    const d=idx<a?a-idx:idx>b?idx-b:0;
+    if(d<bd){bd=d;hit=e}
+   }
+  }
+  return hit;
+ }
+
+ async function loadLimits(r){
+  if(!r||!r.pts||r.pts.length<2)return;
+  if(H.fetching===r)return;
+  H.fetching=r;H.calls++;
+  const pts=r.pts;
+  const q={encoded_polyline:enc6(pts),costing:'bus',shape_match:'walk_or_snap',filters:{attributes:['edge.speed_limit','edge.road_class','edge.begin_shape_index','edge.end_shape_index'],action:'include'}};
+  const url='https://valhalla1.openstreetmap.de/trace_attributes?json='+encodeURIComponent(JSON.stringify(q));
+  try{
+   const ac=new AbortController();const tm=setTimeout(()=>ac.abort(),12000);
+   const res=await fetch(url,{signal:ac.signal});
+   clearTimeout(tm);
+   const j=await res.json();
+   if(H.route!==r)return;
+   H.edges=Array.isArray(j&&j.edges)?j.edges:null;
+   H.shape=(j&&typeof j.shape==='string')?dec6(j.shape):null;
+   H.limitErr=null;
+  }catch(e){
+   if(H.route===r){H.edges=null;H.limitErr=String(e&&e.message||e)}
+  }finally{
+   if(H.fetching===r)H.fetching=null;
+   tick();
+  }
+ }
+
+ function noteSpeed(){
+  try{
+   const p=(typeof gps!=='undefined')?gps.pos:null;
+   if(!p||!isFinite(+p.lat))return;
+   const t=p.t||Date.now();
+   const prev=H.prevFix;
+   if(prev&&(prev.t!==t||prev.lat!==+p.lat||prev.lon!==+p.lon)){
+    const dt=(t-prev.t)/1000;
+    if(dt>0.4&&dt<20){
+     const d=hav(prev.lat,prev.lon,+p.lat,+p.lon);
+     H.derived=d/dt*3.6;
+    }
+   }
+   if(!prev||prev.t!==t||prev.lat!==+p.lat||prev.lon!==+p.lon)H.prevFix={lat:+p.lat,lon:+p.lon,t};
+  }catch(_){}
+ }
+
+ function liveSpeed(){
+  try{
+   if(typeof gpsOn==='function'&&!gpsOn()&&!(gps&&gps.pos))return null;
+   const p=(typeof gps!=='undefined')?gps.pos:null;
+   if(!p||!isFinite(+p.lat)||!isFinite(+p.lon))return null;
+   if(p.t&&Date.now()-p.t>20000)return null;
+   const sp=p.sp;
+   if(sp!=null&&sp!==''&&isFinite(+sp)&&+sp>=0)return Math.round(+sp*3.6);
+   if(H.derived!=null&&isFinite(H.derived))return Math.round(Math.max(0,H.derived));
+   return null;
+  }catch(_){return null}
+ }
+
+ function progressOf(r){
+  if(!r||!r.pts||r.pts.length<2)return 0;
+  let rem=null, total=null;
+  try{
+   if(window.__k430&&typeof window.__k430.remain==='function'){
+    const R=window.__k430.remain(r);
+    rem=R.km;
+   }
+  }catch(_){}
+  const base=H.base;
+  if(rem==null||!isFinite(rem)||!base||base<=0)return 0;
+  return Math.max(0,Math.min(1,1-rem/base));
+ }
+
+ function currentLimit(r){
+  if(!H.edges||!H.edges.length||!r||!r.pts)return null;
+  const p=posNow(r);if(!p)return null;
+  const use=(H.shape&&H.shape.length>1)?H.shape:r.pts;
+  const n=nearest(use,p.lat,p.lon);
+  const e=edgeAt(n.idx);
+  if(!e)return null;
+  const raw=e.speed_limit;
+  let inside=false;
+  try{inside=(typeof inBP==='function')&&inBP(p.lat,p.lon)===true}catch(_){}
+  const lim=effLimit(raw,e.road_class,inside);
+  H.edge=e;H.inside=inside;H.idx=n.idx;
+  return lim;
+ }
+
+ function paint(c){
+  const s=ensureSpd(c);
+  const spd=liveSpeed();
+  H.speed=spd;
+  const num=s.querySelector('.k435num');
+  const txt=spd==null?'--':String(spd);
+  if(num.textContent!==txt)num.textContent=txt;
+  const r=(typeof RTR!=='undefined'&&RTR.on)?RTR.last:null;
+  const lim=(r&&!c.classList.contains('err'))?currentLimit(r):null;
+  H.limit=lim;
+  const badge=s.querySelector('.k435lim');
+  if(lim==null){badge.hidden=true}
+  else{
+   badge.hidden=false;
+   const sp=badge.querySelector('span');
+   const lt=String(Math.round(lim));
+   if(sp.textContent!==lt)sp.textContent=lt;
+   badge.classList.toggle('d3',lt.length>=3);
+  }
+  const over=spd!=null&&lim!=null&&spd>lim;
+  s.classList.toggle('over',!!over);
+  H.prog=progressOf(r);
+  drawRing(c);
+ }
+
+ function syncRoute(r){
+  const m=mode();
+  if(!r){H.route=null;H.pts=null;H.edges=null;H.base=0;return}
+  const changed=H.route!==r||H.pts!==r.pts||H.mode!==m;
+  if(changed){
+   H.route=r;H.pts=r.pts;H.mode=m;H.edges=null;H.shape=null;
+   let base=+r.km||0;
+   try{if(window.__k430&&window.__k430.remain){const R=window.__k430.remain(r);if(R&&isFinite(R.km)&&R.km>0)base=Math.max(base,R.km)}}catch(_){}
+   H.base=base;
+   loadLimits(r);
+  }
+ }
+
+ function tick(){
+  try{
+   noteSpeed();
+   const c=chip();
+   if(!c)return;
+   c.classList.add('k435hud');
+   uncollapse(c);
+   const xb=c.querySelector(':scope>.rtx');
+   if(xb && !xb.querySelector('svg.k435x')){
+    xb.textContent='';
+    xb.insertAdjacentHTML('beforeend','<svg class="k435x" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.2 3.2 L20.8 20.8 M20.8 3.2 L3.2 20.8"/></svg>');
+   }
+   const r=(typeof RTR!=='undefined'&&RTR.on)?RTR.last:null;
+   syncRoute(r&&r.pts&&r.pts.length>1?r:null);
+   paint(c);
+  }catch(e){H.err=String(e&&e.message||e)}
+ }
+ H.tick=tick;
+ H.setProgress=function(p){H.prog=Math.max(0,Math.min(1,+p||0));const c=chip();if(c)drawRing(c);H.hold=Date.now()+1500};
+ const _tick=tick;
+ tick=function(){
+  if(H.hold&&Date.now()<H.hold){
+   try{
+    noteSpeed();
+    const c=chip();if(!c)return;
+    c.classList.add('k435hud');uncollapse(c);
+    const xb=c.querySelector(':scope>.rtx');
+    if(xb && !xb.querySelector('svg.k435x')){
+     xb.textContent='';
+     xb.insertAdjacentHTML('beforeend','<svg class="k435x" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.2 3.2 L20.8 20.8 M20.8 3.2 L3.2 20.8"/></svg>');
+    }
+    const keep=H.prog;paint(c);H.prog=keep;drawRing(c);
+   }catch(_){}
+   return;
+  }
+  _tick();
+ };
+ H.tick=tick;
+
+ let pend=0;
+ function sched(){if(pend)return;pend=1;requestAnimationFrame(()=>{pend=0;tick()})}
+ new MutationObserver(sched).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
+ if(window.ResizeObserver){try{const ro=new ResizeObserver(sched);const mw=document.querySelector('.mapwrap');if(mw)ro.observe(mw)}catch(_){}}
+ addEventListener('resize',sched);
+ setInterval(tick,500);
  sched();
 })();
 </script>
