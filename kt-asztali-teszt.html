@@ -38303,6 +38303,19 @@ html body .mapwrap .kjt[data-p^="T:V~"] .k333led .k333ledt{position:relative!imp
  }
  function k334IsPuName(name){return liora(name)}
  K334.isPuName=k334IsPuName;
+ function k252PuSame(name){
+  const n=fold(name);
+  if(!n)return false;
+  if(/autobusz-allomas|autobusz-palyaudvar|aut\.\s*all\.|aut\.?\s*pu\.?|buszpalyaudvar/.test(n))return true;
+  if(/kelenfold/.test(n)&&/vasutallomas/.test(n)&&!/ m$/.test(n))return true;
+  try{
+   if(typeof K233KA!=='undefined'){
+    const vs=Object.values(K233KA);
+    for(let i=0;i<vs.length;i++){const st=vs[i]&&vs[i].st;if(st&&fold(st)===n)return true;if(st&&n.indexOf(fold(st))>=0)return true}
+   }
+  }catch(e){}
+  return false;
+ }
  function styleLayer(g,isTermLayer,vpu,vms){
   if(!g||typeof g.eachLayer!=='function')return;
   g.eachLayer(l=>{
@@ -38321,9 +38334,19 @@ html body .mapwrap .kjt[data-p^="T:V~"] .k333led .k333ledt{position:relative!imp
    if(ic){
     const tmk=ic.querySelector&&ic.querySelector('.tmk');
     if(tmk&&(ic.classList.contains('k75vg')||term)){
-     ic.classList.toggle('k252hide',!show);
-     tmk.classList.toggle('k252pu',!!(show&&pu));
-     tmk.classList.toggle('k252st',!!(show&&!pu));
+     /*k252flick: ugyanaz a PU-szabály, mint a k252styleStops-ban — a végállomás-réteg önmagában nem PU*/
+     let nmT='';
+     try{const tt=tmk.getAttribute('title')||tmk.getAttribute('aria-label')||'';const i=tt.indexOf(':');nmT=i>=0?tt.slice(i+1).trim():tt}catch(_){}
+     if(!nmT)nmT=String(nm).replace(/<[^>]+>/g,' ');
+     const puT=k252PuSame(nmT);
+     const vg=ic.classList.contains('k75vg');
+     if(!puT&&!vg){ic.classList.remove('k252hide');tmk.classList.remove('k252pu','k252st')}
+     else{
+      const showT=puT?vpu:vms;
+      ic.classList.toggle('k252hide',!showT);
+      tmk.classList.toggle('k252pu',!!(showT&&puT));
+      tmk.classList.toggle('k252st',!!(showT&&!puT));
+     }
     }
    }
   });
@@ -38343,10 +38366,18 @@ html body .mapwrap .kjt[data-p^="T:V~"] .k333led .k333ledt{position:relative!imp
      let vg=false;
      try{const ll=l.getLatLng();if(typeof K85.vg!=='undefined')K85.vg.forEach(v=>{const x=v&&v.x;if(x&&Math.abs(+x[2]-ll.lat)<1e-5&&Math.abs(+x[3]-ll.lng)<1e-5)vg=true})}catch(_){}
      if(!vg)return;
-     const show=vpu;
-     ic.classList.toggle('k252hide',!show);
-     tmk.classList.toggle('k252pu',!!show);
-     tmk.classList.toggle('k252st',false);
+     /*k252flick: K85 közös végállomás is a k252 névszabályt követi, nem mindig PU*/
+     let nmT='';
+     try{const tt=tmk.getAttribute('title')||tmk.getAttribute('aria-label')||'';const i=tt.indexOf(':');nmT=i>=0?tt.slice(i+1).trim():tt}catch(_){}
+     const puT=k252PuSame(nmT);
+     const vgIc=ic.classList.contains('k75vg');
+     if(!puT&&!vgIc){ic.classList.remove('k252hide');tmk.classList.remove('k252pu','k252st')}
+     else{
+      const show=puT?vpu:vms;
+      ic.classList.toggle('k252hide',!show);
+      tmk.classList.toggle('k252pu',!!(show&&puT));
+      tmk.classList.toggle('k252st',!!(show&&!puT));
+     }
     });
    }
   }catch(_){}
