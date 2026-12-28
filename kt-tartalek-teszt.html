@@ -47310,7 +47310,7 @@ html body .mapwrap>.qmenu.k232w[data-k232="v"] .qdrt.k334sl .k333rtop .k24t{font
  sched();
 })();
 </script>
-<script id="k334family">/*k334family (v3.34, KKMD-428): Fejlesztői mód – „Család” élő térképréteg + „Aznapi nyomvonal” (kizárólag aktív Fejlesztői módban!).
+<script id="k334family">/*k334family (v3.34, KKMD-428 + KKMD-431): Fejlesztői mód – „Család” élő térképréteg + „Aznapi nyomvonal” + „QR meghívó” (kizárólag aktív Fejlesztői módban!).
  SZIGORÚ SZABÁLY: Nem-fejlesztői módban (kt_k313dev==='0' vagy nem fejlesztői mód) sem a UI, sem a réteg nem jelenik meg, és 0 szerverkérés megy ki.
  localStorage kulcsok: kt_family_key, kt_family_on ('1'/'0'), kt_family_tracks ('1'/'0'), kt_family_url (alap: https://185-208-226-186.sslip.io). */
 (function(){
@@ -47365,6 +47365,11 @@ function fmtHHMMSS(ms){
  const d=new Date(ms),p=n=>String(n).padStart(2,'0');
  return p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds());
 }
+function fmtMMSS(sec){
+ const s=Math.max(0,Math.floor(sec||0));
+ const m=Math.floor(s/60),r=s%60;
+ return String(m).padStart(2,'0')+':'+String(r).padStart(2,'0');
+}
 
 /* ---------- stílus ---------- */
 const css=document.createElement('style');css.id='k334famcss';
@@ -47376,7 +47381,23 @@ css.textContent=
  '#k334FamBox .k334famkrow{display:flex;align-items:center;gap:6px;margin-top:6px}'+
  '#k334FamBox input[type=text]{flex:1 1 auto;min-width:0;padding:5px 7px;border-radius:6px;border:1px solid rgba(148,163,184,.45);background:#0f172a;color:#f1f5f9;font:600 12px/1.2 monospace}'+
  '#k334FamBox .k334famst{margin-top:5px;font-size:11.5px;color:#cbd5e1;line-height:1.3}'+
+ '.k334fam-qrbtn{margin-top:6px;padding:6px 10px;border:1px solid rgba(56,189,248,.55);border-radius:7px;background:#0284c7;color:#fff;font:700 12px/1.2 system-ui,-apple-system,sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:5px}'+
+ '.k334fam-qrbtn:hover{background:#0369a1}'+
+ '.k334fam-qrbtn:disabled{opacity:.55;cursor:wait}'+
  '#k334FamViewRow{margin:6px 0 2px;padding-top:6px;border-top:1px dashed rgba(56,189,248,.35)}'+
+ '#k334FamQrModal{position:fixed;inset:0;z-index:99999;background:rgba(2,6,23,.76);display:flex;align-items:center;justify-content:center;padding:16px;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}'+
+ '#k334FamQrModal .k334qr-card{width:100%;max-width:360px;background:#1e293b;color:#f8fafc;border:1px solid rgba(56,189,248,.45);border-radius:16px;padding:18px;box-shadow:0 18px 46px rgba(0,0,0,.6);text-align:center}'+
+ '#k334FamQrModal .k334qr-title{margin:0 0 4px;font-size:18px;font-weight:800;color:#f8fafc}'+
+ '#k334FamQrModal .k334qr-sub{margin:0 0 12px;font-size:12.5px;color:#94a3b8}'+
+ '#k334FamQrModal .k334qr-box{width:248px;height:248px;margin:0 auto 12px;padding:10px;background:#ffffff;border-radius:12px;box-shadow:0 4px 16px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center}'+
+ '#k334FamQrModal .k334qr-box svg{width:100%;height:100%;display:block}'+
+ '#k334FamQrModal .k334qr-cd{display:inline-block;padding:4px 11px;border-radius:999px;background:rgba(16,185,129,.18);border:1px solid rgba(16,185,129,.45);color:#6ee7b7;font:700 13px/1.2 monospace;margin-bottom:10px}'+
+ '#k334FamQrModal .k334qr-cd.exp{background:rgba(239,68,68,.18);border-color:rgba(239,68,68,.45);color:#fca5a5}'+
+ '#k334FamQrModal .k334qr-url{font:500 11px/1.3 monospace;color:#cbd5e1;background:#0f172a;border:1px solid rgba(148,163,184,.3);border-radius:7px;padding:6px 8px;margin-bottom:12px;word-break:break-all;user-select:all}'+
+ '#k334FamQrModal .k334qr-acts{display:flex;gap:8px;justify-content:center}'+
+ '#k334FamQrModal .k334qr-acts button{flex:1 1 0;padding:9px 12px;border-radius:9px;border:0;font:700 13px/1.2 system-ui,sans-serif;cursor:pointer}'+
+ '#k334FamQrModal .k334qr-copy{background:#0284c7;color:#fff}'+
+ '#k334FamQrModal .k334qr-close{background:#334155;color:#f8fafc}'+
  '.k334fam-pin{display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-100%);pointer-events:auto}'+
  '.k334fam-card{background:rgba(15,23,42,.93);color:#f8fafc;border:2px solid #38bdf8;border-radius:9px;padding:3px 7px;white-space:nowrap;font:600 11.5px/1.25 system-ui,-apple-system,sans-serif;box-shadow:0 2px 9px rgba(0,0,0,.55)}'+
  '.k334fam-card.paused{border-color:#94a3b8;opacity:.75}'+
@@ -47389,6 +47410,7 @@ css.textContent=
 /* ---------- térképrétegek ---------- */
 let liveGrp=null,trkGrp=null,pollT=null,inFlight=false;
 let lastStat='Kikapcsolva',liveCount=0,trackCount=0;
+let qrTimer=null,qrBusy=false;
 
 function getMap(){try{return typeof focusMap!=='undefined'&&focusMap&&typeof L!=='undefined'?focusMap:null}catch(_){return null}}
 
@@ -47502,6 +47524,102 @@ function syncPolling(){
  refreshNow();
 }
 
+/* ---------- QR meghívó modál (KKMD-431) ---------- */
+function closeQrModal(){
+ if(qrTimer){clearInterval(qrTimer);qrTimer=null}
+ const m=document.getElementById('k334FamQrModal');
+ if(m&&m.parentNode)m.parentNode.removeChild(m);
+}
+
+function showQrModal(data){
+ closeQrModal();
+ if(!isDev())return;
+ const svg=String((data&&data.qr_svg)||'');
+ const joinUrl=String((data&&data.join_url)||'');
+ let remSec=Math.max(1,Number((data&&data.expires_in_sec)||900));
+
+ const ov=document.createElement('div');
+ ov.id='k334FamQrModal';
+ ov.innerHTML=
+  '<div class="k334qr-card" role="dialog" aria-label="KT Család QR meghívó">'+
+   '<div class="k334qr-title">KT Család – QR meghívó</div>'+
+   '<div class="k334qr-sub">Egyszer használható meghívó · olvasd be telefon kamerájával</div>'+
+   '<div class="k334qr-box" id="k334QrSvgBox"></div>'+
+   '<div class="k334qr-cd" id="k334QrCd">Érvényes: '+escH(fmtMMSS(remSec))+'</div>'+
+   '<div class="k334qr-url" id="k334QrUrl">'+escH(joinUrl)+'</div>'+
+   '<div class="k334qr-acts">'+
+    '<button type="button" class="k334qr-copy" id="k334QrCopy">Link másolása</button>'+
+    '<button type="button" class="k334qr-close" id="k334QrClose">Bezár</button>'+
+   '</div>'+
+  '</div>';
+
+ ov.querySelector('#k334QrSvgBox').innerHTML=svg;
+ ov.addEventListener('click',e=>{if(e.target===ov)closeQrModal()});
+ ov.querySelector('#k334QrClose').addEventListener('click',closeQrModal);
+
+ const copyBtn=ov.querySelector('#k334QrCopy');
+ copyBtn.addEventListener('click',()=>{
+  const done=()=>{copyBtn.textContent='Másolva!';setTimeout(()=>{if(copyBtn)copyBtn.textContent='Link másolása'},1800)};
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+   navigator.clipboard.writeText(joinUrl).then(done,()=>{try{const ta=document.createElement('textarea');ta.value=joinUrl;document.body.appendChild(ta);ta.select();document.execCommand('copy');document.body.removeChild(ta);done()}catch(_){}});
+  }else{
+   try{const ta=document.createElement('textarea');ta.value=joinUrl;document.body.appendChild(ta);ta.select();document.execCommand('copy');document.body.removeChild(ta);done()}catch(_){}
+  }
+ });
+
+ document.body.appendChild(ov);
+ const cdEl=ov.querySelector('#k334QrCd');
+ qrTimer=setInterval(()=>{
+  remSec=Math.max(0,remSec-1);
+  if(!document.getElementById('k334FamQrModal')){closeQrModal();return}
+  if(remSec<=0){
+   cdEl.textContent='Lejárt – kérj új QR-kódot';
+   cdEl.classList.add('exp');
+   clearInterval(qrTimer);qrTimer=null;
+  }else{
+   cdEl.textContent='Érvényes: '+fmtMMSS(remSec);
+  }
+ },1000);
+}
+
+function setQrBtnsBusy(b){
+ ['k334FamQrBtn','k334FamQrBtn2'].forEach(id=>{
+  const el=document.getElementById(id);
+  if(el)el.disabled=!!b;
+ });
+}
+
+async function openQrInvite(){
+ if(!isDev())return;
+ const key=getKey();
+ if(!key){setStat('Add meg a családi kulcsot a QR meghívóhoz!');return}
+ if(qrBusy)return;
+ qrBusy=true;
+ setQrBtnsBusy(true);
+ setStat('QR meghívó készítése…');
+ try{
+  const r=await fetch(getBaseUrl()+'/api/family/invite',{
+   method:'POST',
+   headers:{'Content-Type':'application/json','Accept':'application/json','X-Family-Key':key},
+   body:JSON.stringify({group_id:'default'}),
+   cache:'no-store'
+  });
+  if(r.status===401||r.status===403){setStat('Hibás családi kulcs (401)');return}
+  if(!r.ok){setStat('QR meghívó hiba: HTTP '+r.status);return}
+  const j=await r.json();
+  if(!j||!j.ok||!j.qr_svg){setStat('QR meghívó válasz hibás');return}
+  showQrModal(j);
+  setStat('QR meghívó elkészült ('+fmtHHMMSS(Date.now())+')');
+ }catch(_){
+  setStat('Hálózati hiba a QR meghívó készítésekor');
+ }finally{
+  qrBusy=false;
+  setQrBtnsBusy(false);
+ }
+}
+
+document.addEventListener('keydown',e=>{if(e&&e.key==='Escape')closeQrModal()});
+
 /* ---------- UI szinkron ---------- */
 function syncChecks(){
  const on=isLayerOn(),trk=isTracksOn(),key=getKey();
@@ -47529,6 +47647,7 @@ function setKey(k){
 }
 
 function removeUi(){
+ closeQrModal();
  ['k334FamBox','k334FamViewRow'].forEach(id=>{const el=document.getElementById(id);if(el&&el.parentNode)el.parentNode.removeChild(el)});
 }
 
@@ -47541,10 +47660,12 @@ function injectHud(){
   '<label for="k334FamSw"><input type="checkbox" id="k334FamSw"><span><b>Család</b> élő helyzetek (12 mp frissítés)</span></label>'+
   '<label for="k334FamTrkSw"><input type="checkbox" id="k334FamTrkSw"><span><b>Aznapi nyomvonal</b> megjelenítése</span></label>'+
   '<div class="k334famkrow"><input type="text" id="k334FamKey" autocomplete="off" spellcheck="false" placeholder="Családi kulcs…"></div>'+
+  '<div><button type="button" class="k334fam-qrbtn" id="k334FamQrBtn">QR meghívó</button></div>'+
   '<div class="k334famst" id="k334FamStat">'+escH(lastStat)+'</div>';
  hud.appendChild(box);
  box.querySelector('#k334FamSw').addEventListener('change',e=>setLayer(e.target.checked));
  box.querySelector('#k334FamTrkSw').addEventListener('change',e=>setTracks(e.target.checked));
+ box.querySelector('#k334FamQrBtn').addEventListener('click',openQrInvite);
  const ki=box.querySelector('#k334FamKey');
  ki.value=getKey();
  ki.addEventListener('change',e=>setKey(e.target.value));
@@ -47558,10 +47679,12 @@ function injectViewGrp(){
  const row=document.createElement('div');row.id='k334FamViewRow';row.className='row';
  row.innerHTML=
   '<label for="k334FamSw2"><input type="checkbox" id="k334FamSw2"><span><b>Család</b> réteg (fejlesztői)</span></label>'+
-  '<label for="k334FamTrkSw2"><input type="checkbox" id="k334FamTrkSw2"><span><b>Család – Aznapi nyomvonal</b> (fejlesztői)</span></label>';
+  '<label for="k334FamTrkSw2"><input type="checkbox" id="k334FamTrkSw2"><span><b>Család – Aznapi nyomvonal</b> (fejlesztői)</span></label>'+
+  '<div><button type="button" class="k334fam-qrbtn" id="k334FamQrBtn2">QR meghívó</button></div>';
  grp.appendChild(row);
  row.querySelector('#k334FamSw2').addEventListener('change',e=>setLayer(e.target.checked));
  row.querySelector('#k334FamTrkSw2').addEventListener('change',e=>setTracks(e.target.checked));
+ row.querySelector('#k334FamQrBtn2').addEventListener('click',openQrInvite);
  syncChecks();
 }
 
@@ -47601,6 +47724,8 @@ window.K334FAMILY={
  setTracks,
  setKey,
  refreshNow,
+ openQrInvite,
+ closeQrModal,
  _counts:()=>({live:liveCount,tracks:trackCount})
 };
 })();
