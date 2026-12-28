@@ -49071,4 +49071,162 @@ html body .fw.kv7w.k235w .navl .k334hv-ln{font-size:11px;line-height:15px;margin
  window.__k334hvvisApi={unitOf:unitOf,titleOf:titleOf,linesForGroup:linesForGroup,linesForStop:linesForStop,paintWindow:paintWindow,paintStopLabels:paintStopLabels,MXA:MXA};
 })();
 </script>
+<script id="k334mavautomegjs">/*k334mavautomeg (v3.34, 2026-12-28): MÁVBUSZ gomb bekapcsolásakor automatikusan nyíló pipálható MEGÁLLÓK ablak (HÉV + MÁV vonat, asztali + mobil)*/
+(function(){
+ if(window.__k334mavAutoMeg)return;
+ const A={armed:null,opens:0,last:null,log:[]};
+ window.__k334mavAutoMeg=A;
+
+ function note(x){try{A.log.push(Object.assign({t:Date.now()},x));if(A.log.length>40)A.log.shift()}catch(_){}}
+
+ /* A MÁVBUSZ (own) gomb: járat ablak rózsaszín gombja, vasútállomás / HÉV megálló ablak .k215bar own gombja,
+    illetve a vonat-csempe esetleges .k333tbtn own gombja. Csak K215 (vonat/HÉV) gomb, buszos KT gomb nem. */
+ function ownBtn(t){
+  if(!t||!t.closest)return null;
+  let b=t.closest('.k215bar button[data-m="own"]');
+  if(b){
+   if(b.closest('.mapwrap>.qmenu.k232w[data-k232="v"]'))return b;
+   if(b.closest('.k89pop'))return b;
+   return null;
+  }
+  b=t.closest('.mapwrap .kjt[data-p^="T:V~"] .k333tbtn[data-k333m="own"]');
+  return b||null;
+ }
+ function btnTid(b){
+  try{
+   const w=b.closest('.mapwrap>.qmenu.k232w[data-k232="v"]');
+   if(w){const st=(typeof K232!=='undefined'&&K232.vst)||null;return st&&st.tid?String(st.tid):''}
+   const bar=b.closest('.k215bar');
+   if(bar&&bar.dataset.tid)return String(bar.dataset.tid);
+   const el=b.closest('.kjt[data-p^="T:V~"]');
+   if(el&&typeof kbsVSt==='function'){const st=kbsVSt(el.dataset.p);return st&&st.tid?String(st.tid):''}
+  }catch(_){}
+  return '';
+ }
+ function ownOf(tid){
+  try{const S=K215.sel;return !!(S&&String(S.tid)===String(tid)&&S.own)}catch(_){return false}
+ }
+
+ /* pointerdown (érintés/egér) a kattintás előtt jön; a kattintás-esemény phase-e a kezelő futásakor nem 0.
+    Mindkettőt figyeljük, hogy a programozott .click() is felhasználói kattintásnak számítson, a betöltéskori visszaállítás viszont ne. */
+ function arm(e){
+  const b=ownBtn(e.target);
+  if(!b)return;
+  const tid=btnTid(b);
+  A.armed={tid,wasOwn:tid?ownOf(tid):null,at:Date.now(),type:e.type};
+ }
+ window.addEventListener('pointerdown',arm,true);
+ window.addEventListener('click',arm,true);
+
+ function userClickOnOwn(tid){
+  const a=A.armed;
+  if(a&&Date.now()-a.at<1500&&(!a.tid||a.tid===String(tid)))return a;
+  try{
+   const ev=window.event;
+   if(ev&&ev.type==='click'&&ev.eventPhase!==0&&ownBtn(ev.target))return {tid:String(tid),wasOwn:null,at:Date.now(),type:'event'};
+  }catch(_){}
+  return null;
+ }
+
+ function keyFor(tid){
+  try{
+   if(typeof K232!=='undefined'&&K232.w&&K232.w.kind==='v'&&K232.vst&&String(K232.vst.tid)===String(tid)&&K232.w.key)return K232.w.key;
+  }catch(_){}
+  let ymd='';
+  try{const S=K215.sel;if(S&&String(S.tid)===String(tid))ymd=S.ymd||''}catch(_){}
+  try{if(!ymd&&K215.R&&K215.R[tid])ymd=K215.R[tid].ymd||''}catch(_){}
+  try{if(!ymd&&typeof K232!=='undefined'&&K232.vst&&String(K232.vst.tid)===String(tid))ymd=K232.vst.ymd||''}catch(_){}
+  try{return kbsVKey(tid,ymd)}catch(_){return 'T:V~'+tid+'~'+ymd}
+ }
+
+ /* A MEGÁLLÓK panel a K232.J gyorsítótárból olvassa a vonat/HÉV megállókat; ha a járat ablak nem volt nyitva,
+    a K215 által már betöltött menetet tesszük oda, hogy ne maradjon „betöltése…” állapotban. */
+ function seedTrip(tid,key){
+  try{
+   if(typeof K232==='undefined'||!K232.J)return;
+   const c=K232.J[key];
+   if(c&&c.j&&Array.isArray(c.j.stops)&&c.j.stops.length)return;
+   const S=K215.sel;
+   if(K215.J&&Array.isArray(K215.J.stops)&&K215.J.stops.length&&S&&String(S.tid)===String(tid))K232.J[key]={j:K215.J};
+  }catch(_){}
+ }
+
+ function ctxFor(tid,key){
+  try{
+   const w=document.querySelector('.mapwrap>.qmenu.k232w[data-k232="v"]');
+   if(w&&typeof K232!=='undefined'&&K232.vst&&String(K232.vst.tid)===String(tid)&&typeof k239Ctx==='function'){
+    const S=k239Ctx(w);
+    if(S){if(!S.key)S.key=key;return S}
+   }
+  }catch(_){}
+  const R=(typeof K215!=='undefined'&&K215.R&&K215.R[tid])||{};
+  const sel=(typeof K215!=='undefined'&&K215.sel&&String(K215.sel.tid)===String(tid))?K215.sel:{};
+  let vst=null;
+  try{if(typeof K232!=='undefined'&&K232.vst&&String(K232.vst.tid)===String(tid))vst=K232.vst}catch(_){}
+  const st=vst||{tid:tid,ymd:sel.ymd||R.ymd||'',lbl:sel.lab||R.lab||'',to:sel.dir||R.dir||'',from:R.from||''};
+  return {mav:st,key:key,src:'mav',ln:st.lbl||'',dest:st.to||sel.dir||R.dir||'',from:{id:'',n:st.from||R.from||''},dep:0,tid:tid,blk:'',deps:(typeof K239!=='undefined'&&K239.vdeps)||[]};
+ }
+
+ function megOpen(){
+  try{
+   if(typeof K239==='undefined'||K239.k!=='meg'||!document.body.classList.contains('k239st'))return false;
+   const s=document.getElementById('tab-k239');
+   return !!(s&&!s.classList.contains('hidden'));
+  }catch(_){return false}
+ }
+ function megTid(){
+  try{const S=K239.S;if(!S)return '';return String((S.mav&&S.mav.tid)||S.tid||'')}catch(_){return ''}
+ }
+
+ function openMeg(tid){
+  tid=String(tid);
+  if(megOpen()&&megTid()===tid){note({skip:'already',tid});return false}
+  const key=keyFor(tid);
+  seedTrip(tid,key);
+  const S=ctxFor(tid,key);
+  if(!S||typeof k239Five!=='function')return false;
+  const ok=k239Five('meg',S);
+  A.opens++;A.last={tid,key,ok:!!ok,at:Date.now()};
+  note({open:tid,key,ok:!!ok});
+  /* ha a megállók még töltődnek, a panel frissítése, amint megvannak */
+  let n=0;
+  const iv=setInterval(()=>{
+   n++;
+   try{
+    if(!megOpen()||megTid()!==tid){clearInterval(iv);return}
+    seedTrip(tid,key);
+    const c=K232.J&&K232.J[key];
+    if(c&&c.j&&K239.S&&K239.S.stops==null)k239Panel();
+    if((c&&c.j&&K239.S&&K239.S.stops)||n>40)clearInterval(iv);
+   }catch(_){clearInterval(iv)}
+  },150);
+  return !!ok;
+ }
+ A.openMeg=openMeg;
+
+ if(typeof k215Choose==='function'){
+  const orig=k215Choose;
+  k215Choose=async function(tid,m){
+   let want=false;
+   if(m==='own'&&tid){
+    const a=userClickOnOwn(tid);
+    if(a){
+     const before=ownOf(tid);
+     want=!before;
+     A.armed=null;
+     note({call:String(tid),before,want,via:a.type});
+    }
+   }
+   const r=await orig.apply(this,arguments);
+   if(want){
+    try{
+     if(ownOf(tid))openMeg(tid);
+     else note({noopen:String(tid),why:'own off after'});
+    }catch(e){note({err:String(e&&e.message||e)})}
+   }
+   return r;
+  };
+ }
+})();
+</script>
 </body></html>
