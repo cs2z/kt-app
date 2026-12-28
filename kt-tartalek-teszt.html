@@ -48340,49 +48340,6 @@ html body .mapwrap>.fw.kv7w.k235w .kv7b .k89pop .k334hev-dock>.navrow{
 html body .mapwrap>.fw.kv7w.k235w .kv7b .k89pop .k334hev-dock>.k215bar{
   padding:2px 0 0!important;margin:0!important;
 }
-.k334hev-sec{
-  display:flex;flex-direction:column;gap:4px;
-}
-.k334hev-btns{
-  display:flex;gap:6px;align-items:center;flex-wrap:wrap;
-}
-.k334hev-btn{
-  flex:1 1 auto;min-height:30px;padding:4px 8px;border-radius:8px;
-  border:1.5px solid rgba(62,230,164,.62);
-  background:rgba(62,230,164,.10);color:#d7fff0;
-  font:800 11.5px/1.15 var(--mono);letter-spacing:.01em;
-  cursor:pointer;white-space:nowrap;touch-action:manipulation;
-  transition:background .15s,border-color .15s,box-shadow .15s;
-}
-.k334hev-btn:hover{background:rgba(62,230,164,.22);border-color:#5cf0b8}
-.k334hev-btn.on{
-  background:rgba(62,230,164,.28);border-color:#5cf0b8;color:#fff;
-  box-shadow:0 0 8px rgba(62,230,164,.55);
-}
-.k334hev-btn[data-hev-act="to"]{
-  border-color:rgba(255,159,26,.65);background:rgba(255,159,26,.10);color:#ffe4be;
-}
-.k334hev-btn[data-hev-act="to"]:hover{background:rgba(255,159,26,.22);border-color:#ffb547}
-.k334hev-btn[data-hev-act="to"].on{
-  background:rgba(255,159,26,.28);border-color:#ffb547;color:#fff;
-  box-shadow:0 0 8px rgba(255,159,26,.55);
-}
-.k334hev-chip{
-  display:flex;align-items:center;justify-content:space-between;gap:6px;
-  padding:3px 7px;border-radius:7px;
-  background:rgba(12,38,32,.92);border:1px solid rgba(62,230,164,.45);
-  font:700 11px/1.25 var(--mono);color:#c7ffea;
-}
-.k334hev-chip .k334hev-txt{
-  min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
-}
-.k334hev-chip .k334hev-clr{
-  flex:0 0 auto;width:22px;height:22px;padding:0;border-radius:6px;
-  border:1px solid rgba(255,110,110,.55);background:rgba(255,80,80,.15);
-  color:#ffb4b4;font:900 11px/1 var(--mono);cursor:pointer;
-  display:inline-flex;align-items:center;justify-content:center;
-}
-.k334hev-chip .k334hev-clr:hover{background:rgba(255,80,80,.32);color:#fff}
 html body .fw.kv7w.k235w .k89pop .k89row .k333ln{
   background:linear-gradient(#5cf0b8,#17b87c)!important;color:#00140c!important;
   border:1px solid #b8ffe3!important;box-shadow:0 0 8px rgba(62,230,164,.45)!important;
@@ -48558,23 +48515,6 @@ html body .fw.kv7w.k235w .k89pop .kv7r.past>.k333ln{
  }
 
  /* ---------- 3) HÉV ablak (k235w): Pótlás kezdete/vége + K215 gombsáv ---------- */
- function secHtml(g){
-  const curNm=g&&g.nm?nmNorm(g.nm):'';
-  const fOn=!!(H.from&&curNm&&nmNorm(H.from.nm)===curNm);
-  const tOn=!!(H.to&&curNm&&nmNorm(H.to.nm)===curNm);
-  let chip='';
-  if(H.from||H.to){
-   const txt=H.from&&H.to?(H.from.nm+' → '+H.to.nm):(H.from?('Kezdete: '+H.from.nm):('Vége: '+H.to.nm));
-   chip='<div class="k334hev-chip"><span class="k334hev-txt" title="'+esc(txt)+'">'+esc(txt)+'</span>'+
-    '<button type="button" class="k334hev-clr" data-hev-act="clr" aria-label="HÉV pótlási szakasz törlése" title="Szakasz törlése">✕</button></div>';
-  }
-  return '<div class="k334hev-sec">'+chip+
-   '<div class="k334hev-btns">'+
-    '<button type="button" class="k334hev-btn'+(fOn?' on':'')+'" data-hev-act="from" aria-pressed="'+(fOn?'true':'false')+'">Pótlás kezdete</button>'+
-    '<button type="button" class="k334hev-btn'+(tOn?' on':'')+'" data-hev-act="to" aria-pressed="'+(tOn?'true':'false')+'">Pótlás vége</button>'+
-   '</div></div>';
- }
-
  function ensureHevDock(root,g){
   if(!root)return;
   const pop=root.classList&&root.classList.contains('k89pop')?root:root.querySelector('.k89pop');
@@ -48587,11 +48527,7 @@ html body .fw.kv7w.k235w .k89pop .kv7r.past>.k333ln{
   }
   const bar=pop.querySelector('.k215bar');
   if(bar&&bar.parentNode!==dock)dock.prepend(bar);
-  const oldSec=dock.querySelector('.k334hev-sec');
-  const tmp=document.createElement('template');
-  tmp.innerHTML=secHtml(g||(typeof K235!=='undefined'?K235.g:null));
-  const newSec=tmp.content.firstElementChild;
-  if(oldSec)oldSec.replaceWith(newSec);else dock.appendChild(newSec);
+  dock.querySelectorAll('.k334hev-sec,.k334hev-chip,.k334hev-btns,.k334hev-segrow,[data-hev-act]').forEach(x=>x.remove());
   const nav=pop.querySelector(':scope>.navrow');
   if(nav)dock.appendChild(nav);
  }
@@ -48866,6 +48802,273 @@ html body .fw.kv7w.k235w .k89pop .kv7r.past>.k333ln{
    else toast('HÉV pótlás vége: '+pick.nm);
   }
  },true);
+})();
+</script>
+<style id="k334hvviscss">
+/* k334hvvis: HÉV szerelvényszám a térképdobozban, vonalszám a megálló előtt, MXA homlok-ikon csak a HÉV megálló ablakban */
+html body .fw.kv7w.k235w .kv7ic svg.k334hv-mxa{width:22px;height:22px;display:block}
+html body .fw.kv7w.k235w .k334hv-ln{
+  display:inline-block;margin-right:5px;padding:0 5px;border-radius:4px;
+  background:linear-gradient(#5cf0b8,#17b87c);color:#00140c;
+  font:900 12px/16px var(--mono,monospace);letter-spacing:.02em;
+  border:1px solid #b8ffe3;box-shadow:0 0 6px rgba(62,230,164,.45);
+  vertical-align:1px
+}
+html body .fw.kv7w.k235w .navl .k334hv-ln{font-size:11px;line-height:15px;margin-right:4px}
+.leaflet-marker-icon.k234hv span,.leaflet-marker-icon.kbhvm span{white-space:nowrap}
+</style>
+<script id="k334hvvisjs">
+/* k334hvvis (v3.34, 2026-12-28): HÉV szerelvényszám + vonalszám a megálló előtt + zöld-fehér-zöld MXA ikon */
+(function(){
+ if(window.__k334hvvis)return; window.__k334hvvis=1;
+
+ const MXA='<svg class="k334hv-mxa" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">'
+  +'<path d="M7.4 3.15 12 1.15 16.6 3.15" fill="none" stroke="#d5e3db" stroke-width=".85" stroke-linecap="round" stroke-linejoin="round"/>'
+  +'<path d="M6.6 3.2h10.8" stroke="#e7f0ea" stroke-width=".9" stroke-linecap="round"/>'
+  +'<path d="M11.35 3.2h1.3v1.15h-1.3z" fill="#c5d4cc"/>'
+  +'<path d="M4.7 6.35c0-1.85 2.15-2.55 7.3-2.55s7.3.7 7.3 2.55V11.3H4.7Z" fill="#009960"/>'
+  +'<path d="M5.15 6.1c.35-1.15 2.3-1.7 6.85-1.7s6.5.55 6.85 1.7" fill="none" stroke="#008a56" stroke-width=".55"/>'
+  +'<rect x="8.15" y="4.55" width="7.7" height="1.45" rx=".38" fill="#f7faf8"/>'
+  +'<rect x="6.15" y="6.45" width="11.7" height="4.35" rx=".55" fill="#0d1b24"/>'
+  +'<path d="M10.05 6.55v4.15M13.95 6.55v4.15" stroke="#4d6a78" stroke-width=".42"/>'
+  +'<rect x="4.7" y="11.15" width="14.6" height="5.15" fill="#f2f5f3"/>'
+  +'<circle cx="7.15" cy="13.7" r="1.42" fill="#ffffff" stroke="#cfd8d3" stroke-width=".28"/>'
+  +'<circle cx="7.15" cy="13.7" r=".72" fill="#ffe580"/>'
+  +'<circle cx="16.85" cy="13.7" r="1.42" fill="#ffffff" stroke="#cfd8d3" stroke-width=".28"/>'
+  +'<circle cx="16.85" cy="13.7" r=".72" fill="#ffe580"/>'
+  +'<path d="M9.55 13.55c.85-.7 1.7-.45 2.45.15.75-.6 1.6-.85 2.45-.15-.7.28-1.35.55-1.85 1.05-.35-.28-.7-.5-1.05-.62-.35.12-.7.34-1.05.62-.5-.5-1.15-.77-1.85-1.05Z" fill="#1b6b48"/>'
+  +'<path d="M4.7 16.3h14.6v3.15c0 1.15-1.05 1.85-2.35 1.85H7.05c-1.3 0-2.35-.7-2.35-1.85Z" fill="#007d4e"/>'
+  +'<rect x="10.55" y="18.55" width="2.9" height="2.15" rx=".32" fill="#15201c"/>'
+  +'<rect x="11.15" y="19.15" width="1.7" height=".7" rx=".15" fill="#2c3a34"/>'
+  +'</svg>';
+
+ function escH(s){return typeof esc==='function'?esc(s):String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+ function nmOf(s){try{return typeof norm==='function'?norm(s):String(s||'').toLowerCase()}catch(e){return String(s||'').toLowerCase()}}
+ function dist(a,b,c,d){try{if(typeof k235D==='function')return k235D(a,b,c,d)}catch(e){}
+  const R=6371000,t=Math.PI/180,x=(c-a)*t,y=(d-b)*t*Math.cos((a+c)/2*t);return Math.sqrt(x*x+y*y)*R}
+
+ function unitOf(v,n){
+  const lp=v&&v.licensePlate!=null?String(v.licensePlate).trim():'';
+  if(!lp)return String(n||'');
+  const parts=lp.split(/[-–—/\s]+/).map(x=>x.trim()).filter(Boolean);
+  const p0=parts[0]||'';
+  const m=p0.match(/[0-9]{2,6}/);
+  return m?m[0]:(p0||String(n||''));
+ }
+ function titleOf(v,n){
+  const lp=v&&v.licensePlate!=null?String(v.licensePlate).trim():'';
+  const line=String(n||'');
+  return lp?(line+' · '+lp):line;
+ }
+
+ function paintMarker(marker,label,title){
+  try{
+   const el=marker.getElement&&marker.getElement();
+   if(!el)return;
+   let sp=el.querySelector('span');
+   if(!sp){sp=document.createElement('span');el.appendChild(sp)}
+   if(sp.textContent!==label)sp.textContent=label;
+   sp.setAttribute('title',title);
+   el.setAttribute('title',title);
+  }catch(e){}
+ }
+
+ function matchVeh(lat,lon,list,used){
+  let best=-1,bd=1e9;
+  for(let i=0;i<list.length;i++){
+   if(used[i])continue;
+   const v=list[i].v;if(!v||!v.location)continue;
+   const d=Math.abs(+v.location.lat-lat)+Math.abs(+v.location.lon-lon);
+   if(d<bd){bd=d;best=i}
+  }
+  if(best<0||bd>1e-5)return null;
+  used[best]=1;return list[best];
+ }
+
+ function paintLayer(group,flag,items){
+  if(!group||typeof group.eachLayer!=='function')return;
+  const used={};
+  group.eachLayer(l=>{
+   if(!l||!l[flag]||typeof l.getLatLng!=='function')return;
+   const ll=l.getLatLng();
+   const hit=matchVeh(ll.lat,ll.lng,items,used);
+   if(!hit)return;
+   paintMarker(l,unitOf(hit.v,hit.n),titleOf(hit.v,hit.n));
+  });
+ }
+
+ function flatten(o){
+  const items=[];
+  Object.keys(o||{}).forEach(n=>(o[n]||[]).forEach(v=>{if(v&&v.location)items.push({n:n,v:v})}));
+  return items;
+ }
+
+ if(typeof k234HevVMk==='function'){
+  const orig=k234HevVMk;
+  k234HevVMk=function(o){
+   const r=orig.apply(this,arguments);
+   try{if(typeof K234H!=='undefined'&&K234H.L)paintLayer(K234H.L,'_k234hv',flatten(o))}catch(e){}
+   return r;
+  };
+ }
+ if(typeof kbhvVMk==='function'){
+  const origB=kbhvVMk;
+  kbhvVMk=function(n,vs){
+   const r=origB.apply(this,arguments);
+   try{
+    const items=(vs||[]).filter(v=>v&&v.location).map(v=>({n:n,v:v}));
+    if(typeof KBH!=='undefined'&&KBH.layer)paintLayer(KBH.layer,'_kbhvv',items);
+   }catch(e){}
+   return r;
+  };
+ }
+
+ function addLine(set,ln){
+  ln=String(ln||'').trim().toUpperCase();
+  if(/^H[5-9]$/.test(ln)&&set.indexOf(ln)<0)set.push(ln);
+ }
+ function linesFromStops(ids,name,lat,lon){
+  const set=[];
+  const idset={};
+  (ids||[]).forEach(id=>{if(id!=null)idset[String(id)]=1});
+  const nn=nmOf(name||'');
+  const st=(typeof K234H!=='undefined'&&K234H.st)||[];
+  st.forEach(x=>{
+   if(!x)return;
+   const byId=x.id!=null&&idset[String(x.id)];
+   const byNm=nn&&nmOf(x.n)===nn&&isFinite(+x.lat)&&isFinite(+lat)&&dist(+lat,+lon,+x.lat,+x.lon)<=300;
+   if(!byId&&!byNm)return;
+   addLine(set,x.ln);
+   try{
+    if(typeof k244HevMap==='function'){
+     const m=k244HevMap()||{};
+     (m[x.id]||[]).forEach(n=>addLine(set,n));
+    }
+   }catch(e){}
+  });
+  try{
+   if(typeof k244HevMap==='function'){
+    const m=k244HevMap()||{};
+    Object.keys(idset).forEach(id=>(m[id]||[]).forEach(n=>addLine(set,n)));
+   }
+  }catch(e){}
+  if(!set.length&&typeof K235!=='undefined'&&K235.all&&typeof K235.all.forEach==='function'){
+   K235.all.forEach(r=>{if(r)addLine(set,r.label)});
+  }
+  set.sort();
+  return set.join('/');
+ }
+ function linesForGroup(g){
+  if(!g)return '';
+  return linesFromStops(g.ids,g.nm,g.lat,g.lon);
+ }
+ function linesForStop(s){
+  if(!s)return '';
+  const set=[];
+  addLine(set,s.ln);
+  const more=linesFromStops(s.id!=null?[s.id]:[],s.n,s.lat,s.lon);
+  if(more)more.split('/').forEach(n=>addLine(set,n));
+  set.sort();
+  return set.join('/');
+ }
+ function labelWithLine(lines,name){
+  name=String(name||'');
+  if(!lines)return name;
+  if(name.indexOf(lines+' ')===0)return name;
+  return lines+' '+name;
+ }
+
+ function putPrefixed(el,lines,name){
+  if(!el)return;
+  const plain=String(name||'');
+  if(!lines){
+   if(el.textContent!==plain)el.textContent=plain;
+   return;
+  }
+  const want=lines+' '+plain;
+  if(el.textContent.replace(/\s+/g,' ').trim()===want && el.querySelector('.k334hv-ln'))return;
+  el.innerHTML='<span class="k334hv-ln">'+escH(lines)+'</span> '+escH(plain);
+ }
+
+ function paintIcon(el){
+  if(!el)return;
+  const ic=el.querySelector('.kv7ic');
+  if(!ic)return;
+  if(ic.querySelector('svg.k334hv-mxa'))return;
+  ic.innerHTML=MXA;
+ }
+
+ function paintWindow(g){
+  try{
+   const el=typeof k235Q==='function'?k235Q():document.querySelector('.fw.kv7w.k235w');
+   if(!el)return;
+   paintIcon(el);
+   const grp=g||(typeof K235!=='undefined'?K235.g:null);
+   if(!grp)return;
+   const lines=linesForGroup(grp);
+   putPrefixed(el.querySelector('.kv7n'),lines,grp.nm);
+   el.querySelectorAll('.navl').forEach(nav=>{
+    const b=nav.querySelector('b');
+    const raw=grp.nm;
+    if(!lines)return;
+    const chip='<span class="k334hv-ln">'+escH(lines)+'</span> ';
+    if(nav.querySelector('.k334hv-ln')){
+     const txt=nav.childNodes;
+     return;
+    }
+    if(b)nav.insertAdjacentHTML('afterbegin',chip);
+    else {
+     const cur=nav.textContent.trim();
+     if(cur===raw||cur.indexOf(raw)===0||!cur)nav.innerHTML=chip+escH(raw);
+     else nav.insertAdjacentHTML('afterbegin',chip);
+    }
+   });
+  }catch(e){}
+ }
+
+ function paintStopLabels(){
+  try{
+   if(typeof K234H==='undefined'||!K234H.L)return;
+   const stops=K234H.st||[];
+   K234H.L.eachLayer(l=>{
+    if(!l||typeof l.getTooltip!=='function')return;
+    const tt=l.getTooltip();
+    if(!tt)return;
+    const ll=l.getLatLng&&l.getLatLng();
+    if(!ll)return;
+    let best=null,bd=1e9;
+    stops.forEach(s=>{
+     const d=Math.abs(+s.lat-ll.lat)+Math.abs(+s.lon-ll.lng);
+     if(d<bd){bd=d;best=s}
+    });
+    if(!best||bd>1e-5)return;
+    const lines=linesForStop(best);
+    const txt=labelWithLine(lines,best.n);
+    const cur=tt.getContent&&tt.getContent();
+    if(String(cur)!==txt)l.setTooltipContent(txt);
+   });
+  }catch(e){}
+ }
+
+ if(typeof k235Show==='function'){
+  const origS=k235Show;
+  k235Show=function(g,html,keep){
+   const r=origS.apply(this,arguments);
+   paintWindow(g);
+   return r;
+  };
+ }
+ if(typeof k234HevDraw==='function'){
+  const origD=k234HevDraw;
+  k234HevDraw=async function(){
+   const r=await origD.apply(this,arguments);
+   paintStopLabels();
+   return r;
+  };
+ }
+
+ try{paintWindow()}catch(e){}
+ window.__k334hvvisApi={unitOf:unitOf,titleOf:titleOf,linesForGroup:linesForGroup,linesForStop:linesForStop,paintWindow:paintWindow,paintStopLabels:paintStopLabels,MXA:MXA};
 })();
 </script>
 </body></html>
