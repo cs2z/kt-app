@@ -47730,4 +47730,56 @@ window.K334FAMILY={
 };
 })();
 </script>
+<style id="k334turnposcss">
+/* k334turnpos (v3.34, 2026-12-28, Zoltán, KKMD-432): a kanyar-előjelző kocka (.mapwrap>.k283bar, nyíl + távolság) a térkép aljára kerül, középre,
+   közvetlenül a zöld útvonal-részletsáv (.mapwrap>.rtrc) FÖLÉ, ~7 px réssel. Ha a zöld sáv nincs (vagy rejtett), a kocka lent, középen áll.
+   Csak a helyzet változik: kinézet, pointer-events, z-index és a k283 megjelenítés/elrejtés (hidden) érintetlen. */
+html body .mapwrap>.k283bar{
+ top:auto!important;
+ bottom:var(--k432tb,calc(14px + env(safe-area-inset-bottom,0px)))!important;
+ left:50%!important;right:auto!important;
+ transform:translateX(-50%)!important;
+}
+</style>
+<script id="k334turnposjs">/*k334turnpos (v3.34, KKMD-432): a k283bar alsó eltolása a zöld sáv tényleges tetejéhez igazítva (magasság- és törésfüggetlen).*/
+(function(){
+ if(window.__k334turnpos)return;window.__k334turnpos=1;
+ const GAP=7,BASE=14;
+ function vis(e){if(!e||!e.isConnected)return false;const cs=getComputedStyle(e);if(cs.display==='none'||cs.visibility==='hidden'||+cs.opacity===0)return false;return e.getClientRects().length>0}
+ function place(){
+  try{
+   const bars=document.querySelectorAll('.mapwrap>.k283bar');
+   for(const b of bars){
+    const w=b.parentNode;if(!w)continue;
+    let bottom=null;
+    const c=w.querySelector(':scope>.rtrc');
+    if(vis(c)){
+     const wr=w.getBoundingClientRect(),cr=c.getBoundingClientRect();
+     const cs=getComputedStyle(w);const bt=parseFloat(cs.borderBottomWidth)||0;
+     /* a bottom a padding-doboz aljától számít */
+     const padBottom=wr.bottom-bt;
+     const up=padBottom-cr.top; /* a zöld sáv teteje a szülő aljától */
+     if(cr.height>0&&up>0&&cr.top<wr.bottom)bottom=Math.round((up+GAP)*10)/10;
+    }
+    if(bottom==null){
+     if(b.style.getPropertyValue('--k432tb'))b.style.removeProperty('--k432tb');
+     b.dataset.k432='base';
+    }else{
+     const v=bottom+'px';
+     if(b.style.getPropertyValue('--k432tb')!==v)b.style.setProperty('--k432tb',v);
+     b.dataset.k432='above';
+    }
+   }
+  }catch(_){}
+ }
+ window.__k432place=place;
+ let pend=0;
+ function sched(){if(pend)return;pend=1;requestAnimationFrame(()=>{pend=0;place()})}
+ new MutationObserver(sched).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class','style','hidden']});
+ if(window.ResizeObserver){try{const ro=new ResizeObserver(sched);ro.observe(document.documentElement);const mw=document.querySelector('.mapwrap');if(mw)ro.observe(mw)}catch(_){}}
+ addEventListener('resize',sched);
+ setInterval(place,250);
+ sched();
+})();
+</script>
 </body></html>
