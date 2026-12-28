@@ -45839,8 +45839,13 @@ function apply(m,why){
 }
 /* --- görgő: egy kattanás = 0,25 --- */
 const WH={acc:0,t:0,last:0};
+/* UI-elemek a térképen belül, amelyek saját görgetést/váltást kapnak: kapszula (.kctl/.krmcol), lebegő ablakok (.fw),
+   popupok (.leaflet-popup), gyorsmenük (.qmenu), Leaflet vezérlők (.leaflet-control). Buborékolási fázisban ezek
+   (disableScrollPropagation / stopPropagation) amúgy sem engedik fel a görgőt; ez csak extra biztonság. */
+const UI='.kctl,.krmcol,.fw,.leaflet-popup,.leaflet-tooltip,.qmenu,.leaflet-control';
 function onWheel(e){
   const m=S.m; if(!m||e.ctrlKey||e.metaKey)return;          /* Ctrl+görgő = böngésző-nagyítás, nem nyúlunk hozzá */
+  try{const t=e.target; const el=t&&(t.nodeType===1?t:t.parentElement); if(el&&el.closest&&el.closest(UI))return;}catch(x){}
   if(m.scrollWheelZoom&&!m.scrollWheelZoom.enabled())return;
   e.preventDefault(); e.stopPropagation(); if(e.stopImmediatePropagation)e.stopImmediatePropagation();
   let d=e.deltaY; if(e.deltaMode===1)d*=33; else if(e.deltaMode===2)d*=m.getSize().y;
@@ -45865,7 +45870,22 @@ function onWheel(e){
 function hook(m){
   if(!m||m._k334zoomstep)return;
   m._k334zoomstep=1; S.m=m;
-  m.getContainer().addEventListener('wheel',onWheel,{capture:true,passive:false});
+  /* Görgő: NEM capture fázisban kötünk (az a kapszula és a többi UI előtt elkapná a görgőt), hanem a Leaflet saját
+     scrollWheelZoom kezelőjének helyére lépünk, amely buborékolási fázisban, a térkép konténerén fut – így a kapszula és
+     minden disableScrollPropagation/stopPropagation UI pontosan úgy működik, mint korábban, és a
+     scrollWheelZoom.disable()/enable() is tiszteletben marad (letiltva a kezelő nincs bekötve). */
+  const sw=m.scrollWheelZoom;
+  if(sw&&typeof sw._onWheelScroll==='function'){
+    const was=sw.enabled();
+    if(was)sw.disable();                 /* a régi (Leaflet) kezelő eltávolítása, amíg még az van a _onWheelScroll-ban */
+    sw._k334zsOrig=sw._onWheelScroll;
+    sw._onWheelScroll=function(e){ onWheel(e); };
+    if(was)sw.enable();                  /* a Leaflet most már a mi kezelőnket köti be (buborékolás) */
+    S.mode='scrollWheelZoom';
+  }else{
+    m.getContainer().addEventListener('wheel',onWheel,{capture:false,passive:false});
+    S.mode='bubble';
+  }
   m.on('resize',()=>apply(m,'resize'));
   m.on('zoomend moveend',()=>{ if(S.min!=null)glSync(S.min); });
   apply(m,'hook');
@@ -45873,7 +45893,7 @@ function hook(m){
 function find(){ try{ if(typeof focusMap!=='undefined'&&focusMap)hook(focusMap); }catch(e){} if(S.m)apply(S.m,'tick'); }
 function boot(){ find(); setInterval(find,700); window.addEventListener('resize',()=>{ if(S.m)setTimeout(()=>apply(S.m,'winresize'),60); }); }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot); else boot();
-window.K334ZOOMSTEP={S, calc:()=>S.m?calc(S.m):null, apply:()=>S.m&&apply(S.m,'manual'), HU, SNAP, DELTA, WHEEL};
+window.K334ZOOMSTEP={S, UI, calc:()=>S.m?calc(S.m):null, apply:()=>S.m&&apply(S.m,'manual'), HU, SNAP, DELTA, WHEEL};
 })();
 </script>
 <script id="k334plateocr">
