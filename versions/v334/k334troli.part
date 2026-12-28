@@ -197,18 +197,27 @@ html body .fw.kv7w.k334tlw .k334tl-dock{
 }
 
 /* Troli csempe (CSAK T:V~troli:): piros troli ikon + nagyobb piros viszonylatszám */
-.mapwrap .kjt[data-p^="T:V~troli:"]>.kjeu.k334tl-tl{
+html body .mapwrap .kjt[data-p^="T:V~troli:"] .kjeu.k334tl-tl,
+html body .mapwrap .kjt[data-p^="T:V~troli:"].tsel .kjeu.k334tl-tl{
  display:inline-flex!important;align-items:center!important;justify-content:center!important;
  width:28px!important;height:28px!important;flex:0 0 auto!important;
+ padding:0!important;margin:0!important;
+ background:transparent!important;background-image:none!important;
+ border:0!important;box-shadow:none!important;
 }
-.mapwrap .kjt[data-p^="T:V~troli:"]>.kjeu.k334tl-tl svg{width:26px!important;height:26px!important;display:block}
-.mapwrap .kjt[data-p^="T:V~troli:"] .kjline,
-.mapwrap .kjt[data-p^="T:V~troli:"] .rt{
- font-size:18px!important;font-weight:900!important;line-height:1.05!important;
+.mapwrap .kjt[data-p^="T:V~troli:"]>.kjeu.k334tl-tl svg{width:26px!important;height:26px!important;display:block;background:transparent!important}
+html body .mapwrap .kjt[data-p^="T:V~troli:"] .k333ln,
+html body .mapwrap .kjt[data-p^="T:V~troli:"] .k333num,
+html body .mapwrap .kjt[data-p^="T:V~troli:"] .kjline,
+html body .mapwrap .kjt[data-p^="T:V~troli:"] .rt{
+ display:inline-block!important;flex:0 0 auto!important;
+ font-size:16px!important;font-weight:900!important;line-height:1.05!important;
+ padding:2px 7px!important;min-width:28px!important;text-align:center!important;
+ border-radius:6px!important;
  background:linear-gradient(180deg,#ff564c,#c91610)!important;
  color:#fff!important;
  border:1.5px solid #ffb3ae!important;
- padding:2px 8px!important;
+ box-shadow:0 0 8px rgba(255,59,48,.55)!important;
 }
 .mapwrap .kjt[data-p^="T:V~troli:"].k372mb{
  border-color:#3ee6a4!important;

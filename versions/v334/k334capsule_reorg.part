@@ -269,6 +269,7 @@
   return false;
  }
 
+ const METRO_TERMS=['Mexikói út','Vörösmarty tér','Déli pályaudvar','Örs vezér tere','Újpest-központ','Újpest központ','Kőbánya-Kispest','Kőbánya Kispest','Kelenföld vasútállomás','Keleti pályaudvar'].map(t=>nmOf(t));
  function isMetroVa(nm){
   const n=nmOf(nm);if(!n)return false;
   return METRO_TERMS.some(t=>n.indexOf(t)>=0);
@@ -337,11 +338,12 @@
 
  function filterMetroLayer(){
   try{
-   if(typeof K334MT==='undefined'||!K334MT||!K334MT.L)return;
+   const MT=window.__k334metro;
+   if(typeof MT==='undefined'||!MT||!MT.L)return;
    const f=getSubFlags('k334mt');
    const showStops=f.va||f.mh, showVeh=anyVehFlag(f);
    const rem=[];
-   K334MT.L.eachLayer(l=>{
+   MT.L.eachLayer(l=>{
     if(l._k334mtv){
      if(!showVeh){rem.push(l);return}
      const info=l._k334mtInfo||{};
@@ -359,15 +361,15 @@
      const txt=tt?(tt.getContent?String(tt.getContent()).replace(/<[^>]+>/g,' '):''):'';
      const latlng=l.getLatLng&&l.getLatLng();
      let nm=txt;
-     if(!nm&&latlng&&K334MT.stations){
-      K334MT.stations.forEach(s=>{if(!nm&&Math.abs(s.lat-latlng.lat)<1e-5&&Math.abs(s.lon-latlng.lng)<1e-5)nm=s.n});
+     if(!nm&&latlng&&MT.stations){
+      MT.stations.forEach(s=>{if(!nm&&Math.abs(s.lat-latlng.lat)<1e-5&&Math.abs(s.lon-latlng.lng)<1e-5)nm=s.n});
      }
      const va=isMetroVa(nm);
      if(va&&!f.va)rem.push(l);
      else if(!va&&!f.mh)rem.push(l);
     }
    });
-   rem.forEach(l=>{try{K334MT.L.removeLayer(l)}catch(_){}});
+   rem.forEach(l=>{try{MT.L.removeLayer(l)}catch(_){}});
   }catch(_){}
  }
 
@@ -386,7 +388,11 @@
     TR.veh=async function(){const r=await ov.apply(this,arguments);filterTramLayer();return r};
    }
   }
-  if(typeof K334MT!=='undefined'&&K334MT&&!K334MT._k334capHook){
+  if(window.__k334metro&&!window.__k334metro._k334capHook){
+   const K334MT=window.__k334metro;
+   K334MT.flags=()=>getSubFlags('k334mt');
+   K334MT.isVa=isMetroVa;
+   K334MT.filter=filterMetroLayer;
    K334MT._k334capHook=1;
    const ms=lsGet(K334MT.K);
    ensureSubInit('k334mt',ms==='a'||ms==='j'||ms==='1');
@@ -487,10 +493,10 @@
    lsSet(key,next?'1':'0');
    const nf=getSubFlags('k334mt');
    const any=anyFlag(nf);
-   if(typeof k334MtSet==='function')k334MtSet(any?'a':'r');
-   else if(typeof K334MT!=='undefined'&&K334MT){
-    lsSet(K334MT.K,any?'a':'r');
-    if(any&&K334MT.draw)K334MT.draw();
+   if(typeof window.k334MtTog==='function'){
+    window.k334MtTog(any?'a':'r');
+    filterMetroLayer();
+    if(any&&window.__k334metro&&window.__k334metro.draw)window.__k334metro.draw();
    }
    setTimeout(filterMetroLayer,60);
    setTimeout(filterMetroLayer,320);

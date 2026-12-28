@@ -566,8 +566,13 @@ body.k334mtpl .leaflet-overlay-pane path.k283ch:not(.k283chc){stroke:#b8ffe3!imp
     try{if(ev&&ev.originalEvent)L.DomEvent.stop(ev.originalEvent)}catch(_){}
     k334MtOpen(s);
    };
+   const mtFlags=typeof K334MT.flags==='function'?K334MT.flags():null;
    K334MT.stations.forEach(s=>{
     if(!b.contains([s.lat,s.lon]))return;
+    if(mtFlags){
+     const va=K334MT.isVa(s.n);
+     if(va?!mtFlags.va:!mtFlags.mh)return;
+    }
     const prim=s.lines[0]||'M2';
     const mt=metaOf(prim);
     const ttHtml=chipsHtml(s.lines,'k334mt-ttchip')+escH(s.n);
@@ -601,6 +606,7 @@ body.k334mtpl .leaflet-overlay-pane path.k283ch:not(.k283chc){stroke:#b8ffe3!imp
     h.on('click',go(s));
     K334MT.L.addLayer(h);
    });
+   if(typeof K334MT.filter==='function')K334MT.filter();
    k334MtVehStart();
   }catch(_){}
  }

@@ -60,6 +60,8 @@ TRAM = (VD / 'k334tram.part').read_text(encoding='utf-8')
 METRO = (VD / 'k334metro.part').read_text(encoding='utf-8')  # k334metro: Budapesti metróhálózat (M1–M4) + KT-zöld pótlás  # k334tram: Budapesti villamoshálózat + KT pótlás
 TROLI = (VD / 'k334troli.part').read_text(encoding='utf-8')  # k334metro: Budapesti metróhálózat (M1–M4) + KT-zöld pótlás  # k334tram: Budapesti villamoshálózat + KT pótlás
 CAPSULE_REORG = (VD / 'k334capsule_reorg.part').read_text(encoding='utf-8')  # k334metro: Budapesti metróhálózat (M1–M4) + KT-zöld pótlás  # k334tram: Budapesti villamoshálózat + KT pótlás
+MAPSTYLE = (VD / 'k334map_style.part').read_text(encoding='utf-8')
+VOLANHT = (VD / 'k334volan_ht.part').read_text(encoding='utf-8')
 FIX20 = """<script id="k20sjs">/*k20s (v3.34, 2026-12-24): 20 mp-es frissítés – újrarajzolás után a k334 kinézet azonnali visszaállítása*/
 (function(){
  try{
@@ -157,6 +159,8 @@ EDITS += [
   "setInterval(()=>{if(!document.hidden)((typeof K304!=='undefined'&&K304&&typeof K304.sync==='function')?K304.sync:k304Sync)();},1000);/*k334tileplate*/", 1),
 ]
 
+EDITS += [(" const own=m.querySelector('.qbtn.own');if(own)k60Lbl(own,'KT',('KT – '+(own.title||'').replace(/^(KT|Saját busz)\\s*–\\s*/,'')).replace(/ – $/,''));", " const own=m.querySelector('.qbtn.own');if(own){const ol=(window.__k334VolanHT&&window.__k334VolanHT(m))?'HT':'KT';k60Lbl(own,ol,(ol+' – '+(own.title||'').replace(/^(KT|HT|Saját busz)\\s*–\\s*/,'')).replace(/ – $/,''));}", 1)]
+
 # k334xtrace: a diagnosztikai napló (k180 txt, Indulási napló → Másolás) végére a × bezárás nyomkövető szekció
 EDITS += [
  ("hosszú feladat '+x[2]+' ms')/*k267-4a*/+'\\n'});\n  return o};",
@@ -170,7 +174,7 @@ def make(kind, tag):
     t = raw.decode('utf-8')
     a = f"APP_VER='v3.33 · 2026-12-23 · Fejlesztői ({tag})'"
     assert t.count(a) == 1
-    t = t.replace(a, a.replace('v3.33', 'v3.34.1'), 1)
+    t = t.replace(a, a.replace('v3.33', 'v3.34.3'), 1)
     for old, new, n in EDITS:
         assert t.count(old) == n, f'{src}: {t.count(old)} db: {old[:70]}'
         t = t.replace(old, new)
@@ -178,7 +182,7 @@ def make(kind, tag):
     assert '<script' not in t[:i]
     t = t[:i] + HEADP + t[i:]
     assert t.endswith(TAIL) and PART.endswith(TAIL)
-    return (t[:-len(TAIL)] + PART[:-len(TAIL)] + TAILP + FIX20 + MLP + OFFP + PROFP + RTRC + K320F + BFP + DSP + SUP + SMP + GLP + VUP + MBR + BLP + MRP + SHP + SCP + PSP + BWOUT + FDA + BTRAIL + FDDIR + FDSR + TSMOOTH + DEPSND + XTR + POTLO + SACC + RTRVIS + AAARROW + ZOOMSTEP + POCR + STOPLEAD + ROUTEBOX + (FAMILY_A if kind == 'asztali' else FAMILY) + TURNPOS + NAVROW + NAVHUD + HEVPOT + HEVVIS + MAVAUTO + TRAM + METRO + TROLI + CAPSULE_REORG + TAIL).encode('utf-8')
+    return (t[:-len(TAIL)] + PART[:-len(TAIL)] + TAILP + FIX20 + MLP + OFFP + PROFP + RTRC + K320F + BFP + DSP + SUP + SMP + GLP + VUP + MBR + BLP + MRP + SHP + SCP + PSP + BWOUT + FDA + BTRAIL + FDDIR + FDSR + TSMOOTH + DEPSND + XTR + POTLO + SACC + RTRVIS + AAARROW + ZOOMSTEP + POCR + STOPLEAD + ROUTEBOX + (FAMILY_A if kind == 'asztali' else FAMILY) + TURNPOS + NAVROW + NAVHUD + HEVPOT + HEVVIS + MAVAUTO + TRAM + METRO + TROLI + CAPSULE_REORG + MAPSTYLE + VOLANHT + TAIL).encode('utf-8')
 
 if __name__ == '__main__':
     same = True
