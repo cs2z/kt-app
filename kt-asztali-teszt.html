@@ -47251,6 +47251,8 @@ const K_KEY='kt_family_key';
 const K_ON='kt_family_on';
 const K_TRK='kt_family_tracks';
 const K_URL='kt_family_url';
+const K_SCALE='kt_fam_icon_scale';   /* KKMD-445: családi ikon méret (%), 50–160, alap 100 */
+const SCALE_MIN=50,SCALE_MAX=160,SCALE_STEP=5,SCALE_DEF=100;
 const DEF_URL='https://185-208-226-186.sslip.io';
 const POLL_MS=12000;
 const PALETTE=['#38bdf8','#34d399','#f472b6','#fbbf24','#a78bfa','#fb7185','#2dd4bf','#fb923c'];
@@ -47315,6 +47317,8 @@ css.textContent=
  '.k334fam-qrbtn:hover{background:#0369a1}'+
  '.k334fam-qrbtn:disabled{opacity:.55;cursor:wait}'+
  '#k334FamViewRow{margin:6px 0 2px;padding-top:6px;border-top:1px dashed rgba(56,189,248,.35)}'+
+ '#k334FamViewRow{flex-wrap:wrap}'+
+ '#k334FamViewRow>.k334fam-sizerow,#k334FamViewRow>.k334fam-acts{flex:0 0 100%;width:100%;box-sizing:border-box}'+
  '#k334FamQrModal{position:fixed;inset:0;z-index:99999;background:rgba(2,6,23,.76);display:flex;align-items:center;justify-content:center;padding:16px;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}'+
  '#k334FamQrModal .k334qr-card{width:100%;max-width:360px;background:#1e293b;color:#f8fafc;border:1px solid rgba(56,189,248,.45);border-radius:16px;padding:18px;box-shadow:0 18px 46px rgba(0,0,0,.6);text-align:center}'+
  '#k334FamQrModal .k334qr-title{margin:0 0 4px;font-size:18px;font-weight:800;color:#f8fafc}'+
@@ -47345,7 +47349,17 @@ css.textContent=
  '.k334fam-pop{display:flex;align-items:center;gap:10px;font:600 12px/1.3 system-ui,-apple-system,sans-serif;color:#0f172a}'+
  '.k334fam-pav{width:46px;height:46px;min-width:46px;border-radius:50%;border:3px solid var(--av-col,#38bdf8);background:#0f172a;color:#f8fafc;display:flex;align-items:center;justify-content:center;font:800 24px/1 system-ui,sans-serif;overflow:hidden;box-sizing:border-box;box-shadow:0 0 10px var(--av-glow,rgba(56,189,248,.55))}'+
  '.k334fam-pop b{font-size:13.5px}'+
- '.k334fam-psub{display:block;margin-top:3px;color:#cbd5e1}';
+ '.k334fam-psub{display:block;margin-top:3px;color:#cbd5e1}'+
+ '.k334fam-mk{overflow:visible}'+
+ '.k334fam-tw{transform:scale(var(--k334fam-scale,1));transform-origin:50% 100%;transition:transform .12s ease-out}'+
+ '.k334fam-acts{display:flex;flex-wrap:wrap;align-items:center;gap:6px}'+
+ '.k334fam-acts .k334fam-qrbtn{margin-top:6px}'+
+ '.k334fam-refbtn{background:#0f766e;border-color:rgba(45,212,191,.6)}'+'.k334fam-refbtn:hover{background:#115e59}'+
+ '.k334fam-sizerow{display:flex;align-items:center;gap:6px;margin-top:7px;font:600 12px/1.2 system-ui,-apple-system,sans-serif;min-width:0}'+
+ '.k334fam-sizerow .k334fam-sizelbl{flex:0 0 auto;white-space:nowrap}'+
+ '.k334fam-sizerow input[type=range]{flex:1 1 60px;min-width:50px;width:auto;margin:0;accent-color:#38bdf8;cursor:pointer}'+
+ '.k334fam-sizerow .k334fam-sizeval{flex:0 0 40px;text-align:right;font:700 12px/1.2 monospace;color:#7dd3fc}'+
+ '.k334fam-sizebtn{flex:0 0 auto;padding:4px 8px;border:1px solid rgba(148,163,184,.5);border-radius:6px;background:#334155;color:#f8fafc;font:700 11.5px/1.2 system-ui,sans-serif;cursor:pointer}';
 (document.head||document.documentElement).appendChild(css);
 
 /* ---------- térképrétegek ---------- */
@@ -47384,6 +47398,7 @@ function setStat(msg){
 /* KT Család v1.3.1–v1.3.3: fordított vízcsepp, egyedi keretszín (member.color), galéria-fotó, jelölő-dedup */
 const famMk={};          /* member_id -> L.marker (egy tag = pontosan egy jelölő) */
 const famPhoto={};       /* member_id -> {ts, url|null, p:Promise|null} */
+let famPhotoBust=0;      /* KKMD-445: kézi Frissítés után nő, így a böngésző HTTP-gyorsítótára sem ad régi fotót */
 function famHex(v){v=(typeof v==='string')?v.trim():'';return /^#[0-9a-fA-F]{6}$/.test(v)?v:''}
 function famAv(m,id){
  const raw=(typeof m.avatar==='string')?m.avatar.trim():'';
@@ -47404,7 +47419,7 @@ function famLoadPhoto(id,ts){
  if(ts<=0){delete famPhoto[id];return}
  const ent={ts:ts,url:null,p:null};famPhoto[id]=ent;
  const key=getKey();if(!key)return;
- ent.p=fetch(getBaseUrl()+'/api/family/avatar/'+encodeURIComponent(id)+'?t='+ts,{headers:{'X-Family-Key':key},cache:'force-cache'})
+ ent.p=fetch(getBaseUrl()+'/api/family/avatar/'+encodeURIComponent(id)+'?t='+ts+(famPhotoBust?('&r='+famPhotoBust):''),{headers:{'X-Family-Key':key},cache:famPhotoBust?'reload':'force-cache'})
   .then(r=>{if(!r.ok)throw 0;return r.blob()})
   .then(bl=>{
    if(famPhoto[id]!==ent)return;           /* közben újabb avatar_ts jött */
@@ -47492,6 +47507,54 @@ function renderTracks(data){
  });
 }
 
+/* ---------- KKMD-445: családi ikon méret + kézi frissítés ---------- */
+function normScale(v){
+ let n=parseInt(v,10);
+ if(!isFinite(n))return SCALE_DEF;
+ n=Math.round(n/SCALE_STEP)*SCALE_STEP;
+ return Math.max(SCALE_MIN,Math.min(SCALE_MAX,n));
+}
+function getScale(){const v=lsGet(K_SCALE);return v==null?SCALE_DEF:normScale(v)}
+function applyScale(){
+ const pct=getScale();
+ try{document.documentElement.style.setProperty('--k334fam-scale',String(pct/100))}catch(_){}
+ ['','2'].forEach(sfx=>{
+  const r=document.getElementById('k334FamSize'+sfx);
+  if(r&&Number(r.value)!==pct)r.value=String(pct);
+  const o=document.getElementById('k334FamSizeVal'+sfx);
+  if(o)o.textContent=pct+' %';
+ });
+}
+function setScale(v){
+ lsSet(K_SCALE,String(normScale(v)));
+ applyScale();   /* azonnal, minden látható családi jelölőn; a csepp alsó csúcsa a GPS-ponton marad */
+}
+function sizeRowHtml(sfx){
+ return '<div class="k334fam-sizerow"><span class="k334fam-sizelbl">Családi ikon méret</span>'+
+  '<input type="range" id="k334FamSize'+sfx+'" min="'+SCALE_MIN+'" max="'+SCALE_MAX+'" step="'+SCALE_STEP+'" value="'+getScale()+'" aria-label="Családi ikon méret">'+
+  '<span class="k334fam-sizeval" id="k334FamSizeVal'+sfx+'">'+getScale()+' %</span>'+
+  '<button type="button" class="k334fam-sizebtn" id="k334FamSizeReset'+sfx+'" title="Vissza 100 %-ra">Alap</button></div>';
+}
+function bindSizeRow(root,sfx){
+ const r=root.querySelector('#k334FamSize'+sfx);
+ if(r)r.addEventListener('input',e=>setScale(e.target.value));
+ const b=root.querySelector('#k334FamSizeReset'+sfx);
+ if(b)b.addEventListener('click',()=>setScale(SCALE_DEF));
+}
+function famDropPhotoCache(){
+ Object.keys(famPhoto).forEach(id=>{const p=famPhoto[id];if(p&&p.url){try{URL.revokeObjectURL(p.url)}catch(_){}}delete famPhoto[id]});
+ famPhotoBust=Date.now();
+ Object.keys(famMk).forEach(id=>famRedraw(id));   /* visszavont blob helyett betű/emoji, amíg az új fotó megjön */
+}
+let refreshPending=false;
+async function manualRefresh(){
+ if(!isDev())return;
+ famDropPhotoCache();
+ if(inFlight)refreshPending=true;   /* ha épp fut egy lekérés, utána azonnal újra lekér */
+ await refreshNow();
+ if(!isLayerOn())setStat('A Család réteg ki van kapcsolva');
+}
+
 async function refreshNow(){
  if(!isDev()){stopPoll();clearAll();return}
  if(!isLayerOn()){stopPoll();clearAll();setStat('Kikapcsolva');return}
@@ -47521,6 +47584,7 @@ async function refreshNow(){
   setStat('Hálózati hiba a családi szerver elérésekor');
  }finally{
   inFlight=false;
+  if(refreshPending){refreshPending=false;setTimeout(refreshNow,0)}
  }
 }
 
@@ -47667,12 +47731,15 @@ function injectHud(){
   '<label for="k334FamSw"><input type="checkbox" id="k334FamSw"><span><b>Család</b> élő helyzetek (12 mp frissítés)</span></label>'+
   '<label for="k334FamTrkSw"><input type="checkbox" id="k334FamTrkSw"><span><b>Aznapi nyomvonal</b> megjelenítése</span></label>'+
   '<div class="k334famkrow"><input type="text" id="k334FamKey" autocomplete="off" spellcheck="false" placeholder="Családi kulcs…"></div>'+
-  '<div><button type="button" class="k334fam-qrbtn" id="k334FamQrBtn">QR meghívó</button></div>'+
+  '<div class="k334fam-acts"><button type="button" class="k334fam-qrbtn" id="k334FamQrBtn">QR meghívó</button><button type="button" class="k334fam-qrbtn k334fam-refbtn" id="k334FamRefBtn" title="Pozíciók, színek és fotók azonnali frissítése">↻ Frissítés</button></div>'+
+  sizeRowHtml('')+
   '<div class="k334famst" id="k334FamStat">'+escH(lastStat)+'</div>';
  hud.appendChild(box);
  box.querySelector('#k334FamSw').addEventListener('change',e=>setLayer(e.target.checked));
  box.querySelector('#k334FamTrkSw').addEventListener('change',e=>setTracks(e.target.checked));
  box.querySelector('#k334FamQrBtn').addEventListener('click',openQrInvite);
+ box.querySelector('#k334FamRefBtn').addEventListener('click',manualRefresh);
+ bindSizeRow(box,'');
  const ki=box.querySelector('#k334FamKey');
  ki.value=getKey();
  ki.addEventListener('change',e=>setKey(e.target.value));
@@ -47687,11 +47754,15 @@ function injectViewGrp(){
  row.innerHTML=
   '<label for="k334FamSw2"><input type="checkbox" id="k334FamSw2"><span><b>Család</b> réteg (fejlesztői)</span></label>'+
   '<label for="k334FamTrkSw2"><input type="checkbox" id="k334FamTrkSw2"><span><b>Család – Aznapi nyomvonal</b> (fejlesztői)</span></label>'+
-  '<div><button type="button" class="k334fam-qrbtn" id="k334FamQrBtn2">QR meghívó</button></div>';
+  '<div class="k334fam-acts"><button type="button" class="k334fam-qrbtn" id="k334FamQrBtn2">QR meghívó</button><button type="button" class="k334fam-qrbtn k334fam-refbtn" id="k334FamRefBtn2" title="Pozíciók, színek és fotók azonnali frissítése">↻ Frissítés</button></div>'+
+  sizeRowHtml('2');
  grp.appendChild(row);
  row.querySelector('#k334FamSw2').addEventListener('change',e=>setLayer(e.target.checked));
  row.querySelector('#k334FamTrkSw2').addEventListener('change',e=>setTracks(e.target.checked));
  row.querySelector('#k334FamQrBtn2').addEventListener('click',openQrInvite);
+ row.querySelector('#k334FamRefBtn2').addEventListener('click',manualRefresh);
+ bindSizeRow(row,'2');
+ applyScale();
  syncChecks();
 }
 
@@ -47717,9 +47788,11 @@ document.addEventListener('change',e=>{
 },true);
 window.addEventListener('storage',e=>{
  if(!e||!e.key)return;
+ if(e.key===K_SCALE)applyScale();
  if(e.key==='kt_k313dev'||e.key===K_KEY||e.key===K_ON||e.key===K_TRK)syncAll();
 });
 
+applyScale();
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',syncAll);
 else syncAll();
 setTimeout(syncAll,800);
@@ -47731,6 +47804,9 @@ window.K334FAMILY={
  setTracks,
  setKey,
  refreshNow,
+ manualRefresh,
+ getScale,
+ setScale,
  openQrInvite,
  closeQrModal,
  _counts:()=>({live:liveCount,tracks:trackCount})
@@ -47826,9 +47902,9 @@ html body.kdesk .mapwrap>.rtrc.k430rb.k435hud{
  border-radius:20px!important;
  background:rgba(1,6,4,.95)!important;
  box-shadow:0 0 10px rgba(57,255,20,.28),0 4px 14px rgba(0,0,0,.55)!important;
- min-height:44px!important;
+ min-height:48px!important;
  height:auto!important;
- padding:5px 58px 5px 84px!important;
+ padding:5px 62px 5px 96px!important;
  gap:7px!important;
  align-items:center!important;
  isolation:isolate;
@@ -47837,7 +47913,7 @@ html body .mapwrap>.rtrc.k430rb.k435hud>.rtcol,
 html body .mapwrap>.rtrc.k430rb.k435hud>.rtico{display:none!important}
 html body .mapwrap>.rtrc.k430rb.k435hud.rtmin{
  width:auto!important;height:auto!important;max-width:calc(100% - 16px)!important;overflow:visible!important;
- display:flex!important;padding:5px 58px 5px 84px!important;
+ display:flex!important;padding:5px 62px 5px 96px!important;
 }
 html body .mapwrap>.rtrc.k430rb.k435hud.rtmin>*:not(.rtico):not(.rtcol){display:revert!important}
 html body .mapwrap>.rtrc.k430rb.k435hud.rtmin>.k435ring,
@@ -47848,54 +47924,71 @@ html body .mapwrap>.rtrc.k430rb.k435hud.rtmin>.k430modes{display:inline-flex!imp
 html body .mapwrap>.rtrc.k430rb>.k435ring{
  position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;overflow:visible;z-index:0;
 }
-html body .mapwrap>.rtrc.k430rb>.k435ring .k435ch{fill:#0b2410}
-html body .mapwrap>.rtrc.k430rb>.k435ring .k435pf{fill:#7dff4a}
+/* KKMD-446: 3D vízmérték üvegcső – hengeres zöld sínek, sötét üvegcsatorna, fluoreszkáló folyadék + meniszkusz buborék */
+html body .mapwrap>.rtrc.k430rb>.k435ring .k435ch{fill:url(#k446ch);fill-opacity:.92}
+html body .mapwrap>.rtrc.k430rb>.k435ring .k435pf{fill:url(#k446liq)}
 html body .mapwrap>.rtrc.k430rb>.k435ring .k435ol,
-html body .mapwrap>.rtrc.k430rb>.k435ring .k435il{fill:none;stroke:#39ff14;stroke-width:1.7}
+html body .mapwrap>.rtrc.k430rb>.k435ring .k435il{fill:none;stroke:url(#k446rail);stroke-width:2.1}
+html body .mapwrap>.rtrc.k430rb>.k435ring .k446tube{filter:drop-shadow(0 2px 3px rgba(0,0,0,.55)) drop-shadow(0 0 4px rgba(34,197,94,.35))}
+html body .mapwrap>.rtrc.k430rb>.k435ring .k446shadeO{fill:none;stroke:rgba(0,25,10,.85);stroke-width:1.1}
+html body .mapwrap>.rtrc.k430rb>.k435ring .k446shadeI{fill:none;stroke:rgba(0,25,10,.7);stroke-width:.9}
+html body .mapwrap>.rtrc.k430rb>.k435ring .k446rim{fill:none;stroke:rgba(220,255,220,.92);stroke-width:1;stroke-linecap:round}
+html body .mapwrap>.rtrc.k430rb>.k435ring .k446rim2{fill:none;stroke:rgba(255,255,255,.55);stroke-width:.7;stroke-linecap:round}
+html body .mapwrap>.rtrc.k430rb>.k435ring .k446low{fill:none;stroke:rgba(190,255,205,.5);stroke-width:.8;stroke-linecap:round}
+html body .mapwrap>.rtrc.k430rb>.k435ring .k446chhi{fill:none;stroke:rgba(200,255,210,.16);stroke-width:.8}
+html body .mapwrap>.rtrc.k430rb>.k435ring .k446sheen{fill:none;stroke:rgba(255,255,255,.75);stroke-width:1.1;stroke-linecap:round}
+html body .mapwrap>.rtrc.k430rb>.k435ring .k446sheen2{fill:none;stroke:rgba(236,255,190,.45);stroke-width:.8;stroke-linecap:round}
+html body .mapwrap>.rtrc.k430rb>.k435ring .k446liqlo{fill:none;stroke:rgba(5,46,22,.55);stroke-width:1}
+html body .mapwrap>.rtrc.k430rb>.k435ring .k435men{fill:url(#k446men);stroke:rgba(240,255,220,.8);stroke-width:.6}
+html body .mapwrap>.rtrc.k430rb>.k435ring .k435menhi{fill:rgba(255,255,255,.88)}
+html body .mapwrap>.rtrc.k430rb.err>.k435ring .k446rim,
+html body .mapwrap>.rtrc.k430rb.err>.k435ring .k446rim2,
+html body .mapwrap>.rtrc.k430rb.err>.k435ring .k446low{stroke:#ffb3b8}
 html body .mapwrap>.rtrc.k430rb.err>.k435ring .k435ol,
 html body .mapwrap>.rtrc.k430rb.err>.k435ring .k435il{stroke:#ff4552}
 
 html body .mapwrap>.rtrc.k430rb.k435hud>*:not(.k435ring):not(.k435spd):not(.rtx):not(.rtcol):not(.rtico){position:relative;z-index:1}
-html body .mapwrap>.rtrc.k430rb.k435hud>.k435spd{position:absolute!important;left:0!important;bottom:0!important;top:auto!important;right:auto!important}
+html body .mapwrap>.rtrc.k430rb.k435hud>.k435spd{position:absolute!important;left:-9px!important;bottom:-3px!important;top:auto!important;right:auto!important;width:78px!important;height:78px!important;z-index:6!important}
 
 html body .mapwrap>.rtrc.k430rb>.k435spd{
- position:absolute;left:6px;top:-24px;width:62px;height:62px;z-index:3;pointer-events:none;
+ position:absolute;left:6px;top:-24px;width:78px;height:78px;z-index:6;pointer-events:none;
 }
 html body .mapwrap>.rtrc.k430rb .k435dial{
- position:absolute;left:0;top:0;width:62px;height:62px;border-radius:50%;
- background:radial-gradient(circle at 50% 42%,#1a1f24 0%,#07090c 72%);
+ position:absolute;left:0;top:0;width:78px;height:78px;border-radius:50%;
+ background-color:#07090c;
+ background-image:radial-gradient(circle at 50% 42%,#1a1f24 0%,#07090c 72%);
  box-shadow:0 2px 8px rgba(0,0,0,.65),inset 0 0 0 2px #2a3138;
  display:flex;flex-direction:column;align-items:center;justify-content:center;
 }
-html body .mapwrap>.rtrc.k430rb .k435segs{position:absolute;inset:0;width:62px;height:62px;pointer-events:none}
+html body .mapwrap>.rtrc.k430rb .k435segs{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 html body .mapwrap>.rtrc.k430rb .k435segs circle{fill:none;stroke:#3d474f;stroke-width:3.2;stroke-dasharray:2.2 3.4;stroke-linecap:butt}
 html body .mapwrap>.rtrc.k430rb .k435spd.over .k435segs circle{stroke:#ff5555}
 html body .mapwrap>.rtrc.k430rb .k435num{
- display:block;color:#f4fff2;font:900 26px/0.9 var(--mono);letter-spacing:-.02em;
+ display:block;color:#f4fff2;font:900 33px/0.9 var(--mono);letter-spacing:-.02em;
  transform:scaleY(1.16);transform-origin:center 60%;
  text-shadow:0 1px 0 rgba(0,0,0,.6);
 }
 html body .mapwrap>.rtrc.k430rb .k435spd.over .k435num{color:#ff5555;text-shadow:0 0 6px rgba(255,85,85,.55)}
 html body .mapwrap>.rtrc.k430rb .k435unit{
- display:block;margin-top:1px;color:#c5d0c8;font:800 9px/1 var(--mono);letter-spacing:.04em;
+ display:block;margin-top:1px;color:#c5d0c8;font:800 11px/1 var(--mono);letter-spacing:.04em;
  transform:scaleY(1.12);
 }
 html body .mapwrap>.rtrc.k430rb .k435lim{
- position:absolute;right:-12px;bottom:-1px;top:auto;width:30px;height:30px;border-radius:50%;
+ position:absolute;right:-13px;bottom:0;top:auto;width:34px;height:34px;border-radius:50%;
  background:#fff;border:3.5px solid #e10600;box-sizing:border-box;
  display:flex;align-items:center;justify-content:center;
  box-shadow:0 1px 4px rgba(0,0,0,.45);
 }
 html body .mapwrap>.rtrc.k430rb .k435lim[hidden]{display:none!important}
 html body .mapwrap>.rtrc.k430rb .k435lim span{
- color:#111;font:900 13px/1 var(--mono);transform:scaleY(1.12);
+ color:#111;font:900 15px/1 var(--mono);transform:scaleY(1.12);
 }
 html body .mapwrap>.rtrc.k430rb .k435lim.d3 span{font-size:11px}
 
 html body .mapwrap>.rtrc.k430rb.k435hud .k430modes{gap:4px!important}
 html body .mapwrap>.rtrc.k430rb.k435hud .k430m{
- min-width:28px!important;height:28px!important;font-size:15px!important;line-height:1!important;border-radius:6px!important;
- display:inline-flex!important;align-items:center!important;justify-content:center!important;padding:0!important;
+ min-width:34px!important;height:26px!important;font-size:21px!important;font-weight:900!important;line-height:1!important;border-radius:6px!important;
+ display:inline-flex!important;align-items:center!important;justify-content:center!important;padding:0 3px!important;box-sizing:border-box!important;
  text-align:center!important;
 }
 html body .mapwrap>.rtrc.k430rb.k435hud .rtv{
@@ -47913,37 +48006,43 @@ html body .mapwrap>.rtrc.k430rb.k435hud .rts{
  font-size:12px!important;max-width:92px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:0 1 auto;
 }
 html body .mapwrap>.rtrc.k430rb.k435hud>.rtx{
- position:absolute!important;right:0!important;bottom:0!important;top:auto!important;left:auto!important;
+ position:absolute!important;right:-6px!important;bottom:-2px!important;top:auto!important;left:auto!important;
  transform:none!important;
  width:54px!important;height:54px!important;
  border-radius:50%!important;
- border:2.5px solid #ff5a66!important;
- background:radial-gradient(circle at 50% 35%,#5a1218,#1a0407 78%)!important;
- color:#ff6b75!important;
+ border:3px solid #ff1a1a!important;
+ background-color:#5c0505!important;
+ background-image:radial-gradient(circle at 50% 35%,#8a0a0a,#5c0505 78%)!important;
+ color:#ff2020!important;
  font:900 28px/46px var(--mono)!important;
- box-shadow:0 0 8px rgba(255,69,82,.55),0 2px 6px rgba(0,0,0,.6)!important;
- z-index:4!important;
+ box-shadow:0 0 10px rgba(255,24,24,.75),0 2px 6px rgba(0,0,0,.6)!important;
+ z-index:6!important;
  display:flex!important;align-items:center!important;justify-content:center!important;
  padding:0!important;
 }
 @media (max-width:420px){
  html body .mapwrap>.rtrc.k430rb.k435hud,
- html body .mapwrap>.rtrc.k430rb.k435hud.rtmin{
-  padding:5px 52px 5px 78px!important;gap:4px!important;min-height:44px!important;
+ html body.kdesk .mapwrap>.rtrc.k430rb.k435hud,
+ html body .mapwrap>.rtrc.k430rb.k435hud.rtmin,
+ html body.kdesk .mapwrap>.rtrc.k430rb.k435hud.rtmin{
+  padding:5px 50px 5px 78px!important;gap:3px!important;min-height:48px!important;
  }
- html body .mapwrap>.rtrc.k430rb.k435hud>.k435spd{left:0!important;bottom:0!important;top:auto!important;width:58px;height:58px}
- html body .mapwrap>.rtrc.k430rb .k435dial,html body .mapwrap>.rtrc.k430rb .k435segs{width:58px;height:58px}
- html body .mapwrap>.rtrc.k430rb .k435num{font-size:24px}
- html body .mapwrap>.rtrc.k430rb .k435lim{width:28px;height:28px;right:-11px;bottom:-1px;top:auto}
- html body .mapwrap>.rtrc.k430rb.k435hud .k430m{min-width:24px!important;height:26px!important;padding:0!important;font-size:14px!important;line-height:1!important;display:inline-flex!important;align-items:center!important;justify-content:center!important}
+ html body .mapwrap>.rtrc.k430rb.k435hud>.k435spd{left:-7px!important;bottom:-3px!important;top:auto!important;width:72px!important;height:72px!important;z-index:6!important}
+ html body .mapwrap>.rtrc.k430rb .k435dial{width:72px;height:72px}
+ html body .mapwrap>.rtrc.k430rb .k435segs{width:100%;height:100%}
+ html body .mapwrap>.rtrc.k430rb .k435num{font-size:30px}
+ html body .mapwrap>.rtrc.k430rb .k435unit{font-size:10px}
+ html body .mapwrap>.rtrc.k430rb .k435lim{width:30px;height:30px;right:-11px;bottom:0;top:auto}
+ html body .mapwrap>.rtrc.k430rb .k435lim span{font-size:13px}
+ html body .mapwrap>.rtrc.k430rb.k435hud .k430m{min-width:30px!important;height:24px!important;padding:0 3px!important;box-sizing:border-box!important;font-size:19px!important;font-weight:900!important;line-height:1!important;display:inline-flex!important;align-items:center!important;justify-content:center!important}
  html body .mapwrap>.rtrc.k430rb.k435hud .rtv{font-size:16px!important;letter-spacing:-.04em;transform:scale(0.52,1.18);transform-origin:left center;color:#ffd400!important}
  html body .mapwrap>.rtrc.k430rb.k435hud .k430eta{font-size:16px!important;color:#fff!important}
- html body .mapwrap>.rtrc.k430rb.k435hud>.rtx{width:52px!important;height:52px!important;right:0!important;bottom:0!important;top:auto!important;transform:none!important}
+ html body .mapwrap>.rtrc.k430rb.k435hud>.rtx{width:52px!important;height:52px!important;right:-5px!important;bottom:-2px!important;top:auto!important;transform:none!important}
  html body .mapwrap>.rtrc.k430rb.k435hud .rts{max-width:54px;font-size:11px!important}
 }
 html body .mapwrap>.rtrc.k430rb.k435hud>.rtx{font-size:0!important;color:transparent!important}
 html body .mapwrap>.rtrc.k430rb.k435hud>.rtx svg.k435x{width:78%;height:78%;display:block;pointer-events:none}
-html body .mapwrap>.rtrc.k430rb.k435hud>.rtx svg.k435x path{stroke:#ff6b75;stroke-width:3.4;stroke-linecap:round;fill:none}
+html body .mapwrap>.rtrc.k430rb.k435hud>.rtx svg.k435x path{stroke:#ff1e1e;stroke-width:4.2;stroke-linecap:round;fill:none}
 </style>
 <script id="k334navhudjs">/*k334navhud (v3.34, KKMD-435): dupla keretes haladásjelző, Waze km/h, buszos sebességhatár a zöld útvonal-dobozon.*/
 (function(){
@@ -47975,12 +48074,64 @@ html body .mapwrap>.rtrc.k430rb.k435hud>.rtx svg.k435x path{stroke:#ff6b75;strok
   const outer=rr(oIn,oIn,w-2*oIn,h-2*oIn,Math.max(2,R-oIn));
   const inner=rr(iIn,iIn,Math.max(1,w-2*iIn),Math.max(1,h-2*iIn),Math.max(1,R-iIn));
   const p=Math.max(0,Math.min(1,H.prog||0));
+  const pxs=w*p;
   const cid='k435clip';
-  svg.innerHTML='<defs><clipPath id="'+cid+'"><rect x="0" y="0" width="'+(w*p).toFixed(2)+'" height="'+h+'"></rect></clipPath></defs>'
+  const f=(n)=>n.toFixed(2);
+  // csatorna középvonala és a sínek belső/külső peremei
+  const mIn=sw+gap/2;                         // 4.2
+  const mid=rr(mIn,mIn,Math.max(1,w-2*mIn),Math.max(1,h-2*mIn),Math.max(1,R-mIn));
+  const hiIn=sw+0.45;                          // külső sín felső (belső oldali) fénycsíkja
+  const hi=rr(hiIn,hiIn,Math.max(1,w-2*hiIn),Math.max(1,h-2*hiIn),Math.max(1,R-hiIn));
+  const hi2In=sw+1.25;
+  const hi2=rr(hi2In,hi2In,Math.max(1,w-2*hi2In),Math.max(1,h-2*hi2In),Math.max(1,R-hi2In));
+  const loIn=sw+gap-0.35;                      // belső sín felső fénycsíkja (alsó cső teteje)
+  const lo=rr(loIn,loIn,Math.max(1,w-2*loIn),Math.max(1,h-2*loIn),Math.max(1,R-loIn));
+  const shIn=sw+1.0;                           // folyadék felső csillanása a felső csatornában
+  const sh=rr(shIn,shIn,Math.max(1,w-2*shIn),Math.max(1,h-2*shIn),Math.max(1,R-shIn));
+  const slIn=h-(iIn-sw/2)-1.0;                 // alsó csatorna felső csillanása (inset alulról)
+  const slB=iIn-sw/2+1.0;
+  const sl=rr(slB,slB,Math.max(1,w-2*slB),Math.max(1,h-2*slB),Math.max(1,R-slB));
+  const topBand=Math.max(9,Math.min(h*0.40,R+2));
+  const botY=h-Math.max(9,Math.min(h*0.40,R+2));
+  const chTop=mIn, chBot=h-mIn;
+  let men='';
+  if(p>0.012&&p<0.988){
+   const bub=(cy)=>'<ellipse class="k435men" cx="'+f(pxs)+'" cy="'+f(cy)+'" rx="3.0" ry="2.45"></ellipse>'
+    +'<ellipse class="k435menhi" cx="'+f(pxs-0.7)+'" cy="'+f(cy-0.75)+'" rx="1.1" ry="0.7"></ellipse>';
+   men='<g class="k446meng">'+bub(chTop)+bub(chBot)+'</g>';
+  }
+  svg.innerHTML='<defs>'
+   +'<clipPath id="'+cid+'"><rect x="0" y="0" width="'+f(pxs)+'" height="'+h+'"></rect></clipPath>'
+   +'<clipPath id="k446top"><rect x="0" y="0" width="'+w+'" height="'+f(topBand)+'"></rect></clipPath>'
+   +'<clipPath id="k446bot"><rect x="0" y="'+f(botY)+'" width="'+w+'" height="'+f(h-botY)+'"></rect></clipPath>'
+   +'<clipPath id="k446topc"><rect x="0" y="0" width="'+w+'" height="'+f(h/2)+'"></rect></clipPath>'
+   +'<clipPath id="k446botc"><rect x="0" y="'+f(h/2)+'" width="'+w+'" height="'+f(h/2)+'"></rect></clipPath>'
+   +'<linearGradient id="k446rail" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="'+h+'">'
+     +'<stop offset="0" stop-color="#dcffdc"/><stop offset="0.05" stop-color="#86efac"/><stop offset="0.14" stop-color="#4ade80"/>'
+     +'<stop offset="0.45" stop-color="#16a34a"/><stop offset="0.8" stop-color="#0b5a28"/><stop offset="1" stop-color="#052e16"/></linearGradient>'
+   +'<linearGradient id="k446ch" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="'+h+'">'
+     +'<stop offset="0" stop-color="#0e3a1a"/><stop offset="0.2" stop-color="#082612"/><stop offset="0.6" stop-color="#061d0e"/><stop offset="1" stop-color="#020d06"/></linearGradient>'
+   +'<linearGradient id="k446liq" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="'+h+'">'
+     +'<stop offset="0" stop-color="#eaffb0"/><stop offset="0.12" stop-color="#c6ff3a"/><stop offset="0.32" stop-color="#a3ff12"/>'
+     +'<stop offset="0.66" stop-color="#39ff14"/><stop offset="1" stop-color="#16a34a"/></linearGradient>'
+   +'<radialGradient id="k446men" cx="36%" cy="30%" r="72%">'
+     +'<stop offset="0" stop-color="#ffffff"/><stop offset="0.32" stop-color="#ecffb0"/><stop offset="0.72" stop-color="#8dff2e"/><stop offset="1" stop-color="#15803d"/></radialGradient>'
+   +'</defs>'
+   +'<g class="k446tube">'
    +'<path class="k435ch" fill-rule="evenodd" d="'+outer+' '+inner+'"></path>'
+   +'<path class="k446chhi" d="'+mid+'"></path>'
    +'<path class="k435pf" fill-rule="evenodd" clip-path="url(#'+cid+')" d="'+outer+' '+inner+'"></path>'
+   +'<path class="k446liqlo" clip-path="url(#'+cid+')" d="'+inner+'"></path>'
+   +'<g clip-path="url(#'+cid+')"><path class="k446sheen" clip-path="url(#k446top)" d="'+sh+'"></path><path class="k446sheen2" clip-path="url(#k446bot)" d="'+sl+'"></path></g>'
    +'<path class="k435ol" d="'+outer+'"></path>'
-   +'<path class="k435il" d="'+inner+'"></path>';
+   +'<path class="k435il" d="'+inner+'"></path>'
+   +'<path class="k446shadeO" clip-path="url(#k446botc)" d="'+outer+'"></path>'
+   +'<path class="k446shadeI" clip-path="url(#k446topc)" d="'+inner+'"></path>'
+   +'<path class="k446rim" clip-path="url(#k446top)" d="'+hi+'"></path>'
+   +'<path class="k446rim2" clip-path="url(#k446top)" d="'+hi2+'"></path>'
+   +'<path class="k446low" clip-path="url(#k446bot)" d="'+lo+'"></path>'
+   +men
+   +'</g>';
   svg.dataset.p=p.toFixed(3);
  }
 
