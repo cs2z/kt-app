@@ -47240,7 +47240,7 @@ html body .mapwrap>.qmenu.k232w[data-k232="v"] .qdrt.k334sl .k333rtop .k24t{font
  sched();
 })();
 </script>
-<script id="k334family">/*k334family (v3.34, KKMD-428 + KKMD-431): Fejlesztői mód – „Család” élő térképréteg + „Aznapi nyomvonal” + „QR meghívó” (kizárólag aktív Fejlesztői módban!).
+<script id="k334family">/*k334family asztali (v3.34 + KT Család v1.3.1–v1.3.3 vízcsepp/keretszín/fotó/dedup), KKMD-428 + KKMD-431): Fejlesztői mód – „Család” élő térképréteg + „Aznapi nyomvonal” + „QR meghívó” (kizárólag aktív Fejlesztői módban!).
  SZIGORÚ SZABÁLY: Nem-fejlesztői módban (kt_k313dev==='0' vagy nem fejlesztői mód) sem a UI, sem a réteg nem jelenik meg, és 0 szerverkérés megy ki.
  localStorage kulcsok: kt_family_key, kt_family_on ('1'/'0'), kt_family_tracks ('1'/'0'), kt_family_url (alap: https://185-208-226-186.sslip.io). */
 (function(){
@@ -47334,7 +47334,18 @@ css.textContent=
  '.k334fam-nm{font-weight:800;font-size:12px}'+
  '.k334fam-mt{font-size:10.5px;color:#cbd5e1;font-weight:500}'+
  '.k334fam-dot{width:11px;height:11px;border-radius:50%;background:#38bdf8;border:2px solid #fff;margin-top:2px;box-shadow:0 1px 4px rgba(0,0,0,.6)}'+
- '.k334fam-dot.paused{background:#94a3b8}';
+ '.k334fam-dot.paused{background:#94a3b8}'+
+ '.k334fam-tw{width:50px;height:64px;position:relative;cursor:pointer}'+
+ '.k334fam-tw svg{position:absolute;left:1px;top:0;width:48px;height:64px;z-index:1;overflow:visible;filter:drop-shadow(0 3px 5px rgba(0,0,0,.55));pointer-events:none}'+
+ '.k334fam-tw svg path{fill:var(--av-col,#38bdf8);stroke:rgba(15,23,42,.55);stroke-width:1.2}'+
+ '.k334fam-tw.paused svg path{fill:#94a3b8}'+
+ '.k334fam-av{position:absolute;left:8px;top:5px;width:34px;height:34px;z-index:2;border-radius:50%;background:rgba(15,23,42,.92);border:3px solid var(--av-col,#38bdf8);box-shadow:0 0 0 3px rgba(15,23,42,.45),0 0 14px var(--av-glow,rgba(56,189,248,.55)),0 4px 10px rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;font:800 21px/1 system-ui,-apple-system,sans-serif;color:#f8fafc;overflow:hidden;box-sizing:border-box}'+
+ '.k334fam-av.paused{border-color:#94a3b8;opacity:.72}'+
+ '.k334fam-av img,.k334fam-pav img{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block}'+
+ '.k334fam-pop{display:flex;align-items:center;gap:10px;font:600 12px/1.3 system-ui,-apple-system,sans-serif;color:#0f172a}'+
+ '.k334fam-pav{width:46px;height:46px;min-width:46px;border-radius:50%;border:3px solid var(--av-col,#38bdf8);background:#0f172a;color:#f8fafc;display:flex;align-items:center;justify-content:center;font:800 24px/1 system-ui,sans-serif;overflow:hidden;box-sizing:border-box;box-shadow:0 0 10px var(--av-glow,rgba(56,189,248,.55))}'+
+ '.k334fam-pop b{font-size:13.5px}'+
+ '.k334fam-psub{display:block;margin-top:3px;color:#cbd5e1}';
 (document.head||document.documentElement).appendChild(css);
 
 /* ---------- térképrétegek ---------- */
@@ -47350,6 +47361,7 @@ function clearTracks(){
 }
 function clearAll(){
  liveCount=0;trackCount=0;
+ try{famClearMarkers()}catch(_){}
  const m=getMap();
  if(liveGrp){try{liveGrp.clearLayers();if(m&&m.hasLayer(liveGrp))m.removeLayer(liveGrp)}catch(_){}}
  if(trkGrp){try{trkGrp.clearLayers();if(m&&m.hasLayer(trkGrp))m.removeLayer(trkGrp)}catch(_){}}
@@ -47369,30 +47381,95 @@ function setStat(msg){
  if(el)el.textContent=msg;
 }
 
+/* KT Család v1.3.1–v1.3.3: fordított vízcsepp, egyedi keretszín (member.color), galéria-fotó, jelölő-dedup */
+const famMk={};          /* member_id -> L.marker (egy tag = pontosan egy jelölő) */
+const famPhoto={};       /* member_id -> {ts, url|null, p:Promise|null} */
+function famHex(v){v=(typeof v==='string')?v.trim():'';return /^#[0-9a-fA-F]{6}$/.test(v)?v:''}
+function famAv(m,id){
+ const raw=(typeof m.avatar==='string')?m.avatar.trim():'';
+ let icon='',col='';
+ if(raw){const p=raw.split('|');icon=(p[0]||'').trim();col=famHex(p[1]||'')}
+ if(!icon){const nm=String(m.name||'?').trim();icon=nm?nm.charAt(0).toUpperCase():'?'}
+ const mc=famHex(m.color);if(mc)col=mc;
+ if(!col)col=colorFor(id);
+ return {icon:icon,col:col};
+}
+function famGlow(h){try{return 'rgba('+parseInt(h.slice(1,3),16)+','+parseInt(h.slice(3,5),16)+','+parseInt(h.slice(5,7),16)+',0.55)'}catch(_){return 'rgba(56,189,248,0.55)'}}
+function famPhotoUrl(id){const p=famPhoto[id];return (p&&p.url)?p.url:''}
+function famLoadPhoto(id,ts){
+ ts=Number(ts)||0;
+ const cur=famPhoto[id];
+ if(cur&&cur.ts===ts)return;
+ if(cur&&cur.url){try{URL.revokeObjectURL(cur.url)}catch(_){}}
+ if(ts<=0){delete famPhoto[id];return}
+ const ent={ts:ts,url:null,p:null};famPhoto[id]=ent;
+ const key=getKey();if(!key)return;
+ ent.p=fetch(getBaseUrl()+'/api/family/avatar/'+encodeURIComponent(id)+'?t='+ts,{headers:{'X-Family-Key':key},cache:'force-cache'})
+  .then(r=>{if(!r.ok)throw 0;return r.blob()})
+  .then(bl=>{
+   if(famPhoto[id]!==ent)return;           /* közben újabb avatar_ts jött */
+   if(!bl||!/^image\//.test(bl.type||'image/'))throw 0;
+   ent.url=URL.createObjectURL(bl);
+   famRedraw(id);
+  }).catch(()=>{});
+}
+function famInner(id,av){const u=famPhotoUrl(id);return u?'<img src="'+u+'" alt="">':escH(av.icon)}
+function famIcon(m,id){
+ const av=famAv(m,id),paused=!m.sharing,c=paused?'#94a3b8':av.col;
+ const html='<div class="k334fam-tw'+(paused?' paused':'')+'" data-pin="teardrop" data-member-id="'+escH(id)+'" style="--av-col:'+c+'">'+
+  '<svg viewBox="0 0 48 64" aria-hidden="true"><path d="M24 63 C20 52 5 43 5 24 A19 19 0 1 1 43 24 C43 43 28 52 24 63 Z"/></svg>'+
+  '<div class="k334fam-av'+(paused?' paused':'')+'" style="--av-col:'+c+';--av-glow:'+famGlow(av.col)+'">'+famInner(id,av)+'</div></div>';
+ return L.divIcon({className:'k334fam-mk',html:html,iconSize:[50,64],iconAnchor:[25,64],popupAnchor:[0,-62]});
+}
+function famPopup(m,id){
+ const av=famAv(m,id),paused=!m.sharing,c=paused?'#94a3b8':av.col;
+ const bat=(typeof m.battery==='number')?(' · 🔋'+m.battery+'%'):'';
+ const spd=(typeof m.speed==='number'&&m.speed>0.5)?(' · '+Math.round(m.speed*3.6)+' km/h'):'';
+ return '<div class="k334fam-pop" data-member-id="'+escH(id)+'"><div class="k334fam-pav" style="--av-col:'+c+';--av-glow:'+famGlow(av.col)+'">'+famInner(id,av)+'</div>'+
+  '<div><b>'+escH(m.name)+(paused?' (szünet)':'')+'</b><span class="k334fam-psub">'+escH(fmtAge(m.age_sec))+bat+spd+'</span></div></div>';
+}
+function famRedraw(id){
+ const mk=famMk[id];if(!mk||!mk._k334m)return;
+ mk.setIcon(famIcon(mk._k334m,id));
+ mk.setPopupContent(famPopup(mk._k334m,id));
+}
+function famClearMarkers(){
+ Object.keys(famMk).forEach(id=>{try{famMk[id].remove()}catch(_){}delete famMk[id]});
+ Object.keys(famPhoto).forEach(id=>{const p=famPhoto[id];if(p&&p.url){try{URL.revokeObjectURL(p.url)}catch(_){}}delete famPhoto[id]});
+}
 function renderLive(data){
  if(!isDev()||!isLayerOn()){clearAll();return}
  if(!ensureGroups())return;
- liveGrp.clearLayers();
  const members=(data&&Array.isArray(data.members))?data.members:[];
+ const seen=new Set();
  liveCount=0;
  members.forEach(m=>{
-  if(typeof m.lat!=='number'||typeof m.lon!=='number')return;
+  if(!m||typeof m.lat!=='number'||typeof m.lon!=='number')return;
   const id=String(m.member_id||m.name||'');
-  const col=colorFor(id);
-  const paused=!m.sharing;
-  const bat=(typeof m.battery==='number')?(' · 🔋'+m.battery+'%'):'';
-  const spd=(typeof m.speed==='number'&&m.speed>0.5)?(' · '+Math.round(m.speed*3.6)+' km/h'):'';
-  const html='<div class="k334fam-pin">'+
-   '<div class="k334fam-card'+(paused?' paused':'')+'" style="border-color:'+(paused?'#94a3b8':col)+'">'+
-   '<div class="k334fam-nm">'+escH(m.name)+(paused?' (szünet)':'')+'</div>'+
-   '<div class="k334fam-mt">'+escH(fmtAge(m.age_sec))+bat+spd+'</div>'+
-   '</div>'+
-   '<div class="k334fam-dot'+(paused?' paused':'')+'" style="background:'+(paused?'#94a3b8':col)+'"></div>'+
-   '</div>';
-  const ic=L.divIcon({className:'k334fam-mk',html:html,iconSize:[0,0],iconAnchor:[0,0]});
-  L.marker([m.lat,m.lon],{icon:ic,interactive:true,zIndexOffset:900}).addTo(liveGrp);
+  if(!id||seen.has(id))return;
+  seen.add(id);
+  famLoadPhoto(id,m.avatar_ts);
+  let mk=famMk[id];
+  if(mk&&!liveGrp.hasLayer(mk)){try{mk.remove()}catch(_){}delete famMk[id];mk=null}
+  if(mk){
+   mk._k334m=m;
+   mk.setLatLng([m.lat,m.lon]);
+   famRedraw(id);
+  }else{
+   mk=L.marker([m.lat,m.lon],{icon:famIcon(m,id),interactive:true,zIndexOffset:900});
+   mk._k334m=m;
+   mk.bindPopup(famPopup(m,id),{className:'k334fam-popup',closeButton:true,autoPan:true});
+   mk.addTo(liveGrp);
+   famMk[id]=mk;
+  }
   liveCount++;
  });
+ /* árva / eltávolított tagok jelölőinek és fotóinak takarítása */
+ Object.keys(famMk).forEach(id=>{if(!seen.has(id)){try{liveGrp.removeLayer(famMk[id])}catch(_){}delete famMk[id]}});
+ Object.keys(famPhoto).forEach(id=>{if(!seen.has(id)){const p=famPhoto[id];if(p&&p.url){try{URL.revokeObjectURL(p.url)}catch(_){}}delete famPhoto[id]}});
+ /* biztonsági háló: a csoportban csak a nyilvántartott jelölők maradhatnak */
+ const keep=new Set(Object.values(famMk));
+ liveGrp.eachLayer(l=>{if(!keep.has(l))liveGrp.removeLayer(l)});
 }
 
 function renderTracks(data){
