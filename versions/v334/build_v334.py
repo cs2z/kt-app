@@ -170,7 +170,7 @@ def make(kind, tag):
     t = raw.decode('utf-8')
     a = f"APP_VER='v3.33 · 2026-12-23 · Fejlesztői ({tag})'"
     assert t.count(a) == 1
-    t = t.replace(a, a.replace('v3.33', 'v3.34'), 1)
+    t = t.replace(a, a.replace('v3.33', 'v3.34.1'), 1)
     for old, new, n in EDITS:
         assert t.count(old) == n, f'{src}: {t.count(old)} db: {old[:70]}'
         t = t.replace(old, new)
