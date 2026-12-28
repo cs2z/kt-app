@@ -1,0 +1,1222 @@
+<style id="k334tlcss">
+/* k334troli (v3.34): Budapesti trolibusz hálózat (#e41f18 / #ff3b30) + KT-zöld (#3ee6a4) Központi Tartalék pótlás */
+
+/* Troli megálló pötty + kattintható infobox címke */
+.leaflet-interactive.k334tls{cursor:pointer!important}
+.leaflet-interactive.k334tlhit{cursor:pointer!important}
+.leaflet-tooltip.k334tll{
+ background:rgba(24,5,5,.94)!important;
+ color:#ff8078!important;
+ border:1.5px solid #ff3b30!important;
+ border-radius:7px!important;
+ font:900 11px/1.15 var(--mono)!important;
+ padding:2px 6px!important;
+ white-space:nowrap!important;
+ box-shadow:0 0 8px rgba(228,31,24,.45),0 2px 6px rgba(0,0,0,.75)!important;
+ pointer-events:auto!important;
+ cursor:pointer!important;
+}
+.leaflet-tooltip.k334tll.k334tll-va{
+ border-width:2px!important;
+ color:#ffd2ce!important;
+ box-shadow:0 0 11px rgba(255,59,48,.68),0 2px 7px rgba(0,0,0,.85)!important;
+}
+.leaflet-tooltip.k334tll::before{display:none!important}
+
+/* Élő trolibusz: busz-típusú forgó piros iránynyíl */
+.leaflet-marker-icon.k334tlv{
+ background:transparent!important;
+ border:0!important;
+ box-shadow:none!important;
+ pointer-events:auto;
+ display:flex!important;
+ align-items:center;
+ justify-content:center;
+ overflow:visible!important;
+}
+.leaflet-marker-icon.k334tlv .k334tl-aw{
+ display:inline-flex;
+ align-items:center;
+ justify-content:center;
+ width:var(--k334tl-as,22px);
+ height:var(--k334tl-as,22px);
+ transform-origin:50% 50%;
+ filter:drop-shadow(0 0 3px rgba(0,0,0,.92)) drop-shadow(0 0 5px rgba(255,59,48,.6));
+}
+.leaflet-marker-icon.k334tlv .k334tl-aw.k334tl-voff{opacity:.52;filter:grayscale(.45) drop-shadow(0 0 2px rgba(0,0,0,.9))}
+.leaflet-marker-icon.k334tlv .k334tl-aw.k334tl-vasp{filter:drop-shadow(0 0 4px rgba(255,190,60,.85)) drop-shadow(0 0 3px rgba(0,0,0,.92))}
+.leaflet-marker-icon.k334tlv .k334tl-arr{
+ width:100%;height:100%;display:block;overflow:visible;
+}
+
+/* Beállítások: Troli nyíl méret előnézet (piros nyíl) */
+#k334TlArrCloseRow .arrpv i,
+#k334TlArrFarRow .arrpv i{
+ background:#ff3b30!important;
+ box-shadow:0 0 6px rgba(255,59,48,.65)!important;
+}
+
+/* Troli megálló ablak (.fw.kv7w.k334tlw) – trolipiros keret, 0 sor-összecsúszás */
+html body .fw.kv7w.k334tlw{
+ border-color:#ff3b30!important;
+ box-shadow:0 12px 32px rgba(0,0,0,.85),0 0 20px rgba(228,31,24,.35)!important;
+}
+html body .fw.kv7w.k334tlw .kv7h{
+ border-bottom-color:rgba(255,59,48,.45)!important;
+ background:linear-gradient(180deg,rgba(228,31,24,.22),rgba(18,5,5,.92))!important;
+}
+html body .fw.kv7w.k334tlw .kv7ic{
+ display:inline-flex!important;align-items:center!important;justify-content:center!important;
+ width:24px!important;height:24px!important;margin-right:4px!important;vertical-align:middle!important;
+}
+html body .fw.kv7w.k334tlw .kv7ic svg{width:22px;height:22px;display:block}
+html body .fw.kv7w.k334tlw .kv7n{color:#ffd2ce!important}
+html body .fw.kv7w.k334tlw .k334tl-ln{
+ display:inline-flex;align-items:center;justify-content:center;
+ padding:1px 6px;margin-right:5px;border-radius:6px;
+ background:linear-gradient(180deg,#ff564c,#c91610);
+ color:#fff!important;
+ font:900 12px/1.15 var(--mono);
+ border:1px solid #ffb3ae;
+ box-shadow:0 0 7px rgba(228,31,24,.55);
+ vertical-align:middle;
+}
+html body .fw.kv7w.k334tlw .k89pop .k89row{
+ display:flex!important;
+ align-items:center!important;
+ gap:6px!important;
+ padding:5px 4px!important;
+ overflow:hidden!important;
+}
+html body .fw.kv7w.k334tlw .k89pop .k89row>.rt.k334tlchip{
+ background:linear-gradient(180deg,#ff564c,#c91610)!important;
+ color:#fff!important;
+ border:1px solid #ffb3ae!important;
+ box-shadow:0 0 7px rgba(228,31,24,.45)!important;
+ font-weight:900!important;
+ flex:0 0 auto!important;
+}
+html body .fw.kv7w.k334tlw .k89pop .k89row>.twd,
+html body .fw.kv7w.k334tlw .k89pop .k89row>.k89d,
+html body .fw.kv7w.k334tlw .k89pop .k89row>.k89dir{
+ flex:1 1 auto!important;
+ min-width:0!important;
+ overflow:hidden!important;
+ text-overflow:ellipsis!important;
+ white-space:nowrap!important;
+}
+html body .fw.kv7w.k334tlw .k89pop .k89row>.twt,
+html body .fw.kv7w.k334tlw .k89pop .k89row>.k89t{
+ white-space:nowrap!important;
+ text-align:right!important;
+ flex:0 0 auto!important;
+}
+html body .fw.kv7w.k334tlw .k89pop .kv7r.past>.rt.k334tlchip{
+ background:#4a5260!important;color:#c3cad4!important;border-color:#6b7380!important;box-shadow:none!important;
+}
+html body .fw.kv7w.k334tlw .k334tl-dock{
+ position:sticky;bottom:0;z-index:4;
+ background:rgba(12,4,4,.96);
+ border-top:1px solid rgba(255,59,48,.32);
+ padding:4px 0 2px;
+ display:flex;flex-direction:column;gap:4px;
+}
+
+/* KT (Központi Tartalék) ZÖLD gomb stílus troli (troli:) meneteknél */
+.k215bar[data-tid^="troli:"] .k71b.k71-own.k334tl-kt{
+ --c:#3ee6a4;--g:62,230,164;
+ width:auto!important;min-width:44px!important;height:32px!important;
+ padding:0 10px!important;border-radius:10px!important;
+ border:1.5px solid #3ee6a4!important;
+ color:#3ee6a4!important;
+ background:linear-gradient(180deg,#0b1f2d 0%,#06131c 100%)!important;
+ box-shadow:inset 0 1px 0 rgba(122,255,203,.24),0 0 9px rgba(62,230,164,.55),0 2px 6px rgba(0,0,0,.6)!important;
+}
+.k215bar[data-tid^="troli:"] .k71b.k71-own.k334tl-kt.on{
+ border-color:#88ffd2!important;
+ color:#b8ffe3!important;
+ background:linear-gradient(180deg,rgba(62,230,164,.36) 0%,rgba(12,110,74,.55) 100%)!important;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.42),0 0 15px rgba(62,230,164,.95),0 2px 6px rgba(0,0,0,.65)!important;
+}
+.k215bar[data-tid^="troli:"] .k71b.k71-own.k334tl-kt .k334tl-ktic{
+ font:900 13px/1 var(--mono,monospace);letter-spacing:.05em;color:#3ee6a4;
+ text-shadow:0 0 6px rgba(62,230,164,.65);
+}
+.k215bar[data-tid^="troli:"] .k71b.k71-own.k334tl-kt.on .k334tl-ktic{color:#c8ffea;text-shadow:0 0 8px rgba(62,230,164,.95)}
+
+/* Troli járat ablak (k232 / k372r1): teljes szélességű téglalap KT-zöld gomb */
+.mapwrap>.qmenu.k232w[data-k232="v"] .k334trip.k372r1>.k71bar.k333vbar[data-tid^="troli:"]>.k71b.k334tl-kt,
+.mapwrap>.qmenu.k232w[data-k232="v"] .k234cb .k71bar.k333vbar[data-tid^="troli:"]>.k71b.k334tl-kt{
+ --c:#3ee6a4;--g:62,230,164;
+ flex:1 1 auto!important;width:100%!important;min-width:0!important;max-width:none!important;
+ height:36px!important;padding:0 10px!important;border-radius:10px!important;overflow:hidden!important;
+ border:1.5px solid #3ee6a4!important;
+ color:#3ee6a4!important;
+ display:inline-flex!important;align-items:center!important;justify-content:center!important;
+ background:linear-gradient(180deg,#0b1f2d 0%,#06131c 100%)!important;
+ box-shadow:inset 0 1px 0 rgba(122,255,203,.24),0 0 9px rgba(62,230,164,.55),0 2px 6px rgba(0,0,0,.6)!important;
+}
+.mapwrap>.qmenu.k232w[data-k232="v"] .k334trip.k372r1>.k71bar.k333vbar[data-tid^="troli:"]>.k71b.k334tl-kt.on,
+.mapwrap>.qmenu.k232w[data-k232="v"] .k234cb .k71bar.k333vbar[data-tid^="troli:"]>.k71b.k334tl-kt.on{
+ border-color:#88ffd2!important;
+ color:#c8ffea!important;
+ background:linear-gradient(180deg,rgba(62,230,164,.36) 0%,rgba(12,110,74,.55) 100%)!important;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.42),0 0 15px rgba(62,230,164,.95),0 2px 6px rgba(0,0,0,.65)!important;
+}
+.k334tl-ktw{
+ display:inline-flex;align-items:baseline;justify-content:center;gap:5px;line-height:1;
+ color:#3ee6a4;font-family:var(--mono,monospace);letter-spacing:.04em;
+ text-shadow:0 0 6px rgba(62,230,164,.65);
+}
+.k334tl-ktw b{font:900 15px/1 var(--mono,monospace);color:inherit}
+.k334tl-ktw small{font:800 10.5px/1 system-ui,sans-serif;opacity:.92;letter-spacing:.05em;color:inherit}
+.k71b.k334tl-kt.on .k334tl-ktw{color:#c8ffea;text-shadow:0 0 8px rgba(62,230,164,.95)}
+
+/* Troli saját útvonal (kov) = trolipiros (#ff3b30) + piros keretes megállócímkék */
+.leaflet-overlay-pane path.k215l0.k334tl-ov0{stroke:#2a0404!important;stroke-width:10px!important;stroke-opacity:.92!important}
+.leaflet-overlay-pane path.k215tr.k334tl-ov{stroke:#ff3b30!important;stroke-width:5.5px!important;stroke-opacity:1!important}
+.leaflet-tooltip.k334tl-ovtt{
+ background:rgba(24,5,5,.94)!important;
+ color:#ffd2ce!important;
+ border:1.5px solid #ff3b30!important;
+ border-radius:6px!important;
+ font:800 11px/1.15 var(--mono)!important;
+ box-shadow:0 0 8px rgba(228,31,24,.45),0 2px 5px rgba(0,0,0,.75)!important;
+}
+
+/* Troli KT pótló útvonal = KT-zöld (#3ee6a4) */
+.leaflet-overlay-pane path.k215p0.k334tl-p0{stroke:#042419!important;stroke-width:11px!important;stroke-opacity:.94!important}
+.leaflet-overlay-pane path.k215pl.k334tl-pl{stroke:#3ee6a4!important;stroke-width:6px!important;stroke-opacity:1!important}
+.leaflet-tooltip.k334tl-pttt{
+ background:rgba(3,22,15,.94)!important;
+ color:#b8ffe3!important;
+ border:1.5px solid #3ee6a4!important;
+ border-radius:6px!important;
+ font:800 11px/1.15 var(--mono)!important;
+ box-shadow:0 0 8px rgba(62,230,164,.45),0 2px 5px rgba(0,0,0,.75)!important;
+}
+
+/* Troli csempe (CSAK T:V~troli:): piros troli ikon + nagyobb piros viszonylatszám */
+.mapwrap .kjt[data-p^="T:V~troli:"]>.kjeu.k334tl-tl{
+ display:inline-flex!important;align-items:center!important;justify-content:center!important;
+ width:28px!important;height:28px!important;flex:0 0 auto!important;
+}
+.mapwrap .kjt[data-p^="T:V~troli:"]>.kjeu.k334tl-tl svg{width:26px!important;height:26px!important;display:block}
+.mapwrap .kjt[data-p^="T:V~troli:"] .kjline,
+.mapwrap .kjt[data-p^="T:V~troli:"] .rt{
+ font-size:18px!important;font-weight:900!important;line-height:1.05!important;
+ background:linear-gradient(180deg,#ff564c,#c91610)!important;
+ color:#fff!important;
+ border:1.5px solid #ffb3ae!important;
+ padding:2px 8px!important;
+}
+.mapwrap .kjt[data-p^="T:V~troli:"].k372mb{
+ border-color:#3ee6a4!important;
+ box-shadow:0 0 14px rgba(62,230,164,.55)!important;
+}
+</style>
+<script id="k334tljs">
+/* k334troli (v3.34, 2026-12-28): Budapesti trolibusz hálózat (#e41f18 / #ff3b30) + KT-zöld (#3ee6a4) Központi Tartalék pótlás */
+(function(){
+ if(window.__k334tl)return;
+ window.__k334tl=1;
+
+ const TROLI_ICO='<svg class="k334tl-ico" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">'
+  +'<path d="M9 5L6 1.5M15 5L18 1.5" stroke="#ffb3ae" stroke-width="1.8" stroke-linecap="round"/>'
+  +'<line x1="4.5" y1="1.5" x2="19.5" y2="1.5" stroke="#ff8078" stroke-width="1.1" stroke-linecap="round" opacity=".8"/>'
+  +'<rect x="4" y="5" width="16" height="14" rx="3.2" fill="#e41f18" stroke="#1c0404" stroke-width="1.4"/>'
+  +'<rect x="6" y="7" width="12" height="5.5" rx="1.2" fill="#182230" stroke="#ffd2ce" stroke-width=".7"/>'
+  +'<circle cx="8" cy="15.5" r="1.4" fill="#fff4cc"/>'
+  +'<circle cx="16" cy="15.5" r="1.4" fill="#fff4cc"/>'
+  +'<rect x="6.5" y="19" width="2.8" height="2.4" rx=".8" fill="#111"/>'
+  +'<rect x="14.7" y="19" width="2.8" height="2.4" rx=".8" fill="#111"/>'
+  +'</svg>';
+ const KT_WORD_HTML='<span class="k334tl-ktw"><b>KT</b><small>PÓTLÁS</small></span>';
+ const KT_SHORT_HTML='<span class="k334tl-ktic">KT</span>';
+
+ const K334TL={
+  K_VA:'k334tl_va',
+  K_MH:'k334tl_mh',
+  K_VON:'k334tl_von',
+  K_VASP:'k334tl_vasp',
+  K_VOFF:'k334tl_voff',
+  L:null,
+  stops:new Map(),
+  tileCache:new Map(),
+  headsigns:new Set(),
+  vehTimer:0,
+  drawTimer:0,
+  lastVeh:[],
+  lastRO:{},
+  tok:0,
+  g:null,
+  all:new Map(),
+  err:'',
+  TROLI_ICO:TROLI_ICO
+ };
+ window.K334TL=K334TL;
+
+ function escH(s){return typeof esc==='function'?esc(String(s==null?'':s)):String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+ function nmOf(s){try{return typeof norm==='function'?norm(String(s||'')):String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/s+/g,' ').trim()}catch(_){return String(s||'').toLowerCase().trim()}}
+ function isTroliTid(tid){return typeof tid==='string'&&tid.indexOf('troli:')===0}
+ function rawTroliTid(tid){return isTroliTid(tid)?tid.slice(6):String(tid||'')}
+ function todayYmd(){const d=new Date();return d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')}
+ function hmOf(sec){if(!isFinite(sec))return '';const d=new Date(sec*1000);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}
+ function sortLines(arr){
+  const set=[...new Set((arr||[]).map(x=>String(x||'').trim()).filter(Boolean))];
+  set.sort((a,b)=>{
+   const na=parseInt(a,10),nb=parseInt(b,10);
+   if(isFinite(na)&&isFinite(nb)&&na!==nb)return na-nb;
+   return a.localeCompare(b,'hu');
+  });
+  return set;
+ }
+
+ const TROLI_TERMS=[
+  'zuglo vasutallomas','orczy ter','keleti palyaudvar','puskas ferenc stadion','stadion',
+  'kossuth lajos ter','jaszai mari ter','mexikoi ut','ors vezer tere','kacsoh pongrac',
+  'oktogon','blaha lujza ter','deak ferenc ter','astoria','kalvin ter','arany janos utca',
+  'nyugati palyaudvar','lehel ter','szechenyi furdo','hosok tere','kassai ter',
+  'garay utca','erzsebet kiralyne','pongracz','cserto','uzsoki','nepliget','kobanya',
+  'allatkert','fovarosi allatkert','baross ter','rakoczi ter','nagyvarad ter','obuda',
+  'bikas park','kelenfold','ujpalota','szell kalman ter'
+ ];
+ function isTroliTerminus(name){
+  const n=nmOf(name);
+  if(!n)return false;
+  if(K334TL.headsigns.has(n))return true;
+  if(/vegallomas|palyaudvar|vasutallomas|m|h/.test(n))return true;
+  for(let i=0;i<TROLI_TERMS.length;i++){
+   if(n.indexOf(TROLI_TERMS[i])>=0)return true;
+  }
+  return false;
+ }
+
+ function tlLsGet(k){try{if(typeof LS!=='undefined'&&LS.get)return LS.get(k);return localStorage.getItem('kt_'+k)}catch(_){return null}}
+ function tlLsSet(k,v){try{if(typeof LS!=='undefined'&&LS.set)LS.set(k,String(v));else localStorage.setItem('kt_'+k,String(v))}catch(_){}}
+
+ function tlVaOn(){return tlLsGet(K334TL.K_VA)==='1'}
+ function tlMhOn(){return tlLsGet(K334TL.K_MH)==='1'}
+ function tlVOn(){return tlLsGet(K334TL.K_VON)==='1'}
+ function tlVAsp(){return tlLsGet(K334TL.K_VASP)==='1'}
+ function tlVOff(){return tlLsGet(K334TL.K_VOFF)==='1'}
+ function tlAnyStops(){return tlVaOn()||tlMhOn()}
+ function tlAnyVeh(){return tlVOn()||tlVAsp()||tlVOff()}
+ function tlAnyOn(){return tlAnyStops()||tlAnyVeh()}
+
+ K334TL.getState=function(){return {va:tlVaOn(),mh:tlMhOn(),on:tlVOn(),asp:tlVAsp(),off:tlVOff()}};
+ K334TL.setVa=function(v){tlLsSet(K334TL.K_VA,v?'1':'0');if(tlAnyOn())k334TlSched(0);else k334TlClear()};
+ K334TL.setMh=function(v){tlLsSet(K334TL.K_MH,v?'1':'0');if(tlAnyOn())k334TlSched(0);else k334TlClear()};
+ K334TL.setVeh=function(kind,v){
+  const k=kind==='asp'?K334TL.K_VASP:(kind==='off'?K334TL.K_VOFF:K334TL.K_VON);
+  tlLsSet(k,v?'1':'0');
+  if(tlAnyOn()){
+   if(!tlAnyVeh()&&K334TL.L){
+    K334TL.L.eachLayer(l=>{if(l._k334tlv)K334TL.L.removeLayer(l)});
+    if(K334TL.vehTimer){clearInterval(K334TL.vehTimer);K334TL.vehTimer=0}
+   }else{
+    k334TlSched(0);
+   }
+  }else{
+   k334TlClear();
+  }
+ };
+
+ /* ---------- 1) Nyíl méret beállítások (Közeli / Távoli) ---------- */
+ const TL_KEY_C='k334tl_arrc', TL_KEY_F='k334tl_arrf', TL_CLOSE_Z=14;
+ function tlClampSz(v){const n=+v;return Math.max(40,Math.min(200,isFinite(n)?Math.round(n/5)*5:100))}
+ function tlCloseSz(){return tlClampSz(tlLsGet(TL_KEY_C)||100)}
+ function tlFarSz(){return tlClampSz(tlLsGet(TL_KEY_F)||100)}
+ function tlNormBrg(v){if(v==null||v==='')return null;const x=+v;return isFinite(x)?((x%360)+360)%360:null}
+
+ function tlArrowHtml(brg,ttl,lbl,ln,clsExtra){
+  const hasB=brg!=null;
+  const poly=hasB
+   ?'<polygon points="12,1.5 22,22 12,16.2 2,22" fill="#ff3b30" stroke="#180404" stroke-width="2.2" stroke-linejoin="round"/>'
+   :'<polygon points="12,2 22,12 12,22 2,12" fill="#ff3b30" stroke="#180404" stroke-width="2.2" stroke-linejoin="round"/>';
+  const rot=hasB?'transform:rotate('+brg.toFixed(1)+'deg)':'';
+  return '<span class="k334tl-aw'+(clsExtra?' '+clsExtra:'')+'" style="'+rot+'" title="'+escH(ttl)+'" data-line="'+escH(ln)+'" data-unit="'+escH(lbl)+'" data-bearing="'+(hasB?brg.toFixed(1):'')+'">'
+   +'<svg class="k334tl-arr" viewBox="0 0 24 24" aria-hidden="true" focusable="false">'+poly+'</svg></span>';
+ }
+
+ function tlApplySize(m){
+  try{
+   const maps=[];
+   if(m)maps.push(m);
+   else{
+    if(typeof focusMap!=='undefined'&&focusMap)maps.push(focusMap);
+    if(typeof busMap!=='undefined'&&busMap&&maps.indexOf(busMap)<0)maps.push(busMap);
+   }
+   const cSz=tlCloseSz(),fSz=tlFarSz();
+   maps.forEach(mp=>{
+    try{
+     const z=mp.getZoom?mp.getZoom():14;
+     const pct=z>=TL_CLOSE_Z?cSz:fSz;
+     const px=(22*(pct/100)).toFixed(1)+'px';
+     const el=mp._container||(mp.getContainer&&mp.getContainer());
+     if(el&&el.style.getPropertyValue('--k334tl-as')!==px)el.style.setProperty('--k334tl-as',px);
+    }catch(_){}
+   });
+   const defPx=(22*(cSz/100)).toFixed(1)+'px';
+   if(document.documentElement.style.getPropertyValue('--k334tl-as')!==defPx){
+    document.documentElement.style.setProperty('--k334tl-as',defPx);
+   }
+  }catch(_){}
+ }
+
+ const TL_HOOKED_M=new WeakSet();
+ function hookTlMaps(){
+  try{
+   [typeof focusMap!=='undefined'?focusMap:null,typeof busMap!=='undefined'?busMap:null].forEach(mp=>{
+    if(!mp||TL_HOOKED_M.has(mp))return;
+    TL_HOOKED_M.add(mp);
+    tlApplySize(mp);
+    try{mp.on('zoomend zoomlevelschange',()=>tlApplySize(mp))}catch(_){}
+   });
+  }catch(_){}
+ }
+
+ function ensureTlSliders(){
+  try{
+   const anchor=document.getElementById('k334MtArrFarRow')
+    ||document.getElementById('k334TrDotSzRow')
+    ||document.getElementById('k334TrArrFarRow')
+    ||document.getElementById('arrSzFarRow');
+   if(!anchor||!anchor.parentNode)return;
+   const hostCls=anchor.className||'mbl mblA';
+   function mkRow(id,inpId,vId,lbl,key,getFn){
+    let row=document.getElementById(id);
+    if(!row){
+     row=document.createElement('div');
+     row.className=hostCls;
+     row.id=id;
+     row.innerHTML='<label for="'+inpId+'"><b>'+lbl+'</b></label>'
+      +'<input type="range" id="'+inpId+'" min="40" max="200" step="5" aria-label="'+lbl+'">'
+      +'<span class="mbv mono" id="'+vId+'"></span>'
+      +'<span class="arrpv" aria-hidden="true"><i></i></span>'
+      +'<button type="button" class="btn sm k334arrDef" title="Alapértelmezett méret (100 %)">Alap</button>';
+     const inp=row.querySelector('#'+inpId);
+     inp.addEventListener('input',()=>{tlLsSet(key,tlClampSz(inp.value));syncRow(row,inpId,vId,getFn);tlApplySize()});
+     row.querySelector('.k334arrDef').addEventListener('click',()=>{tlLsSet(key,100);syncRow(row,inpId,vId,getFn);tlApplySize()});
+    }
+    return row;
+   }
+   function syncRow(row,inpId,vId,getFn){
+    if(!row)return;
+    const v=getFn();
+    const inp=row.querySelector('#'+inpId),vv=row.querySelector('#'+vId),pv=row.querySelector('.arrpv i');
+    if(inp&&document.activeElement!==inp&&+inp.value!==v)inp.value=v;
+    if(vv&&vv.textContent!==v+' %')vv.textContent=v+' %';
+    if(pv){const k=(v/100*2/3).toFixed(3);if(pv.style.getPropertyValue('scale')!==k)pv.style.setProperty('scale',k)}
+   }
+   const rC=mkRow('k334TlArrCloseRow','k334TlArrClose','k334TlArrCloseV','Troli nyíl (közeli)',TL_KEY_C,tlCloseSz);
+   const rF=mkRow('k334TlArrFarRow','k334TlArrFar','k334TlArrFarV','Troli nyíl (távoli)',TL_KEY_F,tlFarSz);
+   if(anchor.nextSibling!==rC)anchor.parentNode.insertBefore(rC,anchor.nextSibling);
+   if(rC.nextSibling!==rF)anchor.parentNode.insertBefore(rF,rC.nextSibling);
+   syncRow(rC,'k334TlArrClose','k334TlArrCloseV',tlCloseSz);
+   syncRow(rF,'k334TlArrFar','k334TlArrFarV',tlFarSz);
+  }catch(_){}
+ }
+
+ /* ---------- 2) Térképi trolibusz réteg (VÁ + MH megállók + élő piros nyilacskák) ---------- */
+ function k334TlClear(){
+  try{if(K334TL.L)K334TL.L.clearLayers()}catch(_){}
+  if(K334TL.vehTimer){clearInterval(K334TL.vehTimer);K334TL.vehTimer=0}
+  clearTimeout(K334TL.drawTimer);
+ }
+ K334TL.clear=k334TlClear;
+
+ function vpParams(m,maxLat,maxLon){
+  const c=m.getCenter(),b=m.getBounds();
+  const latSpan=Math.max(0.012,Math.min(maxLat,Math.abs(b.getNorth()-b.getSouth())*1.15));
+  const lonSpan=Math.max(0.018,Math.min(maxLon,Math.abs(b.getEast()-b.getWest())*1.15));
+  return {lat:+c.lat.toFixed(5),lon:+c.lng.toFixed(5),latSpan:+latSpan.toFixed(5),lonSpan:+lonSpan.toFixed(5)};
+ }
+
+ async function k334TlFetchStops(m){
+  if(typeof api!=='function')return;
+  const vp=vpParams(m,0.09,0.14);
+  const z=m.getZoom();
+  const key=Math.round(vp.lat*40)+','+Math.round(vp.lon*40)+','+Math.min(15,Math.max(11,z));
+  const now=Date.now();
+  const prev=K334TL.tileCache.get(key);
+  if(prev&&now-prev<300000)return;
+  K334TL.tileCache.set(key,now);
+  try{
+   const j=await api('stops-for-location.json',{lat:vp.lat,lon:vp.lon,latSpan:vp.latSpan,lonSpan:vp.lonSpan,includeReferences:'routes'});
+   const D=(j&&j.data)||{},list=Array.isArray(D.list)?D.list:[],RO=(D.references&&D.references.routes)||{};
+   list.forEach(s=>{
+    if(!s||!s.id||s.locationType===1)return;
+    const lat=+s.lat,lon=+s.lon;
+    if(!isFinite(lat)||!isFinite(lon))return;
+    const rids=Array.isArray(s.routeIds)?s.routeIds:[];
+    const lines=[];
+    rids.forEach(rid=>{
+     const ro=RO[rid];
+     if(ro&&ro.type==='TROLLEYBUS'&&ro.shortName)lines.push(String(ro.shortName));
+    });
+    if(!lines.length&&s.stopColorType!=='TROLLEYBUS')return;
+    const old=K334TL.stops.get(s.id);
+    const merged=sortLines((old?old.lines:[]).concat(lines));
+    K334TL.stops.set(s.id,{id:String(s.id),n:String(s.name||'?'),lat,lon,lines:merged,va:isTroliTerminus(s.name)});
+   });
+  }catch(_){
+   K334TL.tileCache.delete(key);
+  }
+ }
+
+ function k334TlRenderVeh(list,RO){
+  if(!K334TL.L)return;
+  K334TL.L.eachLayer(l=>{if(l._k334tlv)K334TL.L.removeLayer(l)});
+  if(!tlAnyVeh())return;
+  const showOn=tlVOn(),showAsp=tlVAsp(),showOff=tlVOff();
+  (list||[]).forEach(v=>{
+   if(!v||!v.location||!isFinite(+v.location.lat)||!isFinite(+v.location.lon))return;
+   const ro=(RO&&v.routeId&&RO[v.routeId])||{};
+   const isTl=(v.vehicleRouteType==='TROLLEYBUS')||(ro.type==='TROLLEYBUS');
+   if(!isTl)return;
+   if(v.label){
+    const hs=nmOf(v.label);
+    if(hs)K334TL.headsigns.add(hs);
+   }
+   const isOff=!v.tripId;
+   const isAsp=!!(v.tripId&&!v.licensePlate);
+   let clsExtra='';
+   if(isOff){if(!showOff)return;clsExtra='k334tl-voff'}
+   else if(isAsp){if(!showAsp&&!showOn)return;if(showAsp&&!showOn)clsExtra='k334tl-vasp'}
+   else{if(!showOn)return}
+   const ln=String(ro.shortName||v.routeId||'').replace(/^BKK_/,'');
+   const lp=v.licensePlate?String(v.licensePlate).trim():'';
+   const lbl=lp||ln||'T';
+   const ttl=lp?(ln+' · '+lp):(ln||'Troli');
+   const brg=tlNormBrg(v.bearing);
+   const mk=L.marker([+v.location.lat,+v.location.lon],{
+    zIndexOffset:906,
+    title:ttl,
+    icon:L.divIcon({
+     className:'k334tlv',
+     iconSize:[28,28],
+     iconAnchor:[14,14],
+     html:tlArrowHtml(brg,ttl,lbl,ln,clsExtra)
+    })
+   });
+   mk._k334tlv=1;
+   mk._k334tlInfo={ln,lp,tripId:v.tripId||'',bearing:brg};
+   K334TL.L.addLayer(mk);
+  });
+ }
+
+ async function k334TlVeh(){
+  if(!tlAnyVeh()||typeof api!=='function')return;
+  const m=(typeof focusMap!=='undefined')?focusMap:null;
+  if(!m)return;
+  try{
+   const vp=vpParams(m,0.11,0.17);
+   const j=await api('vehicles-for-location.json',{lat:vp.lat,lon:vp.lon,latSpan:vp.latSpan,lonSpan:vp.lonSpan,includeReferences:'routes'});
+   const D=(j&&j.data)||{},list=Array.isArray(D.list)?D.list:[],RO=(D.references&&D.references.routes)||{};
+   if(!tlAnyVeh())return;
+   K334TL.lastVeh=list;
+   K334TL.lastRO=RO;
+   k334TlRenderVeh(list,RO);
+  }catch(_){}
+ }
+
+ function k334TlVehStart(){
+  if(!tlAnyVeh()){
+   if(K334TL.L)K334TL.L.eachLayer(l=>{if(l._k334tlv)K334TL.L.removeLayer(l)});
+   if(K334TL.vehTimer){clearInterval(K334TL.vehTimer);K334TL.vehTimer=0}
+   return;
+  }
+  k334TlVeh();
+  if(!K334TL.vehTimer){
+   K334TL.vehTimer=setInterval(()=>{
+    try{
+     if(tlAnyVeh())k334TlVeh();
+     else{clearInterval(K334TL.vehTimer);K334TL.vehTimer=0}
+    }catch(_){}
+   },18000);
+  }
+ }
+
+ async function k334TlDraw(){
+  try{
+   const m=(typeof focusMap!=='undefined')?focusMap:null;
+   if(!m||typeof L==='undefined')return;
+   if(!K334TL.L){
+    K334TL.L=L.layerGroup().addTo(m);
+    if(!m._k334tl){m._k334tl=1;m.on('moveend zoomend',()=>k334TlSched(220))}
+   }
+   if(!tlAnyOn()){k334TlClear();return}
+   if(tlAnyStops()){
+    await k334TlFetchStops(m);
+    if(!tlAnyOn())return;
+   }
+   K334TL.L.eachLayer(l=>{if(!l._k334tlv)K334TL.L.removeLayer(l)});
+   if(tlAnyStops()){
+    const showVa=tlVaOn(),showMh=tlMhOn();
+    const b=m.getBounds().pad(0.15),z=m.getZoom(),perm=z>=15;
+    const go=s=>ev=>{
+     try{if(ev&&ev.originalEvent)L.DomEvent.stop(ev.originalEvent)}catch(_){}
+     k334TlOpen(s);
+    };
+    K334TL.stops.forEach(s=>{
+     if(!b.contains([s.lat,s.lon]))return;
+     const isVa=s.va||isTroliTerminus(s.n);
+     if(isVa&&!showVa)return;
+     if(!isVa&&!showMh)return;
+     const lnTxt=s.lines&&s.lines.length?s.lines.join('/'):'';
+     const ttTxt=lnTxt?(lnTxt+' '+s.n):s.n;
+     const c=L.circleMarker([s.lat,s.lon],{
+      radius:isVa?6:4.8,weight:isVa?2.4:2,color:isVa?'#fff0ee':'#180404',opacity:1,fillColor:'#ff3b30',fillOpacity:1,
+      className:'k334tls'+(isVa?' k334tls-va':''),bubblingMouseEvents:false
+     });
+     c.bindTooltip(ttTxt,{permanent:perm||(isVa&&z>=13),interactive:true,direction:'right',offset:[7,0],className:'k88ml k334tll'+(isVa?' k334tll-va':''),opacity:1});
+     const bindTtEl=()=>{try{const tt=c.getTooltip&&c.getTooltip(),te=tt&&tt.getElement&&tt.getElement();if(te&&!te._k334tlc){te._k334tlc=1;te.style.pointerEvents='auto';te.style.cursor='pointer';te.addEventListener('click',ev=>{try{ev.preventDefault();ev.stopPropagation()}catch(_){}k334TlOpen(s)})}}catch(_){}};
+     c.on('tooltipopen',bindTtEl);
+     c.on('click',go(s));
+     K334TL.L.addLayer(c);
+     bindTtEl();
+     const h=L.circleMarker([s.lat,s.lon],{
+      radius:18,weight:0,color:'#000',fillColor:'#000',fillOpacity:0,opacity:0,
+      className:'k334tlhit',bubblingMouseEvents:false,interactive:true
+     });
+     h.on('click',go(s));
+     K334TL.L.addLayer(h);
+    });
+   }
+   k334TlVehStart();
+  }catch(_){}
+ }
+ function k334TlSched(delay){
+  clearTimeout(K334TL.drawTimer);
+  K334TL.drawTimer=setTimeout(()=>{k334TlDraw()},typeof delay==='number'?delay:180);
+ }
+ K334TL.draw=k334TlDraw;
+ K334TL.veh=k334TlVeh;
+ K334TL.sched=k334TlSched;
+
+ /* ---------- 3) Troli megálló ablak (.fw.kv7w.k334tlw) ---------- */
+ if(typeof kv7Q==='function'){
+  const _prevKv7Q=kv7Q;
+  kv7Q=function(){
+   const w=(typeof fwW==='function')?fwW():null;
+   const el=_prevKv7Q.apply(this,arguments);
+   if(el&&el.classList&&el.classList.contains('k334tlw')){
+    return w?w.querySelector(':scope>.fw.kv7w:not(.k235w):not(.k334trw):not(.k334mtw):not(.k334tlw)'):null;
+   }
+   return el;
+  };
+ }
+ function k334TlQ(){
+  const w=(typeof fwW==='function')?fwW():null;
+  return w?w.querySelector(':scope>.fw.k334tlw'):null;
+ }
+ function k334TlEl(){
+  let el=k334TlQ();if(el)return el;
+  const w=(typeof fwW==='function')?fwW():null;if(!w)return null;
+  el=document.createElement('div');
+  el.className='fw open kv7w k334tlw hidden';
+  el.dataset.w='troli';
+  el.innerHTML='<div class="fwh kv7h k334tlh" title="Húzás: mozgatás"><span class="fwt"><span class="kv7ic" aria-hidden="true">'+TROLI_ICO+'</span><span class="kv7n"></span></span>'+
+   '<button type="button" class="fwx kv7x k334tlx" aria-label="Troli megálló ablak bezárása">✕</button></div><div class="fwb kv7b"></div>';
+  w.appendChild(el);
+  try{L.DomEvent.disableScrollPropagation(el)}catch(_){}
+  el.addEventListener('pointerdown',()=>{try{el.style.zIndex=String(++KV7.z)}catch(_){}});
+  const lay=w.querySelector(':scope>.fwlay');
+  if(lay&&!lay._k334tl){lay._k334tl=1;lay.addEventListener('pointerdown',()=>{const e=k334TlQ();if(e)e.style.zIndex='1299'})}
+  const h=el.querySelector('.k334tlh');let st=null;
+  h.addEventListener('pointerdown',e=>{if(e.button>0||e.target.closest('.k334tlx'))return;st={x0:e.clientX,y0:e.clientY,x:el.offsetLeft,y:el.offsetTop,mv:false};try{h.setPointerCapture(e.pointerId)}catch(_){}});
+  h.addEventListener('pointermove',e=>{if(!st)return;const dx=e.clientX-st.x0,dy=e.clientY-st.y0;if(!st.mv&&Math.hypot(dx,dy)<6)return;st.mv=true;KV7.p={x:st.x+dx,y:st.y+dy};k334TlPlaceWin()});
+  const end=()=>{if(!st)return;const mv=st.mv;st=null;if(mv){k334TlPlaceWin();try{LS.set('kv7pos',JSON.stringify(KV7.p))}catch(_){}}};
+  h.addEventListener('pointerup',end);h.addEventListener('pointercancel',end);
+  el.addEventListener('click',e=>{if(e.target.closest('.k334tlx')){e.preventDefault();k334TlClose()}});
+  return el;
+ }
+ function k334TlPlaceWin(){
+  const el=k334TlQ(),w=typeof fwW==='function'?fwW():null;
+  if(!el||!w||el.classList.contains('hidden'))return;
+  const W=w.clientWidth,H=(typeof focusMap!=='undefined'&&focusMap&&focusMap.getContainer().offsetHeight)||w.clientHeight;
+  if(!KV7.p){let bd=null;try{bd=fwBand(w)}catch(_){}const wide=bd&&bd.r-bd.l>=150;KV7.p={x:wide?bd.l:8,y:Math.round(H*.42)}}
+  const ew=el.offsetWidth||200,x=Math.max(0,Math.min(KV7.p.x,W-ew-4)),y=Math.max(0,Math.min(KV7.p.y,H-44));
+  el.style.left=Math.round(x)+'px';el.style.top=Math.round(y)+'px';
+  const b=el.querySelector('.kv7b');
+  if(b)b.style.maxHeight=Math.max(120,Math.min(Math.round(H*.5),H-y-52))+'px';
+ }
+ function k334TlClose(){
+  const el=k334TlQ();K334TL.tok++;K334TL.g=null;K334TL.all=new Map();K334TL.err='';
+  if(el){el.classList.add('hidden');const b=el.querySelector('.kv7b');if(b)b.innerHTML=''}
+ }
+ window.k334TlClose=k334TlClose;
+ K334TL.close=k334TlClose;
+
+ /* Kölcsönös kizárás MÁV, HÉV, Villamos és Metró ablakokkal */
+ if(typeof k89vLoad==='function'){
+  k89vLoad=(o=>function(){try{k334TlClose()}catch(_){}return o.apply(this,arguments)})(k89vLoad);
+ }
+ if(typeof k235Open==='function'){
+  k235Open=(o=>function(){try{k334TlClose()}catch(_){}return o.apply(this,arguments)})(k235Open);
+ }
+ if(typeof k334TrOpen==='function'){
+  window.k334TrOpen=k334TrOpen=(o=>function(){try{k334TlClose()}catch(_){}return o.apply(this,arguments)})(k334TrOpen);
+ }
+ if(typeof k334MtOpen==='function'){
+  window.k334MtOpen=k334MtOpen=(o=>function(){try{k334TlClose()}catch(_){}return o.apply(this,arguments)})(k334MtOpen);
+ }
+
+ function k334TlGrp(s){
+  const nn=nmOf(s.n),ids=[],la=[],lo=[],lines=[].concat(s.lines||[]);
+  K334TL.stops.forEach(x=>{
+   if(!x||nmOf(x.n)!==nn)return;
+   if(Math.hypot((x.lat-s.lat)*111000,(x.lon-s.lon)*75000)>450)return;
+   ids.push(x.id);la.push(x.lat);lo.push(x.lon);
+   (x.lines||[]).forEach(l=>lines.push(l));
+  });
+  if(!ids.length){ids.push(s.id);la.push(s.lat);lo.push(s.lon)}
+  const avg=a=>a.reduce((p,q)=>p+q,0)/a.length;
+  return {nm:s.n,lat:avg(la),lon:avg(lo),ids:[...new Set(ids)],lines:sortLines(lines)};
+ }
+
+ function k334TlParse(j,g){
+  const ymd=todayYmd();
+  const D=(j&&j.data)||{},E=D.entry||{},ST=E.stopTimes||[];
+  const TR=(D.references&&D.references.trips)||{},RO=(D.references&&D.references.routes)||{};
+  ST.forEach(st=>{
+   const t=TR[st.tripId]||{};
+   const ro=RO[t.routeId]||{};
+   if(ro.type&&ro.type!=='TROLLEYBUS')return;
+   const sch=st.departureTime||st.arrivalTime;
+   if(!sch)return;
+   const pred=st.predictedDepartureTime||st.predictedArrivalTime||null;
+   const d=pred!=null?Math.round((pred-sch)/60):null;
+   const tid='troli:'+st.tripId;
+   const ln=String(ro.shortName||t.routeId||'').replace(/^BKK_/,'');
+   if(ln&&g.lines.indexOf(ln)<0)g.lines=sortLines(g.lines.concat([ln]));
+   const dir=String(st.stopHeadsign||t.tripHeadsign||'').trim();
+   const eff=pred!=null?pred:sch;
+   K334TL.all.set(tid+'@'+sch,{
+    kind:'vonat',t:eff*1000,hm:typeof fmtT==='function'?fmtT(eff):hmOf(eff),label:ln,dir:dir,d:d,tid:tid,ymd:ymd,from:g.nm
+   });
+  });
+ }
+
+ async function k334TlFetch(g){
+  if(typeof api!=='function')return 'nincs FUTÁR API';
+  const tm=Math.floor((typeof nowS==='function'?nowS():Date.now()/1000))-120;
+  const jobs=g.ids.slice(0,8).map(id=>[id,tm,90]);
+  let ok=0,err='';
+  const run=async([id,t0,ma])=>{
+   try{
+    const j=await api('arrivals-and-departures-for-stop.json',{stopId:id,time:t0,minutesBefore:0,minutesAfter:ma,limit:120,includeReferences:'trips,routes'});
+    k334TlParse(j,g);ok++;
+   }catch(e){err=(e&&e.message)||'hiba'}
+  };
+  if(typeof pool==='function')await pool(jobs,3,run);
+  else await Promise.all(jobs.map(run));
+  return ok?'':(err||'hiba');
+ }
+
+ function k334TlRows(){
+  const rows=[];K334TL.all.forEach(r=>rows.push(r));
+  rows.sort((a,b)=>a.t-b.t||String(a.label).localeCompare(String(b.label),'hu'));
+  return rows;
+ }
+
+ function styleTroliKtButtons(root){
+  if(!root)return;
+  root.querySelectorAll('.k215bar[data-tid^="troli:"] button[data-m="own"]').forEach(own=>{
+   own.classList.remove('k333mb');
+   own.classList.add('k334tl-kt');
+   own.title='Központi Tartalék Pótlás';
+   own.setAttribute('aria-label','Központi Tartalék Pótlás');
+   const inTrip=!!own.closest('.qmenu.k232w[data-k232="v"]');
+   const html=inTrip?KT_WORD_HTML:KT_SHORT_HTML;
+   if(own.innerHTML!==html)own.innerHTML=html;
+  });
+ }
+
+ function ensureTroliDock(root){
+  if(!root)return;
+  const pop=root.classList&&root.classList.contains('k89pop')?root:root.querySelector('.k89pop');
+  if(!pop)return;
+  let dock=pop.querySelector(':scope>.k334tl-dock');
+  if(!dock){dock=document.createElement('div');dock.className='k334tl-dock';pop.appendChild(dock)}
+  const bar=pop.querySelector('.k215bar');
+  if(bar&&bar.parentNode!==dock)dock.prepend(bar);
+  const nav=pop.querySelector(':scope>.navrow');
+  if(nav)dock.appendChild(nav);
+  styleTroliKtButtons(pop);
+ }
+
+ function k334TlHtml(g,loading,err){
+  const rows=loading?[]:k334TlRows(),ymd=todayYmd();
+  let h=k89vHtml(g.nm,g.lat,g.lon,rows,loading,err?['Troli: '+err]:[]);
+  try{
+   const T=document.createElement('template');T.innerHTML=h;
+   rows.forEach(r=>{
+    if(r&&r.tid){
+     K215.R[r.tid]={ymd:r.ymd||ymd,lab:r.label||'',dir:r.dir||'',hm:r.hm||'',from:r.from||g.nm||''};
+    }
+   });
+   T.content.querySelectorAll('.rt.k89lab').forEach(x=>{x.classList.remove('ylw');x.classList.add('k334tlchip')});
+   if(typeof k215Mark==='function')k215Mark(T.content);
+   ensureTroliDock(T.content);
+   return T.innerHTML;
+  }catch(_){return h}
+ }
+
+ function paintTroliHeader(el,g){
+  if(!el||!g)return;
+  const lnTxt=(g.lines||[]).join('/');
+  const titleEl=el.querySelector('.kv7n');
+  if(titleEl){
+   if(lnTxt)titleEl.innerHTML='<span class="k334tl-ln">'+escH(lnTxt)+'</span> '+escH(g.nm);
+   else titleEl.textContent=g.nm;
+  }
+  if(lnTxt){
+   el.querySelectorAll('.navl').forEach(nav=>{
+    if(nav.querySelector('.k334tl-ln'))return;
+    const chip='<span class="k334tl-ln">'+escH(lnTxt)+'</span> ';
+    if(nav.querySelector('b'))nav.insertAdjacentHTML('afterbegin',chip);
+    else nav.innerHTML=chip+escH(g.nm);
+   });
+  }
+ }
+
+ function k334TlShow(g,html,keep){
+  const el=k334TlEl();if(!el)return;
+  el.querySelector('.k334tlx').setAttribute('aria-label',g.nm+' – Troli megálló ablak bezárása');
+  const b=el.querySelector('.kv7b'),sc=b.scrollTop;
+  b.innerHTML=html;if(keep)b.scrollTop=sc;
+  const wasH=el.classList.contains('hidden');
+  el.classList.remove('hidden');
+  if(wasH)try{el.style.zIndex=String(++KV7.z)}catch(_){}
+  try{k230Mark(el)}catch(_){}
+  paintTroliHeader(el,g);
+  ensureTroliDock(el);
+  k334TlPlaceWin();
+ }
+
+ function k334TlScr(){
+  const el=k334TlQ();if(!el||el.classList.contains('hidden'))return 0;
+  try{k334TlPlaceWin()}catch(_){}
+  try{k230Mark(el)}catch(_){}
+  try{
+   const R=k230Rows(el);if(!R.length)return 0;
+   const n=k230Now(),nx=R.find(r=>k230T(r)>=n)||R[R.length-1],b=el.querySelector('.kv7b');
+   if(!b)return 0;
+   return Math.abs(k230To(b,nx))<=3?1:0;
+  }catch(_){return 0}
+ }
+
+ async function k334TlOpen(s){
+  try{if(typeof kv7Close==='function'&&kv7Q()&&!kv7Q().classList.contains('hidden'))kv7Close()}catch(_){}
+  try{if(typeof k235Close==='function'&&k235Q()&&!k235Q().classList.contains('hidden'))k235Close()}catch(_){}
+  try{if(typeof k334TrClose==='function')k334TrClose()}catch(_){}
+  try{if(typeof k334MtClose==='function')k334MtClose()}catch(_){}
+  const g=k334TlGrp(s),tok=++K334TL.tok;
+  K334TL.g=g;K334TL.all=new Map();K334TL.err='';
+  k334TlShow(g,k334TlHtml(g,true),false);
+  const err=await k334TlFetch(g);
+  if(tok!==K334TL.tok)return;
+  K334TL.err=err;
+  k334TlShow(g,k334TlHtml(g,false,K334TL.all.size?'':err),false);
+  const go=()=>{try{if(tok===K334TL.tok)k334TlScr()}catch(_){}};
+  go();requestAnimationFrame(()=>requestAnimationFrame(go));[80,220,450].forEach(d=>setTimeout(go,d));
+ }
+ window.k334TlOpen=k334TlOpen;
+ K334TL.open=k334TlOpen;
+
+ async function k334TlRefresh(){
+  const g=K334TL.g,tok=K334TL.tok,el=k334TlQ();
+  if(!g||!el||el.classList.contains('hidden'))return;
+  try{await k334TlFetch(g)}catch(_){}
+  if(tok!==K334TL.tok||!K334TL.g)return;
+  k334TlShow(g,k334TlHtml(g,false,K334TL.all.size?'':K334TL.err),true);
+ }
+ setInterval(()=>{try{const el=k334TlQ();if(el&&!el.classList.contains('hidden'))k230Mark(el)}catch(_){}},1000);
+ setInterval(()=>{try{k334TlRefresh()}catch(_){}},60000);
+ addEventListener('resize',()=>setTimeout(()=>{try{k334TlPlaceWin()}catch(_){}},150));
+
+ /* ---------- 4) BKK FUTÁR troli trip-details → K215 J + KT (BKK buszmegálló) pótlás ---------- */
+ K334TL.tripCache={};
+ K334TL.tripPend={};
+ async function fetchTroliTrip(tid,ymd){
+  if(!isTroliTid(tid))return null;
+  if(K334TL.tripCache[tid])return K334TL.tripCache[tid];
+  if(K334TL.tripPend[tid])return K334TL.tripPend[tid];
+  const realTid=rawTroliTid(tid);
+  const p=(async()=>{
+   try{
+    if(typeof api!=='function')return null;
+    const j=await api('trip-details.json',{tripId:realTid,includeReferences:'stops,trips,routes'});
+    const D=(j&&j.data)||{},E=D.entry||{},R=D.references||{};
+    const SR=R.stops||{},TR=R.trips||{},RO=R.routes||{};
+    const stList=Array.isArray(E.stopTimes)?E.stopTimes:[];
+    if(stList.length<2)return null;
+    const tObj=TR[E.tripId]||TR[realTid]||{};
+    const rObj=RO[tObj.routeId]||{};
+    const reg=(typeof K215!=='undefined'&&K215.R&&K215.R[tid])||{};
+    const ln=String(rObj.shortName||String(tObj.routeId||'').replace(/^BKK_/,'')||reg.lab||'T');
+    const useYmd=ymd||reg.ymd||todayYmd();
+    let midSec=0;
+    try{midSec=Math.round(k89vMidMs(useYmd)/1000)}catch(_){
+     const d0=new Date();d0.setHours(0,0,0,0);midSec=Math.round(d0.getTime()/1000);
+    }
+    const stops=[];
+    stList.forEach(s=>{
+     if(!s)return;
+     const q=SR[s.stopId]||{};
+     const lat=+q.lat,lon=+q.lon;
+     if(!isFinite(lat)||!isFinite(lon))return;
+     const aRaw=s.predictedArrivalTime||s.arrivalTime||s.predictedDepartureTime||s.departureTime;
+     const dRaw=s.predictedDepartureTime||s.departureTime||s.predictedArrivalTime||s.arrivalTime;
+     const arrSec=aRaw?Math.round(aRaw-midSec):null;
+     const depSec=dRaw?Math.round(dRaw-midSec):arrSec;
+     stops.push([String(s.stopId||''),String(q.name||s.stopId||'?'),lat,lon,arrSec,depSec]);
+    });
+    if(stops.length<2)return null;
+    let shape=null;
+    try{
+     const pl=E.polyline&&(E.polyline.points||(typeof E.polyline==='string'?E.polyline:null));
+     if(typeof pl==='string'&&pl)shape=pl;
+    }catch(_){}
+    const J={
+     trip:{
+      tid,
+      label:ln,
+      from:stops[0][1],
+      to:stops[stops.length-1][1]||String(tObj.tripHeadsign||reg.dir||''),
+      bus:false
+     },
+     stops,
+     shape,
+     active:true,
+     _troli:ln
+    };
+    K334TL.tripCache[tid]=J;
+    try{
+     if(typeof K232!=='undefined'&&K232.J&&typeof kbsVKey==='function'){
+      K232.J[kbsVKey(tid,useYmd)]={j:J};
+     }
+    }catch(_){}
+    return J;
+   }catch(_){return null}
+   finally{delete K334TL.tripPend[tid]}
+  })();
+  K334TL.tripPend[tid]=p;
+  return p;
+ }
+ K334TL.fetchTroliTrip=fetchTroliTrip;
+
+ if(typeof k215Trip==='function'){
+  const _origK215Trip=k215Trip;
+  k215Trip=async function(tk){
+   if(K215.J)return K215.J;
+   const S=K215.sel;
+   if(S&&isTroliTid(S.tid)){
+    if(!K215.Jp)K215.Jp=fetchTroliTrip(S.tid,S.ymd);
+    const J=await K215.Jp;
+    if(tk!==K215.tok)return null;
+    if(!J||!Array.isArray(J.stops)||J.stops.length<2){
+     K215.Jp=null;
+     toast('Troli: a menet megállói nem tölthetők be');
+     return null;
+    }
+    K215.J=J;
+    return J;
+   }
+   return _origK215Trip.apply(this,arguments);
+  };
+ }
+
+ if(typeof k215Bs==='function'){
+  const _origK215Bs=k215Bs;
+  k215Bs=async function(S,tk){
+   const isTl=!!((typeof K215!=='undefined'&&K215.sel&&isTroliTid(K215.sel.tid))||(typeof K215!=='undefined'&&K215.J&&K215.J._troli));
+   if(!isTl)return _origK215Bs.apply(this,arguments);
+   const out=new Array(S.length).fill(null);
+   let i=0;
+   try{if(typeof KBS!=='undefined'){KBS.err=0;KBS.q=0}}catch(_){}
+   const w=async()=>{
+    for(;;){
+     const k=i++;
+     if(k>=S.length||(typeof K215!=='undefined'&&tk!==K215.tok))return;
+     try{out[k]=await kbsNear(S[k][2],S[k][3])}catch(_){out[k]=null}
+    }
+   };
+   await Promise.all([w(),w(),w(),w()]);
+   K334TL.lastBsMode='bkk_kbsNear';
+   return out;
+  };
+ }
+
+ if(typeof k215Bar==='function'){
+  const _origK215Bar=k215Bar;
+  k215Bar=function(tid){
+   const h=_origK215Bar.apply(this,arguments);
+   if(typeof h!=='string'||!isTroliTid(tid))return h;
+   return h.replace(
+    /(<button[^>]*data-m="own"[^>]*>)([\s\S]*?<\/button>)/,
+    (_,open)=>{
+     let o=open.replace(/class="([^"]*)"/,(m,c)=>'class="'+c+' k334tl-kt"');
+     o=o.replace(/title="[^"]*"/,'title="Központi Tartalék Pótlás"');
+     o=o.replace(/aria-label="[^"]*"/,'aria-label="Központi Tartalék Pótlás"');
+     return o+KT_SHORT_HTML+'</button>';
+    }
+   );
+  };
+ }
+
+ if(typeof k232VOpen==='function'){
+  const _origK232VOpen=k232VOpen;
+  k232VOpen=async function(st){
+   if(!st||!isTroliTid(st.tid))return _origK232VOpen.apply(this,arguments);
+   const ymd=st.ymd||todayYmd();
+   const key=kbsVKey(st.tid,ymd);
+   K232.vst=st;
+   const R=()=>{const c=K232.J[key];k232Show('v',key,k232VHtml(st,c&&c.j,c&&c.err))};
+   R();
+   window.__k232v=(window.__k232v||0)+1;
+   if(!K232.J[key]){
+    const J=await fetchTroliTrip(st.tid,ymd);
+    K232.J[key]=J&&Array.isArray(J.stops)?{j:J}:{err:'Troli: a menet nem tölthető be'};
+    if(K232.w&&K232.w.key===key)R();
+   }
+  };
+ }
+
+ if(typeof k232VHtml==='function'){
+  const _origK232VHtml=k232VHtml;
+  k232VHtml=function(st,J,err){
+   const h=_origK232VHtml.apply(this,arguments);
+   if(typeof h!=='string'||!st||!isTroliTid(st.tid))return h;
+   try{
+    const T=document.createElement('template');T.innerHTML=h;
+    const hd=T.content.querySelector('.k333vhd');
+    if(hd){
+     const oldSvg=hd.querySelector('svg');
+     if(oldSvg)oldSvg.outerHTML=TROLI_ICO;
+    }
+    const own=T.content.querySelector('.k215bar button[data-m="own"]');
+    if(own){
+     own.classList.remove('k333mb');
+     own.classList.add('k334tl-kt');
+     const tOwn='Központi Tartalék Pótlás';
+     own.setAttribute('title',tOwn);
+     own.setAttribute('aria-label',tOwn);
+     own.innerHTML=KT_WORD_HTML;
+    }
+    return T.innerHTML;
+   }catch(_){return h}
+  };
+ }
+
+ function markTroliWin(){
+  try{
+   const el=k334TlQ();
+   if(!el||el.classList.contains('hidden'))return;
+   if(typeof k215Mark==='function')k215Mark(el);
+   paintTroliHeader(el,K334TL.g);
+   ensureTroliDock(el);
+  }catch(_){}
+ }
+
+ let _tlUiIn=0;
+ if(typeof k215Ui==='function'){
+  const _origK215Ui=k215Ui;
+  k215Ui=function(){
+   try{
+    const ev=!_tlUiIn&&window.event;
+    if(ev&&ev.type==='click'&&ev.target&&ev.target.closest){
+     const badge=ev.target.closest('.fw.kv7w.k334tlw .k89row[data-tid^="troli:"] .k333ln, .fw.kv7w.k334tlw .k89row[data-tid^="troli:"] .k333num, .fw.kv7w.k334tlw .k89row[data-tid^="troli:"] .rt');
+     if(badge){
+      const row=badge.closest('.k89row[data-tid^="troli:"]');
+      if(row){
+       _tlUiIn=1;
+       try{openTroliTripWin(row,badge)}finally{_tlUiIn=0}
+       return;
+      }
+     }
+    }
+   }catch(_){}
+   const r=_origK215Ui.apply(this,arguments);
+   markTroliWin();
+   return r;
+  };
+ }
+
+ function openTroliTripWin(row,b){
+  const tid=row&&row.dataset&&row.dataset.tid;
+  if(!tid||!isTroliTid(tid))return;
+  const g=K334TL.g||{};
+  const R=(typeof K215!=='undefined'&&K215.R&&K215.R[tid])||{};
+  const d=row.querySelector('.twd,.k89dir,.k89d');
+  const lbl=R.lab||(b&&(b.getAttribute('title')||b.textContent)||'').trim()||'T';
+  const hs=R.dir||(d?d.textContent.trim():'');
+  const ymd=row.dataset.ymd||R.ymd||todayYmd();
+  const st={tid,ymd,lbl,to:hs,from:R.from||g.nm||'',hm:R.hm||'',lat:g.lat,lon:g.lon};
+  K215.R[tid]=Object.assign({},R,{ymd,lab:lbl,dir:hs,from:st.from,hm:st.hm});
+  K215.pick=tid;
+  try{k215Ui()}catch(_){}
+  try{
+   if(typeof K239!=='undefined'){
+    K239.vdeps=typeof k239DomDeps==='function'?k239DomDeps(row.closest('.k89plist')):[];
+    K239.vsn=g.nm||'';
+   }
+  }catch(_){}
+  if(typeof k232VOpen==='function')k232VOpen(st);
+ }
+
+ if(typeof k239Mav==='function'){
+  const _origK239Mav=k239Mav;
+  k239Mav=function(row,b){
+   try{
+    if(row&&row.dataset&&isTroliTid(row.dataset.tid)){openTroliTripWin(row,b);return}
+   }catch(_){}
+   return _origK239Mav.apply(this,arguments);
+  };
+ }
+
+ /* Troli ablak kattintások */
+ document.addEventListener('click',e=>{
+  const win=e.target&&e.target.closest&&e.target.closest('.fw.kv7w.k334tlw');
+  if(!win)return;
+  const badge=e.target.closest('.k89row[data-tid^="troli:"] .k333ln, .k89row[data-tid^="troli:"] .k333num, .k89row[data-tid^="troli:"] .rt');
+  if(badge){
+   const row=badge.closest('.k89row[data-tid^="troli:"]');
+   if(row){
+    e.preventDefault();e.stopImmediatePropagation();
+    openTroliTripWin(row,badge);
+    return;
+   }
+  }
+  const row=e.target.closest('.k89row[data-tid^="troli:"]');
+  if(row&&!e.target.closest('button,a')){
+   e.preventDefault();e.stopImmediatePropagation();
+   const tid=row.dataset.tid;
+   if(tid){
+    K215.pick=(K215.pick===tid?'':tid);
+    try{k215Ui()}catch(_){}
+   }
+  }
+ },true);
+
+ /* ---------- 5) K215 térképi színezés: troli KT pótlás = KT-zöld (#3ee6a4), troli saját útvonal = piros (#ff3b30) ---------- */
+ function syncTroliPlBody(){
+  try{
+   const m=typeof focusMap!=='undefined'?focusMap:null;
+   let hasTlPl=false;
+   if(m){
+    m.eachLayer(l=>{
+     if(!(l instanceof L.Polyline)||(l instanceof L.Polygon))return;
+     const c=' '+((l.options&&l.options.className)||'')+' ';
+     const pc=(l._path&&l._path.getAttribute&&l._path.getAttribute('class'))||'';
+     if(c.indexOf(' k334tl-pl ')>=0||(' '+pc+' ').indexOf(' k334tl-pl ')>=0)hasTlPl=true;
+    });
+   }
+   document.body.classList.toggle('k334tlpl',hasTlPl);
+   if(hasTlPl)document.body.classList.remove('k333mavpl');
+  }catch(_){}
+ }
+
+ function styleTroliK215Layer(){
+  try{
+   const C=typeof K215!=='undefined'?K215.sel:null;
+   const J=typeof K215!=='undefined'?K215.J:null;
+   const Lgrp=typeof K215!=='undefined'?K215.L:null;
+   const isTl=!!((C&&isTroliTid(C.tid))||(J&&J._troli));
+   if(!isTl||!Lgrp||typeof Lgrp.eachLayer!=='function'){syncTroliPlBody();return}
+   const pot=!!(C&&C.own&&K215.P&&K215.P.legs);
+   Lgrp.eachLayer(l=>{
+    if(!l)return;
+    const cn=' '+((l.options&&l.options.className)||'')+' ';
+    const addC=cls=>{
+     if(l.options)l.options.className=((l.options.className||'')+' '+cls).trim();
+     if(l._path&&l._path.classList)l._path.classList.add(cls);
+    };
+    if(cn.indexOf(' k215p0 ')>=0)addC('k334tl-p0');
+    if(cn.indexOf(' k215pl ')>=0)addC('k334tl-pl');
+    if(cn.indexOf(' k215l0 ')>=0)addC('k334tl-ov0');
+    if(cn.indexOf(' k215tr ')>=0)addC('k334tl-ov');
+    if(cn.indexOf(' k215st ')>=0&&typeof l.setStyle==='function'){
+     if(pot){
+      l.setStyle({color:'#3ee6a4',fillColor:'#041c12',fillOpacity:1,weight:2});
+      const tt=l.getTooltip&&l.getTooltip();
+      if(tt){
+       if(tt.options)tt.options.className=((tt.options.className||'')+' k334tl-pttt').trim();
+       const te=tt.getElement&&tt.getElement();
+       if(te&&te.classList)te.classList.add('k334tl-pttt');
+      }
+     }else{
+      l.setStyle({fillColor:'#ff3b30',fillOpacity:1,color:'#180404',weight:2});
+      const tt=l.getTooltip&&l.getTooltip();
+      if(tt){
+       if(tt.options)tt.options.className=((tt.options.className||'')+' k334tl-ovtt').trim();
+       const te=tt.getElement&&tt.getElement();
+       if(te&&te.classList)te.classList.add('k334tl-ovtt');
+      }
+     }
+    }
+   });
+   styleTroliKtButtons(document);
+   syncTroliPlBody();
+  }catch(_){}
+ }
+
+ if(typeof k215Draw==='function'){
+  const _origK215Draw=k215Draw;
+  k215Draw=function(){
+   const r=_origK215Draw.apply(this,arguments);
+   styleTroliK215Layer();
+   setTimeout(styleTroliK215Layer,0);
+   return r;
+  };
+ }
+ if(typeof k215Clear==='function'){
+  const _origK215Clear=k215Clear;
+  k215Clear=function(){
+   const r=_origK215Clear.apply(this,arguments);
+   syncTroliPlBody();
+   return r;
+  };
+ }
+ if(typeof window.__k333!=='undefined'&&window.__k333&&typeof window.__k333.syncMavPl==='function'){
+  const _origSyncMav=window.__k333.syncMavPl;
+  window.__k333.syncMavPl=function(){
+   const r=_origSyncMav.apply(this,arguments);
+   syncTroliPlBody();
+   return r;
+  };
+ }
+ setInterval(syncTroliPlBody,500);
+
+ /* ---------- 6) Troli csempe (CSAK T:V~troli:): piros troli ikon ---------- */
+ if(typeof kjTileHtml==='function'){
+  const _origKjTileHtml=kjTileHtml;
+  kjTileHtml=function(p){
+   const h=_origKjTileHtml.apply(this,arguments);
+   try{
+    if(typeof h!=='string'||String(p||'').indexOf('T:V~troli:')!==0)return h;
+    const T=document.createElement('template');
+    T.innerHTML=h;
+    const ic=T.content.querySelector('.kjeu.kv7tl');
+    if(ic){
+     ic.classList.remove('kv7tl');
+     ic.classList.add('k334tl-tl');
+     const old=ic.querySelector('svg');
+     if(old)old.outerHTML=TROLI_ICO;
+     else ic.innerHTML=TROLI_ICO;
+    }
+    return T.innerHTML;
+   }catch(_){return h}
+  };
+ }
+
+ /* Indítás */
+ [0,300,1200,3000].forEach(dl=>setTimeout(()=>{
+  if(tlAnyOn())k334TlSched(0);
+  hookTlMaps();tlApplySize();ensureTlSliders();
+ },dl));
+ setInterval(()=>{hookTlMaps();ensureTlSliders()},900);
+})();
+</script>
