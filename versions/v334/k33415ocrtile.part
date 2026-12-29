@@ -1,0 +1,16 @@
+<script id="k33415ocrtile">
+/* k33415ocrtile (v3.34.15): csak az Android APK-ban – a fotóról felismert legjobb rendszámból azonnal csempe */
+(function(){
+  const P = window.__K334_PLATE_OCR;
+  if (!P) return;
+  P.onRecognized = function(c){
+    if (!window.KtApkLetoltes || !c || !c.plate) return '';
+    if (typeof kjAdd !== 'function') return '';
+    const n = typeof normPlate === 'function' ? normPlate(c.plate) : c.plate;
+    const existed = typeof kjLoad === 'function' && !!kjLoad().t[n];
+    kjAdd(c.plate);
+    if (typeof kjLoad === 'function' && !kjLoad().t[n]) return '';
+    return existed ? '· csempe már létezik' : '· csempe létrehozva';
+  };
+})();
+</script>
