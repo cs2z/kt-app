@@ -73,6 +73,24 @@
 #k3349tl .k3349dr.past{opacity:.55}
 #k3349tl .k3349msg{margin:8px 2px;color:#ffb547;font:700 12.5px/1.4 var(--mono,monospace)}
 @media (max-width:520px){#k3349tl .k3349cur{grid-template-columns:minmax(0,1fr) 100px}#k3349tl .k3349clk b{font-size:14px}}
+/* v3.34.11: csak mobilon teljes képernyős, önálló idővonal */
+#k3349tl.k3349mob{
+ position:fixed!important;inset:0!important;
+ left:0!important;top:0!important;right:0!important;bottom:0!important;
+ width:100%!important;max-width:none!important;min-width:0!important;
+ height:100vh!important;height:100dvh!important;max-height:none!important;min-height:0!important;
+ margin:0!important;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)!important;
+ box-sizing:border-box!important;border:0!important;border-radius:0!important;
+ transform:none!important;translate:none!important;
+ z-index:2147482990!important;
+ background:linear-gradient(180deg,#0c1626 0%,#050a14 100%);
+ pointer-events:auto;overscroll-behavior:contain;
+}
+#k3349tl.k3349mob>.k3349hd{flex:0 0 auto;display:flex;flex-direction:column;max-height:60%;box-sizing:border-box;overflow:hidden}
+#k3349tl.k3349mob .k3349top,#k3349tl.k3349mob .k3349clk{flex:0 0 auto}
+#k3349tl.k3349mob .k3349sw{min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain}
+#k3349tl.k3349mob .k3349x{width:40px;height:40px;padding:0}
+#k3349tl.k3349mob>.k3349body{flex:1 1 auto;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;padding-bottom:16px}
 </style>
 <script id="k3349metrotljs">
 /* k3349metro_tl (v3.34.9): metró idővonal-ablak. Csak metro: meneteknél; a többi jármű négy gombja változatlan. */
@@ -240,7 +258,39 @@
   });
   return el;
  }
+ function isMobile(){
+  const B=document.body; if(!B)return false;
+  /* A kt-tartalek mobilos változaton is megvan a body.kdesk; a mobil elrendezést a k290m / kmp jelzi. */
+  if(document.documentElement.classList.contains('k290m')||B.classList.contains('kmp'))return true;
+  try{if(typeof k28MoOn==='function')return k28MoOn()}catch(e){}
+  try{if(typeof k27Desk==='function')return !k27Desk()}catch(e){}
+  return !B.classList.contains('kdesk');
+ }
+ let openedKey='',mobileSeq=0,mobileLoading=false;
+ function keyOf(info){return info?info.tid+'~'+info.ymd:''}
+ function syncMobile(el){
+  if(!el)return false;
+  if(isMobile()){
+   let host=document.fullscreenElement||document.body;
+   if(host.tagName==='CANVAS'||host.tagName==='VIDEO'||host===el||el.contains(host))host=document.body;
+   if(host===document.documentElement)host=document.body;
+   if(el.parentNode!==host)host.appendChild(el);
+   if(!el.classList.contains('k3349mob'))el.classList.add('k3349mob');
+   return true;
+  }
+  if(el.classList.contains('k3349mob')){
+   el.classList.remove('k3349mob');
+   const wrap=document.querySelector('.mapwrap');
+   if(wrap&&el.parentNode!==wrap)wrap.appendChild(el);
+   ['right','bottom'].forEach(k=>el.style.removeProperty(k));
+  }
+  return false;
+ }
  function place(el){
+  if(el&&syncMobile(el)){
+   el.style.left='0';el.style.top='0';el.style.right='0';el.style.bottom='0';
+   return;
+  }
   const wrap=document.querySelector('.mapwrap'); if(!wrap||!el)return;
   const wr=wrap.getBoundingClientRect();
   const mw=metroWin();
@@ -249,19 +299,24 @@
   el.style.left=Math.round(left)+'px'; el.style.top=Math.round(top)+'px';
  }
 
- function closeTl(){TL.open=false;const el=document.getElementById('k3349tl');if(el)el.classList.add('hidden');document.querySelectorAll('button.k3349tlb').forEach(b=>b.classList.remove('on'));clearInterval(TL.timer);TL.timer=0}
+ function closeTl(){if(isMobile()||mobileLoading){mobileSeq++;mobileLoading=false}TL.open=false;const el=document.getElementById('k3349tl');if(el)el.classList.add('hidden');document.querySelectorAll('button.k3349tlb').forEach(b=>b.classList.remove('on'));clearInterval(TL.timer);TL.timer=0}
  TL.close=closeTl;
 
  async function openTl(w){
   const info=winInfo(w); if(!info)return;
+  const mob=isMobile();
+  const seq=mob?++mobileSeq:mobileSeq;
+  if(mob){openedKey=keyOf(info);mobileLoading=true}
   TL.open=true;
   document.querySelectorAll('button.k3349tlb').forEach(b=>b.classList.add('on'));
-  const el=panel(); if(!el)return;
+  const el=panel(); if(!el){if(mob)mobileLoading=false;return}
   el.classList.remove('hidden');
   el.innerHTML='<div class="k3349hd"><div class="k3349top"><span class="k3349ttl">Idővonal</span><span class="k3349src">menetrendi adat</span><button type="button" class="k3349x" aria-label="Idővonal bezárása">✕</button></div></div><div class="k3349body"><div class="k3349msg">Menetrend betöltése…</div></div>';
   place(el);
   const D=await loadData();
   if(!TL.open)return;
+  if(mob&&seq!==mobileSeq)return;
+  if(mob)mobileLoading=false;
   if(!D){el.querySelector('.k3349body').innerHTML='<div class="k3349msg">A metró menetrend nem tölthető be ('+E(TL.err)+').</div>';return}
   const f=findTrip(info.tid,info.ymd);
   if(!f){el.querySelector('.k3349body').innerHTML='<div class="k3349msg">Ez a metrómenet a menetrendi kivonatban nem található.</div>';return}
@@ -274,6 +329,7 @@
 
  function render(force){
   const el=document.getElementById('k3349tl'); if(!el||!TL.open||!TL.data)return;
+  if(isMobile()&&(mobileLoading||!TL.ymd))return;
   const {list,trip}=viewTrip();
   const now=nowRel(TL.ymd);
   const body=el.querySelector('.k3349body');
@@ -343,6 +399,14 @@
  }
  function tick(){
   if(!TL.open)return;
+  if(isMobile()){
+   const el=document.getElementById('k3349tl');
+   if(el)syncMobile(el);
+   if(!mobileLoading)render(false);
+   return;
+  }
+  const old=document.getElementById('k3349tl');
+  if(old&&old.classList.contains('k3349mob'))place(old);
   if(!metroWin()){closeTl();return}
   render(false);
  }
@@ -352,11 +416,19 @@
   if(!b)return;
   e.preventDefault();e.stopImmediatePropagation();
   const w=b.closest('.mapwrap>.qmenu.k232w');
-  if(TL.open){closeTl();return}
+  if(TL.open){
+   if(isMobile()&&w){
+    const info=winInfo(w);
+    if(info&&keyOf(info)!==openedKey){openTl(w);return}
+   }
+   closeTl();return;
+  }
   if(w)openTl(w);
  },true);
 
  const mo=new MutationObserver(()=>{try{patchButtons()}catch(e){}});
+ window.addEventListener('resize',()=>{if(TL.open){const el=document.getElementById('k3349tl');if(el&&(isMobile()||el.classList.contains('k3349mob')))place(el)}});
+ document.addEventListener('fullscreenchange',()=>{if(TL.open&&isMobile()){const el=document.getElementById('k3349tl');if(el)place(el)}});
  mo.observe(document.documentElement,{childList:true,subtree:true});
  patchButtons();
 
