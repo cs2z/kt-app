@@ -1304,13 +1304,15 @@
      if(!T.length)bh+='<div class="k3349msg">Nincs indulási adat.</div>';
      T.forEach(x=>{
       const xDep=x.pdep||x.dep;
-      const xLn=x.ln&&x.ln!==S.ln?'<span class="lnb">'+E(x.ln)+'</span>':'';
+      const xLine=S.hasForda?(x.ln||S.ln):(x.ln&&x.ln!==S.ln?x.ln:'');
+      const xLn=xLine?'<span class="lnb">'+E(xLine)+'</span>':'';
       const xF=x.fno?' · F'+E(x.fno):'';
       bh+='<div class="k3349dr'+(x.tid===t.tid?' me':'')+(xDep<now-30?' past':'')+'"><b>'+hm(xDep)+'</b><span class="d">'+xLn+E(x.head||(x.to&&x.to.n)||'')+xF+'</span><span class="cd" data-cd="'+xDep+'">'+E(cd(xDep-now))+'</span></div>';
      });
      bh+='</div>';
     }
-    const lnTag=S.hasForda&&t.ln&&t.ln!==S.ln?'<span class="lnb">'+E(t.ln)+'</span>':'';
+    const tLine=S.hasForda?(t.ln||S.ln):'';
+    const lnTag=tLine?'<span class="lnb">'+E(tLine)+'</span>':'';
     bh+='<button type="button" class="k3349tr'+(isView?' view':'')+(isCur?' cur':'')+(tEnd<=now&&!isCur?' past':'')+'" data-tid="'+E(t.tid)+'" data-k33413trip="'+E(t.tid)+'"><b>'+hm(t.pdep||t.dep)+'</b><span class="d">'+lnTag+E((t.from&&t.from.n?t.from.n+' → ':'')+(t.head||(t.to&&t.to.n)||''))+'</span><span class="a">'+hm(t.parr||t.arr)+'</span></button>';
     if(isView){
      const nb=neighbors(t);
