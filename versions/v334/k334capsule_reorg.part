@@ -270,6 +270,7 @@
  }
 
  const METRO_TERMS=['Mexikói út','Vörösmarty tér','Déli pályaudvar','Örs vezér tere','Újpest-központ','Újpest központ','Kőbánya-Kispest','Kőbánya Kispest','Kelenföld vasútállomás','Keleti pályaudvar'].map(t=>nmOf(t));
+ window.__k334Roles={tram:s=>isTramVaStop(s),metro:nm=>isMetroVa(nm)};
  function isMetroVa(nm){
   const n=nmOf(nm);if(!n)return false;
   return METRO_TERMS.some(t=>n.indexOf(t)>=0);

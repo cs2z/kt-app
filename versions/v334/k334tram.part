@@ -699,7 +699,8 @@ html body .mapwrap .kjt.k304t.k334st>.k304sn{
      radius:trDotR(),weight:2,color:'#141000',opacity:1,fillColor:'#ffd800',fillOpacity:1,
      className:'k334trs',bubblingMouseEvents:false
     });
-    c.bindTooltip(ttTxt,{permanent:perm,interactive:true,direction:'right',offset:[7,0],className:'k88ml k334trl',opacity:1});
+    c._kmsStop=s;
+     c.bindTooltip(ttTxt,{permanent:perm,interactive:true,direction:'right',offset:[7,0],className:'k88ml k334trl',opacity:1});
     const bindTtEl=()=>{try{const tt=c.getTooltip&&c.getTooltip(),te=tt&&tt.getElement&&tt.getElement();if(te&&!te._k334trc){te._k334trc=1;te.style.pointerEvents='auto';te.style.cursor='pointer';te.addEventListener('click',ev=>{try{ev.preventDefault();ev.stopPropagation()}catch(_){}k334TrOpen(s)})}}catch(_){}};
     c.on('tooltipopen',bindTtEl);
     c.on('click',go(s));

@@ -580,7 +580,8 @@ body.k334mtpl .leaflet-overlay-pane path.k283ch:not(.k283chc){stroke:#b8ffe3!imp
      radius:st==='j'?6.5:5.5,weight:2.2,color:'#0b0f14',opacity:1,fillColor:mt.bg,fillOpacity:1,
      className:'k334mts k334mts-'+mt.key,bubblingMouseEvents:false
     });
-    c.bindTooltip(ttHtml,{permanent:perm,interactive:true,direction:'right',offset:[8,0],className:'k88ml k334mtl k334mtl-'+mt.key,opacity:1});
+    c._kmsStop=s;
+     c.bindTooltip(ttHtml,{permanent:perm,interactive:true,direction:'right',offset:[8,0],className:'k88ml k334mtl k334mtl-'+mt.key,opacity:1});
     const bindTtEl=()=>{
      try{
       const tt=c.getTooltip&&c.getTooltip(),te=tt&&tt.getElement&&tt.getElement();
