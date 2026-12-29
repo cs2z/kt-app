@@ -1,0 +1,85 @@
+<style id="k3347stopxcss">
+/* k3347stopx (v3.34.7): a .fw.kv7w megálló- és állomásablakok bezárógombja
+   a fejléc jobb szélén, a navigációs k435hud piros X kicsinyített megjelenésével. */
+html body .fw.kv7w > .fwh.kv7h{
+ display:flex!important;
+ align-items:center!important;
+ box-sizing:border-box;
+ padding-right:6px!important;
+ gap:6px;
+}
+html body .fw.kv7w > .fwh.kv7h > .fwt{
+ flex:1 1 auto!important;
+ min-width:0!important;
+ overflow:hidden;
+}
+html body .fw.kv7w > .fwh.kv7h .kv7n{
+ min-width:0!important;
+ overflow:hidden;
+ text-overflow:ellipsis;
+ white-space:nowrap;
+}
+html body .fw.kv7w > .fwh.kv7h > button.fwx{
+ position:relative!important;
+ inset:auto!important;
+ transform:none!important;
+ order:999!important;
+ flex:0 0 32px!important;
+ margin:0 0 0 auto!important;
+ width:32px!important;height:32px!important;
+ min-width:32px!important;min-height:32px!important;
+ max-width:32px!important;max-height:32px!important;
+ box-sizing:border-box!important;
+ border-radius:50%!important;
+ border:2px solid #ff1a1a!important;
+ background-color:#5c0505!important;
+ background-image:radial-gradient(circle at 50% 35%,#8a0a0a,#5c0505 78%)!important;
+ color:#ff2020!important;
+ font-size:0!important;
+ box-shadow:0 0 6px rgba(255,24,24,.75),0 1px 4px rgba(0,0,0,.6)!important;
+ z-index:2!important;
+ display:flex!important;align-items:center!important;justify-content:center!important;
+ padding:0!important;
+ overflow:visible!important;
+ cursor:pointer;
+}
+html body .fw.kv7w > .fwh.kv7h > button.fwx svg.k3347x{
+ width:78%!important;height:78%!important;
+ display:block;flex:0 0 auto;pointer-events:none;
+}
+html body .fw.kv7w > .fwh.kv7h > button.fwx svg.k3347x path{
+ stroke:#ff1e1e;stroke-width:4.2;stroke-linecap:round;fill:none;
+}
+</style>
+<script id="k3347stopxjs">
+(function(){
+ if(window.__k3347stopx)return;window.__k3347stopx=1;
+ const SEL='.fw.kv7w > .fwh.kv7h > button.fwx';
+ function paint(b){
+  if(b.querySelector('svg.k3347x'))return;
+  b.innerHTML='<svg class="k3347x" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.2 3.2 L20.8 20.8 M20.8 3.2 L3.2 20.8"/></svg>';
+ }
+ function scan(root){
+  if(!root||root.nodeType!==1&&root.nodeType!==9)return;
+  if(root.matches&&root.matches(SEL))paint(root);
+  if(root===document||root.matches('.fw.kv7w')||root.matches('.kv7h')||root.firstElementChild){
+   root.querySelectorAll(SEL).forEach(paint);
+  }
+ }
+ new MutationObserver(records=>{
+  const roots=new Set();
+  for(const r of records){
+   const t=r.target;
+   if(t&&t.nodeType===1){
+    const b=t.closest(SEL);
+    if(b){roots.add(b);continue;}
+   }
+   for(const n of r.addedNodes){
+    if(n.nodeType===1&&(n.matches('.fw.kv7w,.kv7h,.fwx')||n.querySelector('.fw.kv7w')))roots.add(n);
+   }
+  }
+  roots.forEach(scan);
+ }).observe(document.documentElement,{childList:true,subtree:true,characterData:true});
+ scan(document);
+})();
+</script>
