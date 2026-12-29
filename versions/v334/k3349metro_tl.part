@@ -64,7 +64,9 @@
 #k3349tl .k3349nb .gp{color:#ffe14d;font:800 11px/1.2 var(--mono,monospace)}
 #k3349tl .k3349nb .pv{--c:#3d8bff}
 #k3349tl .k3349nb .nx{--c:#c08bff}
-#k3349tl .k3349treff{margin:4px 0;border:1px solid rgba(255,180,71,.45);border-radius:8px;padding:3px 4px;background:rgba(30,20,6,.35)}
+#k3349tl .k3349treff{margin:4px 0;border:1px solid rgba(255,180,71,.45);border-radius:8px;padding:3px 4px;background:rgba(30,20,6,.35);display:flex;flex-direction:column;height:150px;box-sizing:border-box}
+#k3349tl .k3349treff>.th{flex:0 0 auto}
+#k3349tl .k3349trs{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}
 #k3349tl .k3349treff .th{color:#ffb547;font:900 10.5px/1.4 var(--mono,monospace);letter-spacing:.06em;text-transform:uppercase;padding:1px 2px 3px}
 #k3349tl .k3349dr{display:grid;grid-template-columns:3.4em minmax(0,1fr) 4.2em;gap:6px;align-items:center;padding:3px 3px;border-bottom:1px solid rgba(255,180,71,.12);font:700 12px/1.25 var(--mono,monospace)}
 #k3349tl .k3349dr .d{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -346,6 +348,8 @@
   const now=nowRel(TL.ymd);
   const body=el.querySelector('.k3349body');
   const keep=body?body.scrollTop:0;
+  const trsOld=el.querySelector('.k3349trs');
+  if(trsOld){TL.treffScroll=trsOld.scrollTop;TL.treffScrollKey=trsOld.dataset.tk||''}
   const sig=[TL.viewFk,trip&&trip.tid,list.length,TL.ymd].join('|');
   const rebuild=force||sig!==TL.sig;
   if(!force&&sig!==TL.sig)TL.scrollOnce=true;
@@ -363,11 +367,15 @@
    list.forEach((t,idx)=>{
     const isView=trip&&t.tid===trip.tid;
     if(isView){
-     const T=treff(t,idx>0?list[idx-1]:null);
-     bh+='<div class="k3349treff"><div class="th">Treff indulások · '+E(t.from.n)+' · menetrend szerint</div>';
+     const Tprev=idx>0?list[idx-1]:null;
+     const TAll=dayTrips(TL.route,TL.ymd).filter(q=>q.from.p===t.from.p&&q.dir===t.dir).sort((a,b)=>a.dep-b.dep);
+     const TCompact=treff(t,Tprev);
+     let TStart=TCompact.length?TAll.findIndex(q=>q.tid===TCompact[0].tid):-1;
+     const T=TStart>=0?TAll:[];
+     bh+='<div class="k3349treff" data-tk="'+E(t.tid)+'"><div class="th">Treff indulások · '+E(t.from.n)+' · menetrend szerint</div><div class="k3349trs" data-tk="'+E(t.tid)+'">';
      if(!T.length)bh+='<div class="k3349msg">Nincs menetrendi indulás.</div>';
-     T.forEach(x=>{bh+='<div class="k3349dr'+(x.tid===t.tid?' me':'')+(x.dep<now-30?' past':'')+'"><b>'+hm(x.dep)+'</b><span class="d">'+E(x.head||x.to.n)+' · F'+E(x.fno)+'</span><span class="cd" data-cd="'+x.dep+'">'+E(cd(x.dep-now))+'</span></div>'});
-     bh+='</div>';
+     T.forEach((x,xi)=>{bh+='<div class="k3349dr'+(x.tid===t.tid?' me':'')+(x.dep<now-30?' past':'')+'" data-ti="'+xi+'"'+(xi===TStart?' data-tstart="1"':'')+'><b>'+hm(x.dep)+'</b><span class="d">'+E(x.head||x.to.n)+' · F'+E(x.fno)+'</span><span class="cd" data-cd="'+x.dep+'">'+E(cd(x.dep-now))+'</span></div>'});
+     bh+='</div></div>';
     }
     bh+='<button type="button" class="k3349tr'+(isView?' view':'')+(t.arr<=now?' past':'')+'" data-tid="'+E(t.tid)+'" data-k3349trip="'+E(t.tid)+'"><b>'+hm(t.dep)+'</b><span class="d">'+E(t.from.n)+' → '+E(t.head||t.to.n)+'</span><span class="a">'+hm(t.arr)+'</span></button>';
     if(isView){
@@ -390,6 +398,17 @@
     const cur=el.querySelector('.k3349treff')||el.querySelector('.k3349tr.view');
     if(cur&&b2){b2.scrollTop=Math.max(0,b2.scrollTop+cur.getBoundingClientRect().top-b2.getBoundingClientRect().top-4)}
    } else if(b2) b2.scrollTop=keep;
+   const trs=el.querySelector('.k3349trs');
+   if(trs){
+    const tk=trs.dataset.tk||'';
+    if(TL.treffScrollKey===tk&&TL.treffScroll!=null){
+     trs.scrollTop=TL.treffScroll;
+    }else{
+     const st=trs.querySelector('[data-tstart]')||trs.querySelector('.k3349dr.me');
+     trs.scrollTop=st?Math.max(0,st.getBoundingClientRect().top-trs.getBoundingClientRect().top+trs.scrollTop):0;
+     TL.treffScrollKey=tk;TL.treffScroll=trs.scrollTop;
+    }
+   }
   }
   updateClock();
  }

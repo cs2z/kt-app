@@ -88,11 +88,18 @@
 #k33413tl .k3349nb .pl{display:block;color:#3ee6a4;font:800 10.5px/1.25 var(--mono,monospace);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #k33413tl .k3349nb .pv{--c:#3d8bff}
 #k33413tl .k3349nb .nx{--c:#c08bff}
-#k33413tl .k3349treff{margin:4px 0;border:1px solid rgba(255,180,71,.45);border-radius:8px;padding:3px 4px;background:rgba(30,20,6,.35)}
+#k33413tl .k3349treff{margin:4px 0;border:1px solid rgba(255,180,71,.45);border-radius:8px;padding:3px 4px;background:rgba(30,20,6,.35);display:flex;flex-direction:column;height:150px;box-sizing:border-box}
+#k33413tl .k3349treff>.th{flex:0 0 auto}
+#k33413tl .k3349trs{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+#k33413tl,#k33413tl *,#k3349tl,#k3349tl *{scrollbar-width:none;-ms-overflow-style:none}
+#k33413tl::-webkit-scrollbar,#k33413tl *::-webkit-scrollbar,#k3349tl::-webkit-scrollbar,#k3349tl *::-webkit-scrollbar{display:none;width:0;height:0}
 #k33413tl .k3349treff .th{color:#ffb547;font:900 10.5px/1.4 var(--mono,monospace);letter-spacing:.06em;text-transform:uppercase;padding:1px 2px 3px}
 #k33413tl .k3349dr{display:grid;grid-template-columns:3.4em minmax(0,1fr) 4.2em;gap:6px;align-items:center;padding:3px 3px;border-bottom:1px solid rgba(255,180,71,.12);font:700 12px/1.25 var(--mono,monospace)}
 #k33413tl .k3349dr .d{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #k33413tl .k3349dr .cd{text-align:right;color:#ffe14d;white-space:nowrap}
+#k33413tl .k3349dr .d:has(>.dst){display:flex;align-items:center}
+#k33413tl .k3349dr .dst{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#k33413tl .k3349dr .tpl{flex:0 0 auto;margin-left:5px;padding:0 3px;border-radius:3px;background:rgba(62,230,164,.16);color:#3ee6a4;font:900 11px/1.3 var(--mono,monospace);white-space:nowrap}
 #k33413tl .k3349dr.me{background:rgba(62,230,164,.14);box-shadow:inset 4px 0 0 #3ee6a4;border-radius:4px}
 #k33413tl .k3349dr.past{opacity:.55}
 #k33413tl .k3349msg{margin:8px 2px;color:#ffb547;font:700 12.5px/1.4 var(--mono,monospace)}
@@ -142,7 +149,7 @@
   trips:[],
   allDeps:[],
   dirHead:'',
-  pin:'', pinSched:'', anchor:'',
+  pin:'', pinSched:'', anchor:'', treffEarly:'', treffScroll:null, treffScrollKey:'',
   scrollOnce:false, sig:'', timer:0, liveTimer:0,
   winKey:'', winSel:'',
  };
@@ -756,6 +763,28 @@
   const i=L.findIndex(t=>t.tid===trip.tid);
   return {prev:i>0?L[i-1]:null, next:(i>=0&&i<L.length-1)?L[i+1]:null};
  }
+ /* v3.34.18: a végállomás teljes napi induláslistája (ugyanaz a forrás, mint a treff() szelete) */
+ function treffAll(trip){
+  let L;
+  if(S.allDeps&&S.allDeps.length){
+   L=S.allDeps.slice().sort((a,b)=>(a.dep||0)-(b.dep||0));
+  }else if(S.hasForda){
+   const fid=trip.from&&trip.from.id, fn=normNm(trip.from&&trip.from.n);
+   L=S.trips.filter(t=>(fid&&t.from&&t.from.id===fid)||(fn&&t.from&&normNm(t.from.n)===fn)).sort((a,b)=>(a.dep||0)-(b.dep||0));
+  }else{
+   L=S.trips.slice().sort((a,b)=>(a.dep||0)-(b.dep||0));
+  }
+  return L;
+ }
+ function treffStart(trip,prev,L){
+  let i=L.findIndex(t=>t.tid===trip.tid);
+  if(i<0&&trip.dep)i=L.findIndex(t=>Math.abs((t.dep||0)-trip.dep)<90&&(!t.ln||t.ln===trip.ln));
+  if(i<0)return -1;
+  const from=prev&&(prev.parr||prev.arr)?(prev.parr||prev.arr):trip.dep-600;
+  let a=i; while(a>0&&L[a-1].dep>=from&&i-a<5)a--;
+  if(a===i&&i>0)a=i-1;
+  return a;
+ }
  function treff(trip,prev){
   let L;
   if(S.allDeps&&S.allDeps.length){
@@ -773,6 +802,44 @@
   let a=i; while(a>0&&L[a-1].dep>=from&&i-a<5)a--;
   if(a===i&&i>0)a=i-1;
   return L.slice(a,Math.min(L.length,i+2));
+ }
+
+ /* v3.34.18: Treff sor rendszáma – előbb a menet saját élő járműve, aztán az azonos forda élő járműve (testvérvonalakkal együtt) */
+ function treffPlate(x){
+  if(!S.hasForda||!x)return '';
+  const a=liveForTrip(x.tid);
+  if(a&&a.plate)return a.plate;
+  /* a forda mostani járműve csak a közeli indulásokra érvényes */
+  const dt=(x.pdep||x.dep||0)-nowEpoch();
+  if(dt<-1800||dt>5400)return '';
+  const c=S.rid&&C.veh[S.rid];
+  if(x.fk&&c&&c.byFk&&c.byFk[x.fk]&&c.byFk[x.fk].plate)return c.byFk[x.fk].plate;
+  return '';
+ }
+ /* v3.34.18: a következő megálló indexe – ugyanúgy, ahogy a megállólista számolja */
+ function nextStopIdx(stops,lv,now){
+  let nx=-1;
+  if(lv&&lv.stopSeq!=null)nx=stops.findIndex(s=>s.seq>=lv.stopSeq);
+  if(nx<0)stops.forEach((s,i)=>{const tm=s.pdep||s.dep||s.parr||s.arr;if(nx<0&&tm>=now-30)nx=i});
+  return nx;
+ }
+ /* v3.34.18: korai Treff átfordítás – csak a saját, éppen vezetett meneten, ha van következő menet a fordában,
+    és a következő megálló már legfeljebb a végállomás előtti második (nx >= stops.length-3).
+    Ha egyszer átfordult, ugyanazon a meneten átfordulva marad (nincs vissza-vissza villogás). */
+ function earlyTreff(list,trip,idx,lv,now){
+  if(!S.hasForda||!trip||S.viewFk!==S.ownFk)return null;
+  const next=idx>=0&&idx<list.length-1?list[idx+1]:null;
+  if(!next)return null;
+  if(S.pin&&S.pin!==trip.tid)return null;
+  const sc=schedCur(list,now);
+  if(!sc||sc.tid!==trip.tid)return null;
+  if(S.treffEarly===trip.tid)return next;
+  const stC=C.stops[S.vtype+'|'+trip.tid+'|'+S.ymd];
+  const stops=stC&&stC.stops;
+  if(!stops||stops.length<2)return null;
+  const nx=nextStopIdx(stops,lv,now);
+  if(nx>=0&&nx>=stops.length-3){S.treffEarly=trip.tid;return next}
+  return null;
  }
 
  /* ---------- Adatbetöltők járműfajtánként ---------- */
@@ -1261,7 +1328,12 @@
   const dlSec=stC&&stC.delaySec!=null?stC.delaySec:null;
   const body=el.querySelector('.k3349body');
   const keep=body?body.scrollTop:0;
-  const sig=[S.vtype,S.viewFk,trip&&trip.tid,list.length,S.ymd,stC?stC.t:0,lv?lv.plate+':'+lv.stopSeq:''].join('|');
+  const trsOld=el.querySelector('.k3349trs');
+  if(trsOld){S.treffScroll=trsOld.scrollTop;S.treffScrollKey=trsOld.dataset.tk||''}
+  const eIdx=trip?list.findIndex(x=>x.tid===trip.tid):-1;
+  const eNext=earlyTreff(list,trip,eIdx,lv,now);
+  const plSig=S.hasForda&&trip?treff(eNext||trip,eNext?trip:(eIdx>0?list[eIdx-1]:null)).map(x=>treffPlate(x)).join(','):'';
+  const sig=[S.vtype,S.viewFk,trip&&trip.tid,list.length,S.ymd,stC?stC.t:0,lv?lv.plate+':'+lv.stopSeq:'',eNext?eNext.tid:'',plSig].join('|');
   const rebuild=force||sig!==S.sig;
   if(!force&&sig!==S.sig&&trip&&S.sig&&S.sig.split('|')[2]!==trip.tid)S.scrollOnce=true;
   S.sig=sig;
@@ -1298,18 +1370,26 @@
     const isCur=isView&&(S.hasForda?S.viewFk===S.ownFk:t.tid===S.tid);
     const tEnd=t.parr||t.arr||(t.dep?t.dep+1800:0);
     if(isView){
-     const T=treff(t,idx>0?list[idx-1]:null);
-     const trFrom=(t.from&&t.from.n)||'';
-     bh+='<div class="k3349treff"><div class="th">Treff indulások'+(trFrom?' · '+E(trFrom):'')+(isLive?' · élő/menetrend':' · menetrend szerint')+'</div>';
+     const eT=(eNext&&t.tid===trip.tid)?eNext:null;
+     const Tprev=eT?t:(idx>0?list[idx-1]:null), Ttrip=eT||t;
+     const TAll=treffAll(Ttrip);
+     const TStart=treffStart(Ttrip,Tprev,TAll);
+     const T=TStart>=0?TAll:[];
+     const treffKey=String(Ttrip.tid);
+     const trFrom=eT?((eT.from&&eT.from.n)||''):((t.from&&t.from.n)||'');
+     const meTid=eT?eT.tid:t.tid;
+     bh+='<div class="k3349treff" data-tk="'+E(treffKey)+'"><div class="th">Treff indulások'+(trFrom?' · '+E(trFrom):'')+(isLive?' · élő/menetrend':' · menetrend szerint')+'</div><div class="k3349trs" data-tk="'+E(treffKey)+'">';
      if(!T.length)bh+='<div class="k3349msg">Nincs indulási adat.</div>';
-     T.forEach(x=>{
+     T.forEach((x,xi)=>{
       const xDep=x.pdep||x.dep;
       const xLine=S.hasForda?(x.ln||S.ln):(x.ln&&x.ln!==S.ln?x.ln:'');
       const xLn=xLine?'<span class="lnb">'+E(xLine)+'</span>':'';
       const xF=x.fno?' · F'+E(x.fno):'';
-      bh+='<div class="k3349dr'+(x.tid===t.tid?' me':'')+(xDep<now-30?' past':'')+'"><b>'+hm(xDep)+'</b><span class="d">'+xLn+E(x.head||(x.to&&x.to.n)||'')+xF+'</span><span class="cd" data-cd="'+xDep+'">'+E(cd(xDep-now))+'</span></div>';
+      const xPl=treffPlate(x);
+      const xDst=E(x.head||(x.to&&x.to.n)||'')+xF;
+      bh+='<div class="k3349dr'+(x.tid===meTid?' me':'')+(xDep<now-30?' past':'')+'" data-ti="'+xi+'"'+(xi===TStart?' data-tstart="1"':'')+'><b>'+hm(xDep)+'</b><span class="d">'+xLn+(S.hasForda?'<span class="dst">'+xDst+'</span>':xDst)+(xPl?'<span class="tpl" title="Rendszám">'+E(xPl)+'</span>':'')+'</span><span class="cd" data-cd="'+xDep+'">'+E(cd(xDep-now))+'</span></div>';
      });
-     bh+='</div>';
+     bh+='</div></div>';
     }
     const tLine=S.hasForda?(t.ln||S.ln):'';
     const lnTag=tLine?'<span class="lnb">'+E(tLine)+'</span>':'';
@@ -1353,6 +1433,17 @@
     const cur=el.querySelector('.k3349treff')||el.querySelector('.k3349tr.view');
     if(cur&&b2){b2.scrollTop=Math.max(0,b2.scrollTop+cur.getBoundingClientRect().top-b2.getBoundingClientRect().top-4)}
    }else if(b2)b2.scrollTop=keep;
+   const trs=el.querySelector('.k3349trs');
+   if(trs){
+    const tk=trs.dataset.tk||'';
+    if(S.treffScrollKey===tk&&S.treffScroll!=null){
+     trs.scrollTop=S.treffScroll;
+    }else{
+     const st=trs.querySelector('[data-tstart]')||trs.querySelector('.k3349dr.me');
+     trs.scrollTop=st?Math.max(0,st.getBoundingClientRect().top-trs.getBoundingClientRect().top+trs.scrollTop):0;
+     S.treffScrollKey=tk;S.treffScroll=trs.scrollTop;
+    }
+   }
   }
   updateClock();
  }
