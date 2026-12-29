@@ -1,0 +1,380 @@
+<style id="k3349metrotlcss">
+/* ===== k3349metro_tl (v3.34.9): metró „Szuper idővonal” ablak + Beállítások javítás ===== */
+.mapwrap>.qmenu.k232w[data-k232="v"] .k234cb button.k234c.k3349tlb{
+  width:auto!important;min-width:44px!important;padding:0 10px!important;gap:6px!important;
+  display:inline-flex!important;align-items:center!important;justify-content:center!important;
+  color:#5ce1ff!important;border-color:rgba(92,225,255,.75)!important;
+}
+.mapwrap>.qmenu.k232w[data-k232="v"] .k234cb button.k234c.k3349tlb svg{width:22px!important;height:22px!important;fill:none!important;stroke:currentColor!important;stroke-width:1.9!important;stroke-linecap:round!important;stroke-linejoin:round!important}
+.mapwrap>.qmenu.k232w[data-k232="v"] .k234cb button.k234c.k3349tlb .k3349tlbt{font:900 11px/1 var(--mono,monospace);letter-spacing:.04em;color:inherit}
+.mapwrap>.qmenu.k232w[data-k232="v"] .k234cb button.k234c.k3349tlb.on{background:rgba(92,225,255,.22)!important;box-shadow:0 0 12px rgba(92,225,255,.75)!important}
+
+/* a négy régi gomb ne villanjon fel a metróablakban */
+.mapwrap>.qmenu.k232w[data-k232="v"][data-k232k*="metro:"] .k234cb>button.k234c:is([data-k234c="line"],[data-k234c="kov"],[data-k234c="ido"],[data-k234c="napi"]){display:none!important}
+#k3349tl{
+  position:absolute;z-index:1200;
+  display:flex;flex-direction:column;
+  width:min(440px,calc(100% - 16px));
+  max-height:min(78vh,720px);
+  background:linear-gradient(180deg,rgba(12,22,38,.98) 0%,rgba(5,10,20,.99) 100%);
+  border:1px solid rgba(110,185,255,.86);border-radius:14px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.22),inset 0 0 22px rgba(0,110,220,.12),0 0 14px rgba(0,122,224,.48),0 12px 26px rgba(0,0,0,.78);
+  color:#dfe8f3;font:700 12.5px/1.3 var(--mono,monospace);
+  overflow:hidden;
+}
+#k3349tl.hidden{display:none!important}
+#k3349tl .k3349hd{flex:0 0 auto;padding:6px 8px 6px;border-bottom:1px solid rgba(92,225,255,.28);background:rgba(6,14,26,.98)}
+#k3349tl .k3349top{display:flex;align-items:center;gap:6px;min-height:30px}
+#k3349tl .k3349ttl{color:#5ce1ff;font:900 12px/1.2 var(--mono,monospace);letter-spacing:.08em;text-transform:uppercase;flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#k3349tl .k3349src{color:#ffb547;font:800 11px/1.2 var(--mono,monospace);white-space:nowrap}
+#k3349tl .k3349x{flex:0 0 auto;width:30px;height:30px;border-radius:50%;border:1.5px solid #ff5a5a;background:rgba(60,8,8,.9);color:#ff7a7a;font:900 16px/1 var(--mono,monospace);cursor:pointer}
+#k3349tl .k3349clk{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:5px}
+#k3349tl .k3349clk>div{border:1px solid rgba(92,225,255,.35);border-radius:8px;padding:3px 6px;background:rgba(8,18,32,.9);min-width:0}
+#k3349tl .k3349clk small{display:block;color:#9fb0c3;font:800 9.5px/1.2 var(--mono,monospace);letter-spacing:.05em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#k3349tl .k3349clk b{display:block;color:#fff;font:900 16px/1.25 var(--mono,monospace);white-space:nowrap}
+#k3349tl .k3349clk .rem b{color:#ffe14d}
+#k3349tl .k3349sw{display:flex;align-items:center;gap:5px;margin-top:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:thin}
+#k3349tl .k3349sw .lb{flex:0 0 auto;color:#9fb0c3;font:800 10.5px/1 var(--mono,monospace);margin-right:2px}
+#k3349tl .k3349fb{flex:0 0 auto;min-width:38px;height:28px;padding:0 7px;border-radius:8px;border:1.5px solid rgba(92,225,255,.55);background:rgba(8,18,32,.95);color:#cfe2ff;font:900 12px/1 var(--mono,monospace);cursor:pointer}
+#k3349tl .k3349fb.on{border-color:#3ee6a4;color:#03111a;background:#3ee6a4;box-shadow:0 0 10px rgba(62,230,164,.8)}
+#k3349tl .k3349fb.own:not(.on){border-style:dashed;border-color:#3ee6a4;color:#3ee6a4}
+#k3349tl .k3349body{flex:1 1 auto;min-height:0;overflow-y:auto;padding:4px 8px 10px;overscroll-behavior:contain}
+#k3349tl .k3349fh{margin:6px 0 2px;color:#9fb0c6;font:800 11.5px/1.3 var(--mono,monospace)}
+#k3349tl .k3349tr{display:grid;grid-template-columns:3.4em minmax(0,1fr) 3.4em;gap:6px;align-items:center;width:100%;text-align:left;padding:5px 4px;border:0;border-bottom:1px solid rgba(92,225,255,.12);background:transparent;color:#dfe8f3;font:700 12.5px/1.25 var(--mono,monospace);cursor:pointer}
+#k3349tl .k3349tr .d{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#k3349tl .k3349tr .a{text-align:right;color:#9fb0c3}
+#k3349tl .k3349tr b{color:#fff}
+#k3349tl .k3349tr.past{opacity:.55}
+#k3349tl .k3349tr.cur{background:rgba(62,230,164,.14);box-shadow:inset 4px 0 0 #3ee6a4;border-radius:4px;opacity:1}
+#k3349tl .k3349tr.view:not(.cur){box-shadow:inset 4px 0 0 #5ce1ff;background:rgba(92,225,255,.10)}
+#k3349tl .k3349cur{display:grid;grid-template-columns:minmax(0,1fr) 118px;gap:6px;margin:2px 0 4px}
+#k3349tl .k3349stops{border:1px solid rgba(92,225,255,.30);border-radius:8px;padding:2px 4px;background:rgba(4,10,20,.7)}
+#k3349tl .k3349stops .sh{color:#5ce1ff;font:900 10.5px/1.4 var(--mono,monospace);letter-spacing:.06em;text-transform:uppercase;padding:2px 2px}
+#k3349tl .k3349sr{display:grid;grid-template-columns:1.6em minmax(0,1fr) 3.4em;gap:5px;align-items:center;padding:3px 2px;border-bottom:1px solid rgba(92,225,255,.08);font:700 12px/1.25 var(--mono,monospace)}
+#k3349tl .k3349sr .q{text-align:right;color:#7d8794}
+#k3349tl .k3349sr .n{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#k3349tl .k3349sr .tm{text-align:right;color:#fff;font-weight:900}
+#k3349tl .k3349sr.done{color:#6e7a88}
+#k3349tl .k3349sr.done .tm{color:#8a96a6}
+#k3349tl .k3349sr.nx{background:rgba(92,225,255,.10);border-radius:4px}
+#k3349tl .k3349nb{display:flex;flex-direction:column;gap:5px}
+#k3349tl .k3349nb>div{border:1.5px solid var(--c,#c08bff);border-radius:8px;padding:3px 6px;background:rgba(8,18,32,.9)}
+#k3349tl .k3349nb small{display:block;color:#cfd8e6;font:800 10px/1.2 var(--mono,monospace)}
+#k3349tl .k3349nb b{display:block;color:#fff;font:900 14px/1.25 var(--mono,monospace)}
+#k3349tl .k3349nb .gp{color:#ffe14d;font:800 11px/1.2 var(--mono,monospace)}
+#k3349tl .k3349nb .pv{--c:#3d8bff}
+#k3349tl .k3349nb .nx{--c:#c08bff}
+#k3349tl .k3349treff{margin:4px 0;border:1px solid rgba(255,180,71,.45);border-radius:8px;padding:3px 4px;background:rgba(30,20,6,.35)}
+#k3349tl .k3349treff .th{color:#ffb547;font:900 10.5px/1.4 var(--mono,monospace);letter-spacing:.06em;text-transform:uppercase;padding:1px 2px 3px}
+#k3349tl .k3349dr{display:grid;grid-template-columns:3.4em minmax(0,1fr) 4.2em;gap:6px;align-items:center;padding:3px 3px;border-bottom:1px solid rgba(255,180,71,.12);font:700 12px/1.25 var(--mono,monospace)}
+#k3349tl .k3349dr .d{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#k3349tl .k3349dr .cd{text-align:right;color:#ffe14d;white-space:nowrap}
+#k3349tl .k3349dr.me{background:rgba(62,230,164,.14);box-shadow:inset 4px 0 0 #3ee6a4;border-radius:4px}
+#k3349tl .k3349dr.past{opacity:.55}
+#k3349tl .k3349msg{margin:8px 2px;color:#ffb547;font:700 12.5px/1.4 var(--mono,monospace)}
+@media (max-width:520px){#k3349tl .k3349cur{grid-template-columns:minmax(0,1fr) 100px}#k3349tl .k3349clk b{font-size:14px}}
+</style>
+<script id="k3349metrotljs">
+/* k3349metro_tl (v3.34.9): metró idővonal-ablak. Csak metro: meneteknél; a többi jármű négy gombja változatlan. */
+(function(){
+ if(window.__k3349tl)return; window.__k3349tl=1;
+ const SRC='https://185-208-226-186.sslip.io/maps/kt-metro-tl.json';
+ const TL={data:null,pend:null,err:'',open:false,tid:'',ymd:'',route:'',fk:'',viewFk:'',viewTid:'',pin:'',pinSched:'',anchor:'',scrollOnce:false,timer:0,sig:''};
+ window.__k3349=TL;
+
+ function E(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+ function hm(s){s=((Math.round(s)%86400)+86400)%86400;const h=Math.floor(s/3600),m=Math.floor(s/60)%60;return (h<10?'0':'')+h+':'+(m<10?'0':'')+m}
+ function clock(){try{return new Intl.DateTimeFormat('hu-HU',{timeZone:'Europe/Budapest',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(new Date())}catch(e){const d=new Date();return d.toTimeString().slice(0,8)}}
+ function midMs(ymd){
+  try{if(typeof k89vMidMs==='function')return k89vMidMs(ymd)}catch(e){}
+  const y=ymd.slice(0,4),mo=ymd.slice(4,6),d=ymd.slice(6,8);
+  return Date.parse(y+'-'+mo+'-'+d+'T00:00:00+01:00');
+ }
+ function nowRel(ymd){return (Date.now()-midMs(ymd))/1000}
+ function cd(sec){sec=Math.round(sec);const neg=sec<0;sec=Math.abs(sec);const h=Math.floor(sec/3600),m=Math.floor(sec/60)%60,s=sec%60;const t=(h?h+':'+String(m).padStart(2,'0'):String(m))+':'+String(s).padStart(2,'0');return (neg?'-':'')+t}
+ function prefix(b){return String(b||'').replace(/_\d+$/,'')}
+ function fno(fk){const p=String(fk||'').split('_');return p[p.length-1]||'?'}
+ function ymdShift(ymd,days){const ms=Date.UTC(+ymd.slice(0,4),+ymd.slice(4,6)-1,+ymd.slice(6,8))+days*86400000;const d=new Date(ms);return ''+d.getUTCFullYear()+String(d.getUTCMonth()+1).padStart(2,'0')+String(d.getUTCDate()).padStart(2,'0')}
+
+ async function loadData(){
+  if(TL.data)return TL.data;
+  if(TL.pend)return TL.pend;
+  TL.pend=(async()=>{
+   try{
+    const r=await fetch(SRC,{cache:'force-cache'});
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    const j=await r.json();
+    if(!j||!Array.isArray(j.trips)||!Array.isArray(j.prof))throw new Error('hibás kivonat');
+    const stops=j.stops.map(s=>({id:s[0],n:s[1],p:s[2]||s[0]}));
+    const trips=j.trips.map((t,i)=>{
+     const pr=j.prof[t[6]], si=pr[0], off=pr[1];
+     const st=si.map((sx,k)=>({id:stops[sx].id,n:stops[sx].n,p:stops[sx].p,arr:t[7]+off[k*2],dep:t[7]+off[k*2+1]}));
+     const fk=prefix(t[3]);
+     return {i,route:j.routes[t[0]],svc:t[1],tid:t[2],block:t[3],fk,fno:fno(fk),dir:t[4],head:t[5],dep:t[7],arr:st[st.length-1].arr,stops:st,from:st[0],to:st[st.length-1]};
+    });
+    TL.data={feed:j.feed||{},dates:j.dates||{},trips,stops};
+    TL.err='';
+    return TL.data;
+   }catch(e){TL.err=(e&&e.message)||'hiba';return null}
+   finally{TL.pend=null}
+  })();
+  return TL.pend;
+ }
+
+ function svcOf(ymd){const d=TL.data&&TL.data.dates[ymd];return d?new Set(d):null}
+ function dayTrips(route,ymd){
+  const S=svcOf(ymd); if(!S)return [];
+  return TL.data.trips.filter(t=>t.route===route&&S.has(t.svc));
+ }
+ function findTrip(tid,ymd){
+  const id=String(tid||'').replace(/^metro:/,'').replace(/^BKK_/,'');
+  const tries=[ymd, ymdShift(ymd,-1), ymdShift(ymd,1)];
+  for(const d of tries){
+   const S=svcOf(d); if(!S)continue;
+   const t=TL.data.trips.find(x=>x.tid===id&&S.has(x.svc));
+   if(t)return {t,ymd:d};
+  }
+  const any=TL.data.trips.find(x=>x.tid===id);
+  return any?{t:any,ymd}:null;
+ }
+
+ function fordaTrips(route,ymd,fk){return dayTrips(route,ymd).filter(t=>t.fk===fk).sort((a,b)=>a.dep-b.dep||a.arr-b.arr)}
+ function fordak(route,ymd){
+  const M=new Map();
+  dayTrips(route,ymd).forEach(t=>{if(!M.has(t.fk))M.set(t.fk,t.dep);else M.set(t.fk,Math.min(M.get(t.fk),t.dep))});
+  return [...M.entries()].sort((a,b)=>(+fno(a[0])-+fno(b[0]))||(a[1]-b[1])).map(x=>x[0]);
+ }
+ /* a forda aktuális menete a menetrend szerint: az első, amelyik még nem ért a végállomásra */
+ function schedCur(list,now){
+  if(!list.length)return null;
+  for(const t of list){if(now<t.arr)return t}
+  return list[list.length-1];
+ }
+ function viewTrip(){
+  const list=fordaTrips(TL.route,TL.ymd,TL.viewFk);
+  if(!list.length)return {list,trip:null};
+  const now=nowRel(TL.ymd);
+  let trip=null;
+  if(TL.pin){
+   const p=list.find(t=>t.tid===TL.pin);
+   if(p){
+    const sc=schedCur(list,now);
+    if(now<p.arr) trip=p;
+    else if(TL.pinSched && sc && sc.tid===TL.pinSched) trip=p; /* már megérkezett menet megtekintése: amíg a menetrendi aktuális nem lép tovább */
+    else TL.pin='';
+   } else TL.pin='';
+  }
+  if(!trip){
+   if(TL.anchor){
+    const a=list.find(t=>t.tid===TL.anchor);
+    if(a && now<a.arr) trip=a;
+    else TL.anchor='';
+   }
+  }
+  if(!trip) trip=schedCur(list,now);
+  return {list,trip};
+ }
+
+ function neighbors(trip){
+  const L=dayTrips(TL.route,TL.ymd).filter(t=>t.dir===trip.dir).sort((a,b)=>a.dep-b.dep||a.tid.localeCompare(b.tid));
+  const i=L.findIndex(t=>t.tid===trip.tid);
+  return {prev:i>0?L[i-1]:null,next:(i>=0&&i<L.length-1)?L[i+1]:null};
+ }
+ function treff(trip,prev){
+  /* a végállomási várakozás alatti indulások, az aktuális menet és a közvetlenül utána következő */
+  const p=trip.from.p;
+  const L=dayTrips(TL.route,TL.ymd).filter(t=>t.from.p===p&&t.dir===trip.dir).sort((a,b)=>a.dep-b.dep);
+  const i=L.findIndex(t=>t.tid===trip.tid); if(i<0)return [];
+  const from=prev?prev.arr:trip.dep-600;
+  let a=i; while(a>0&&L[a-1].dep>=from&&i-a<5)a--;
+  if(a===i&&i>0)a=i-1;
+  return L.slice(a,Math.min(L.length,i+2));
+ }
+
+ function metroWin(){
+  const w=document.querySelector('.mapwrap>.qmenu.k232w[data-k232="v"]');
+  if(!w)return null;
+  const k=String(w.dataset.k232k||'');
+  return k.indexOf('metro:')>=0?w:null;
+ }
+ function winInfo(w){
+  const k=String(w.dataset.k232k||'');
+  const m=/metro:([^~]+)~(\d{4}-\d{2}-\d{2}|\d{8})/.exec(k);
+  if(!m)return null;
+  return {tid:m[1], ymd:m[2].replace(/-/g,'')};
+ }
+
+ const TL_ICO='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 3v18"/><circle cx="6" cy="7" r="2"/><circle cx="6" cy="16" r="2"/><path d="M11 7h9M11 12h6M11 16h9"/></svg>';
+ function patchButtons(){
+  document.querySelectorAll('.mapwrap>.qmenu.k232w[data-k232="v"]').forEach(w=>{
+   const isM=String(w.dataset.k232k||'').indexOf('metro:')>=0;
+   if(!isM)return;
+   const cb=w.querySelector('.k234cb');
+   if(!cb||cb.querySelector('button.k3349tlb'))return;
+   const four=[...cb.querySelectorAll(':scope>button.k234c[data-k234c]')].filter(b=>['line','kov','ido','napi'].includes(b.dataset.k234c));
+   if(!four.length)return;
+   const b=document.createElement('button');
+   b.type='button';b.className='k234c k3349tlb'+(TL.open?' on':'');
+   b.dataset.k3349tl='1';
+   b.title='Idővonal: a forda teljes napja egy ablakban (menetrendi adat)';
+   b.setAttribute('aria-label','Idővonal: a forda teljes napja egy ablakban (menetrendi adat)');
+   b.innerHTML=TL_ICO+'<span class="k3349tlbt">IDŐVONAL</span>';
+   four[0].insertAdjacentElement('beforebegin',b);
+   four.forEach(x=>x.remove());
+  });
+ }
+
+ function panel(){
+  let el=document.getElementById('k3349tl');
+  if(el)return el;
+  const wrap=document.querySelector('.mapwrap'); if(!wrap)return null;
+  el=document.createElement('div');el.id='k3349tl';el.className='hidden';el.setAttribute('role','dialog');el.setAttribute('aria-label','Metró idővonal');
+  wrap.appendChild(el);
+  el.addEventListener('click',e=>{
+   const x=e.target.closest('.k3349x'); if(x){e.preventDefault();e.stopPropagation();closeTl();return}
+   const fb=e.target.closest('.k3349fb'); if(fb){e.preventDefault();e.stopPropagation();TL.viewFk=fb.dataset.fk;TL.pin='';TL.anchor='';TL.scrollOnce=true;render(true);return}
+   const tr=e.target.closest('.k3349tr'); if(tr){e.preventDefault();e.stopPropagation();
+    const list=fordaTrips(TL.route,TL.ymd,TL.viewFk);const t=list.find(z=>z.tid===tr.dataset.tid); if(!t)return;
+    const now=nowRel(TL.ymd);const sc=schedCur(list,now);
+    TL.pin=t.tid;TL.pinSched=sc?sc.tid:'';TL.anchor='';TL.scrollOnce=true;render(true);return}
+  });
+  return el;
+ }
+ function place(el){
+  const wrap=document.querySelector('.mapwrap'); if(!wrap||!el)return;
+  const wr=wrap.getBoundingClientRect();
+  const mw=metroWin();
+  let left=Math.max(8,wr.width-el.offsetWidth-64), top=56;
+  if(mw){const r=mw.getBoundingClientRect(); const cand=r.right-wr.left+10; if(cand+el.offsetWidth<wr.width-8)left=cand; top=Math.max(8,Math.min(r.top-wr.top, wr.height-el.offsetHeight-8));}
+  el.style.left=Math.round(left)+'px'; el.style.top=Math.round(top)+'px';
+ }
+
+ function closeTl(){TL.open=false;const el=document.getElementById('k3349tl');if(el)el.classList.add('hidden');document.querySelectorAll('button.k3349tlb').forEach(b=>b.classList.remove('on'));clearInterval(TL.timer);TL.timer=0}
+ TL.close=closeTl;
+
+ async function openTl(w){
+  const info=winInfo(w); if(!info)return;
+  TL.open=true;
+  document.querySelectorAll('button.k3349tlb').forEach(b=>b.classList.add('on'));
+  const el=panel(); if(!el)return;
+  el.classList.remove('hidden');
+  el.innerHTML='<div class="k3349hd"><div class="k3349top"><span class="k3349ttl">Idővonal</span><span class="k3349src">menetrendi adat</span><button type="button" class="k3349x" aria-label="Idővonal bezárása">✕</button></div></div><div class="k3349body"><div class="k3349msg">Menetrend betöltése…</div></div>';
+  place(el);
+  const D=await loadData();
+  if(!TL.open)return;
+  if(!D){el.querySelector('.k3349body').innerHTML='<div class="k3349msg">A metró menetrend nem tölthető be ('+E(TL.err)+').</div>';return}
+  const f=findTrip(info.tid,info.ymd);
+  if(!f){el.querySelector('.k3349body').innerHTML='<div class="k3349msg">Ez a metrómenet a menetrendi kivonatban nem található.</div>';return}
+  TL.tid=f.t.tid;TL.ymd=f.ymd;TL.route=f.t.route;TL.fk=f.t.fk;TL.viewFk=f.t.fk;TL.anchor=f.t.tid;TL.pin='';TL.scrollOnce=true;TL.sig='';
+  render(true);
+  if(!TL.timer)TL.timer=setInterval(()=>{try{tick()}catch(e){}},1000);
+ }
+
+ function lineName(route){return 'M'+(String(route)[1]||'')}
+
+ function render(force){
+  const el=document.getElementById('k3349tl'); if(!el||!TL.open||!TL.data)return;
+  const {list,trip}=viewTrip();
+  const now=nowRel(TL.ymd);
+  const body=el.querySelector('.k3349body');
+  const keep=body?body.scrollTop:0;
+  const sig=[TL.viewFk,trip&&trip.tid,list.length,TL.ymd].join('|');
+  const rebuild=force||sig!==TL.sig;
+  if(!force&&sig!==TL.sig)TL.scrollOnce=true;
+  TL.sig=sig;
+  if(rebuild){
+   const own=TL.fk;
+   const sw=fordak(TL.route,TL.ymd).map(fk=>'<button type="button" class="k3349fb'+(fk===TL.viewFk?' on':'')+(fk===own?' own':'')+'" data-fk="'+E(fk)+'" title="Forda '+E(fno(fk))+'">F'+E(fno(fk))+'</button>').join('');
+   const ln=lineName(TL.route);
+   let h='<div class="k3349hd"><div class="k3349top"><span class="k3349ttl">'+E(ln)+' · Idővonal · Forda '+E(fno(TL.viewFk))+'</span><span class="k3349src" title="Csak menetrendi adat, élő járműadat nélkül">menetrendi adat</span><button type="button" class="k3349x" aria-label="Idővonal bezárása">✕</button></div>'+
+    '<div class="k3349clk"><div><small>Aktuális idő</small><b data-k="now">--:--:--</b></div><div><small>Indulás</small><b data-k="dep">'+(trip?hm(trip.dep):'--:--')+'</b></div><div class="rem"><small data-k="reml">Hátralévő</small><b data-k="rem">--:--</b></div></div>'+
+    '<div class="k3349sw" role="group" aria-label="Fordák a viszonylaton"><span class="lb">Fordák a viszonylaton</span>'+sw+'</div></div>';
+   let bh='<div class="k3349body">';
+   if(!list.length) bh+='<div class="k3349msg">Ehhez a fordához nincs menet ezen a napon.</div>';
+   const treffDone={};
+   list.forEach((t,idx)=>{
+    const isView=trip&&t.tid===trip.tid;
+    if(isView){
+     const T=treff(t,idx>0?list[idx-1]:null);
+     bh+='<div class="k3349treff"><div class="th">Treff indulások · '+E(t.from.n)+' · menetrend szerint</div>';
+     if(!T.length)bh+='<div class="k3349msg">Nincs menetrendi indulás.</div>';
+     T.forEach(x=>{bh+='<div class="k3349dr'+(x.tid===t.tid?' me':'')+(x.dep<now-30?' past':'')+'"><b>'+hm(x.dep)+'</b><span class="d">'+E(x.head||x.to.n)+' · F'+E(x.fno)+'</span><span class="cd" data-cd="'+x.dep+'">'+E(cd(x.dep-now))+'</span></div>'});
+     bh+='</div>';
+    }
+    bh+='<button type="button" class="k3349tr'+(isView?' view':'')+(t.arr<=now?' past':'')+'" data-tid="'+E(t.tid)+'" data-k3349trip="'+E(t.tid)+'"><b>'+hm(t.dep)+'</b><span class="d">'+E(t.from.n)+' → '+E(t.head||t.to.n)+'</span><span class="a">'+hm(t.arr)+'</span></button>';
+    if(isView){
+     const nb=neighbors(t);
+     let nx=-1; t.stops.forEach((s,i)=>{if(nx<0&&s.dep>=now-30)nx=i});
+     bh+='<div class="k3349cur" data-k3349cur="'+E(t.tid)+'"><div class="k3349stops"><div class="sh">Megállók · menetrend szerint</div>'+
+      t.stops.map((s,i,a)=>'<div data-sd="'+s.dep+'" class="k3349sr'+(s.dep<now-30?' done':'')+(i===nx?' nx':'')+'"><span class="q">'+(i+1)+'</span><span class="n">'+E(s.n)+(i===0?' · indulás':'')+(i===a.length-1?' · érkezés':'')+'</span><span class="tm">'+hm(i===a.length-1?s.arr:s.dep)+'</span></div>').join('')+
+      '</div><div class="k3349nb" aria-label="Buszok között, menetrend szerint">'+
+      '<div class="pv"><small>Előző szerelvény</small><b>'+(nb.prev?hm(nb.prev.dep):'–')+'</b><span class="gp">'+(nb.prev?Math.round((t.dep-nb.prev.dep)/60)+' p':'')+'</span></div>'+
+      '<div class="nx"><small>Következő szerelvény</small><b>'+(nb.next?hm(nb.next.dep):'–')+'</b><span class="gp">'+(nb.next?Math.round((nb.next.dep-t.dep)/60)+' p':'')+'</span></div>'+
+      '</div></div>';
+    }
+   });
+   bh+='</div>';
+   el.innerHTML=h+bh;
+   place(el);
+   const b2=el.querySelector('.k3349body');
+   if(TL.scrollOnce){
+    TL.scrollOnce=false;
+    const cur=el.querySelector('.k3349treff')||el.querySelector('.k3349tr.view');
+    if(cur&&b2){b2.scrollTop=Math.max(0,b2.scrollTop+cur.getBoundingClientRect().top-b2.getBoundingClientRect().top-4)}
+   } else if(b2) b2.scrollTop=keep;
+  }
+  updateClock();
+ }
+ function updateClock(){
+  const el=document.getElementById('k3349tl'); if(!el||!TL.open||!TL.data)return;
+  const {list,trip}=viewTrip();
+  const now=nowRel(TL.ymd);
+  const n=el.querySelector('[data-k="now"]'); if(n)n.textContent=clock();
+  const d=el.querySelector('[data-k="dep"]'); if(d)d.textContent=trip?hm(trip.dep):'--:--';
+  const r=el.querySelector('[data-k="rem"]'), rl=el.querySelector('[data-k="reml"]');
+  if(r&&trip){
+   if(now<trip.dep){r.textContent=cd(trip.dep-now); if(rl)rl.textContent='Indulásig'}
+   else if(now<trip.arr){r.textContent=cd(trip.arr-now); if(rl)rl.textContent='Végállomásig'}
+   else {r.textContent='0:00'; if(rl)rl.textContent=list[list.length-1]&&list[list.length-1].tid===trip.tid?'A forda véget ért':'Megérkezett'}
+  }
+  el.querySelectorAll('[data-cd]').forEach(x=>{x.textContent=cd(+x.dataset.cd-now);x.parentElement.classList.toggle('past',+x.dataset.cd<now-30)});
+  let seen=false;
+  el.querySelectorAll('[data-sd]').forEach(x=>{const past=+x.dataset.sd<now-30;x.classList.toggle('done',past);x.classList.toggle('nx',!past&&!seen);if(!past)seen=true});
+ }
+ function tick(){
+  if(!TL.open)return;
+  if(!metroWin()){closeTl();return}
+  render(false);
+ }
+
+ document.addEventListener('click',e=>{
+  const b=e.target&&e.target.closest&&e.target.closest('button.k3349tlb');
+  if(!b)return;
+  e.preventDefault();e.stopImmediatePropagation();
+  const w=b.closest('.mapwrap>.qmenu.k232w');
+  if(TL.open){closeTl();return}
+  if(w)openTl(w);
+ },true);
+
+ const mo=new MutationObserver(()=>{try{patchButtons()}catch(e){}});
+ mo.observe(document.documentElement,{childList:true,subtree:true});
+ patchButtons();
+
+ /* Beállítások: ha a nyitott ablak a k239 menetrendi panel (pl. metró Forda, dataset.dk='napi'), a #tab-napi nem létezik,
+    és a dkWin null.classList hibával megszakadt. A hiányzó előző panelt nem kell elrejteni. */
+ if(typeof dkWin==='function'){
+  const o=dkWin;
+  dkWin=function(k){
+   try{
+    const B=document.body;
+    if(B.classList.contains('dkwin')&&B.dataset.dk&&B.dataset.dk!==k&&!document.getElementById('tab-'+B.dataset.dk)){
+     const prev=B.dataset.dk;
+     B.dataset.dk=k;
+     try{return o.apply(this,arguments)}finally{if(B.dataset.dk===k){} void prev}
+    }
+   }catch(e){}
+   return o.apply(this,arguments);
+  };
+ }
+})();
+</script>
