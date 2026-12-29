@@ -253,11 +253,21 @@
   const cands=[...document.querySelectorAll('.mapwrap>.qmenu[data-plate],.mapwrap>.qmenu.k301u,.mapwrap>.qmenu.k232w')];
   return cands.find(w=>!(w.matches('.k232w')&&String(w.dataset.k232k||'').indexOf('metro:')>=0))||null;
  }
+ let deskDetached=false;
+ function deskDetach(){
+  if(isMobile()||!S.open)return false;
+  if(!deskDetached){
+   const wins=[...document.querySelectorAll('.mapwrap>.qmenu[data-plate],.mapwrap>.qmenu.k301u,.mapwrap>.qmenu.k232w')];
+   if(!wins.some(w=>winKeyOf(w)===S.winKey))deskDetached=true;
+  }
+  return deskDetached;
+ }
  function place(el){
   if(el&&syncMobile(el)){
    el.style.left='0';el.style.top='0';el.style.right='0';el.style.bottom='0';
    return;
   }
+  if(deskDetach())return;
   const wrap=document.querySelector('.mapwrap'); if(!wrap||!el)return;
   const wr=wrap.getBoundingClientRect();
   const mw=activeVehWin();
@@ -1194,6 +1204,7 @@
   try{if(window.__k3349&&typeof window.__k3349.close==='function')window.__k3349.close()}catch(e){}
   const seq=++S.seq;
   S.open=true; S.loading=true; S.err='';
+  deskDetached=false;
   S.winKey=winKeyOf(w);
   S.winSel=w.dataset.plate?'.mapwrap>.qmenu[data-plate="'+CSS.escape(w.dataset.plate)+'"]':(w.classList.contains('k301u')?'.mapwrap>.qmenu.k301u':'.mapwrap>.qmenu.k232w');
   document.querySelectorAll('button.k33413tlb').forEach(b=>b.classList.toggle('on',b.closest('.qmenu')===w));
@@ -1382,7 +1393,7 @@
   }
   const el=document.getElementById('k33413tl');
   if(el&&el.classList.contains('k33413mob'))place(el);
-  if(!activeVehWin()){closeTl();return}
+  deskDetach();
   if(!S.loading)render(false);
  }
 

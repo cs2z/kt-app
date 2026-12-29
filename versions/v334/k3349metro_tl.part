@@ -286,11 +286,21 @@
   }
   return false;
  }
+ let deskDetached=false;
+ function deskDetach(){
+  if(isMobile()||!TL.open)return false;
+  if(!deskDetached){
+   const mw=metroWin();
+   if(!mw||keyOf(winInfo(mw))!==openedKey)deskDetached=true;
+  }
+  return deskDetached;
+ }
  function place(el){
   if(el&&syncMobile(el)){
    el.style.left='0';el.style.top='0';el.style.right='0';el.style.bottom='0';
    return;
   }
+  if(deskDetach())return;
   const wrap=document.querySelector('.mapwrap'); if(!wrap||!el)return;
   const wr=wrap.getBoundingClientRect();
   const mw=metroWin();
@@ -299,24 +309,26 @@
   el.style.left=Math.round(left)+'px'; el.style.top=Math.round(top)+'px';
  }
 
- function closeTl(){if(isMobile()||mobileLoading){mobileSeq++;mobileLoading=false}TL.open=false;const el=document.getElementById('k3349tl');if(el)el.classList.add('hidden');document.querySelectorAll('button.k3349tlb').forEach(b=>b.classList.remove('on'));clearInterval(TL.timer);TL.timer=0}
+ function closeTl(){mobileSeq++;mobileLoading=false;TL.open=false;const el=document.getElementById('k3349tl');if(el)el.classList.add('hidden');document.querySelectorAll('button.k3349tlb').forEach(b=>b.classList.remove('on'));clearInterval(TL.timer);TL.timer=0}
  TL.close=closeTl;
 
  async function openTl(w){
   const info=winInfo(w); if(!info)return;
   const mob=isMobile();
-  const seq=mob?++mobileSeq:mobileSeq;
-  if(mob){openedKey=keyOf(info);mobileLoading=true}
+  if(!mob){try{if(window.__k33413&&window.__k33413.open)window.__k33413.close()}catch(e){}}
+  const seq=++mobileSeq;
+  openedKey=keyOf(info);mobileLoading=true;
+  deskDetached=false;
   TL.open=true;
   document.querySelectorAll('button.k3349tlb').forEach(b=>b.classList.add('on'));
-  const el=panel(); if(!el){if(mob)mobileLoading=false;return}
+  const el=panel(); if(!el){mobileLoading=false;return}
   el.classList.remove('hidden');
   el.innerHTML='<div class="k3349hd"><div class="k3349top"><span class="k3349ttl">Idővonal</span><span class="k3349src">menetrendi adat</span><button type="button" class="k3349x" aria-label="Idővonal bezárása">✕</button></div></div><div class="k3349body"><div class="k3349msg">Menetrend betöltése…</div></div>';
   place(el);
   const D=await loadData();
   if(!TL.open)return;
-  if(mob&&seq!==mobileSeq)return;
-  if(mob)mobileLoading=false;
+  if(seq!==mobileSeq)return;
+  mobileLoading=false;
   if(!D){el.querySelector('.k3349body').innerHTML='<div class="k3349msg">A metró menetrend nem tölthető be ('+E(TL.err)+').</div>';return}
   const f=findTrip(info.tid,info.ymd);
   if(!f){el.querySelector('.k3349body').innerHTML='<div class="k3349msg">Ez a metrómenet a menetrendi kivonatban nem található.</div>';return}
@@ -329,7 +341,7 @@
 
  function render(force){
   const el=document.getElementById('k3349tl'); if(!el||!TL.open||!TL.data)return;
-  if(isMobile()&&(mobileLoading||!TL.ymd))return;
+  if(mobileLoading||!TL.ymd)return;
   const {list,trip}=viewTrip();
   const now=nowRel(TL.ymd);
   const body=el.querySelector('.k3349body');
@@ -407,7 +419,7 @@
   }
   const old=document.getElementById('k3349tl');
   if(old&&old.classList.contains('k3349mob'))place(old);
-  if(!metroWin()){closeTl();return}
+  deskDetach();
   render(false);
  }
 
@@ -417,7 +429,7 @@
   e.preventDefault();e.stopImmediatePropagation();
   const w=b.closest('.mapwrap>.qmenu.k232w');
   if(TL.open){
-   if(isMobile()&&w){
+   if(w){
     const info=winInfo(w);
     if(info&&keyOf(info)!==openedKey){openTl(w);return}
    }
