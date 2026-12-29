@@ -1,0 +1,20 @@
+<style id="k33412tilexcss">
+/* k33412tilex (v3.34.12): mobilon a vonat-, metró-, HÉV-, villamos- és trolicsempe
+   LED-futószövege összemegy, hogy a meglévő piros bezáró X a csempén belül maradjon. */
+html.k290m body .mapwrap .kjt[data-p^="T:V~"] > .k333led,
+html body.kmp .mapwrap .kjt[data-p^="T:V~"] > .k333led,
+html body:not(.kdesk) .mapwrap .kjt[data-p^="T:V~"] > .k333led{
+ flex:0 1 220px!important;
+ width:220px!important;
+ min-width:0!important;
+ max-width:220px!important;
+}
+@media (hover:none) and (pointer:coarse){
+ html:not(.k290m) body.kdesk:not(.kmp) .mapwrap .kjt[data-p^="T:V~"] > .k333led{
+  flex:0 1 220px!important;
+  width:220px!important;
+  min-width:0!important;
+  max-width:220px!important;
+ }
+}
+</style>

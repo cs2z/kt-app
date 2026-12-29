@@ -67,6 +67,7 @@ HOUSEFIX = (VD / 'k3345house_fix.part').read_text(encoding='utf-8')  # k3345hous
 STOPX = (VD / 'k3347stopx.part').read_text(encoding='utf-8')  # k3347stopx: megálló- és állomásablak bezárógombja jobbra, piros kerek X
 NAVALIGN = (VD / 'k3348navalign.part').read_text(encoding='utf-8')  # k3348navalign: navigációs doboz oldalsó karikáinak alsó igazítása
 METROTL = (VD / 'k3349metro_tl.part').read_text(encoding='utf-8')  # k3349metro_tl: metró idővonal-ablak + Beállítások null-hiba javítás
+TILEX = (VD / 'k33412tilex.part').read_text(encoding='utf-8')  # k33412tilex: mobilos menet-csempék bezáró X gombja
 FIX20 = """<script id="k20sjs">/*k20s (v3.34, 2026-12-24): 20 mp-es frissítés – újrarajzolás után a k334 kinézet azonnali visszaállítása*/
 (function(){
  try{
@@ -182,7 +183,7 @@ def make(kind, tag):
     t = raw.decode('utf-8')
     a = f"APP_VER='v3.33 · 2026-12-23 · Fejlesztői ({tag})'"
     assert t.count(a) == 1
-    t = t.replace(a, a.replace('v3.33', 'v3.34.11'), 1)
+    t = t.replace(a, a.replace('v3.33', 'v3.34.12'), 1)
     for old, new, n in EDITS:
         assert t.count(old) == n, f'{src}: {t.count(old)} db: {old[:70]}'
         t = t.replace(old, new)
@@ -190,7 +191,7 @@ def make(kind, tag):
     assert '<script' not in t[:i]
     t = t[:i] + HEADP + t[i:]
     assert t.endswith(TAIL) and PART.endswith(TAIL)
-    return (t[:-len(TAIL)] + PART[:-len(TAIL)] + TAILP + FIX20 + MLP + OFFP + PROFP + RTRC + K320F + BFP + DSP + SUP + SMP + GLP + VUP + MBR + BLP + MRP + SHP + SCP + PSP + BWOUT + FDA + BTRAIL + FDDIR + FDSR + TSMOOTH + DEPSND + XTR + POTLO + SACC + RTRVIS + AAARROW + ZOOMSTEP + POCR + STOPLEAD + ROUTEBOX + (FAMILY_A if kind == 'asztali' else FAMILY) + TURNPOS + NAVROW + NAVHUD + HEVPOT + HEVVIS + MAVAUTO + TRAM + METRO + TROLI + CAPSULE_REORG + MAPSTYLE + VOLANHT + MENUFIX + HOUSEFIX + STOPX + NAVALIGN + METROTL + TAIL).encode('utf-8')
+    return (t[:-len(TAIL)] + PART[:-len(TAIL)] + TAILP + FIX20 + MLP + OFFP + PROFP + RTRC + K320F + BFP + DSP + SUP + SMP + GLP + VUP + MBR + BLP + MRP + SHP + SCP + PSP + BWOUT + FDA + BTRAIL + FDDIR + FDSR + TSMOOTH + DEPSND + XTR + POTLO + SACC + RTRVIS + AAARROW + ZOOMSTEP + POCR + STOPLEAD + ROUTEBOX + (FAMILY_A if kind == 'asztali' else FAMILY) + TURNPOS + NAVROW + NAVHUD + HEVPOT + HEVVIS + MAVAUTO + TRAM + METRO + TROLI + CAPSULE_REORG + MAPSTYLE + VOLANHT + MENUFIX + HOUSEFIX + STOPX + NAVALIGN + METROTL + TILEX + TAIL).encode('utf-8')
 
 if __name__ == '__main__':
     same = True
