@@ -269,7 +269,7 @@
   }
   return deskDetached;
  }
- function place(el){
+ function placeBase(el){
   if(el&&syncMobile(el)){
    el.style.left='0';el.style.top='0';el.style.right='0';el.style.bottom='0';
    return;
@@ -289,6 +289,10 @@
   el.style.left=Math.round(left)+'px'; el.style.top=Math.round(top)+'px';
  }
 
+ function place(el){
+  placeBase(el);
+  if(window.__k33419tldrag)window.__k33419tldrag.apply(el);
+ }
  function winKeyOf(w){
   if(!w)return '';
   if(w.dataset.plate)return 'pl:'+w.dataset.plate;
