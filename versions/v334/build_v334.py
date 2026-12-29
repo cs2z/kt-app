@@ -62,6 +62,8 @@ TROLI = (VD / 'k334troli.part').read_text(encoding='utf-8')  # k334metro: Budape
 CAPSULE_REORG = (VD / 'k334capsule_reorg.part').read_text(encoding='utf-8')  # k334metro: Budapesti metróhálózat (M1–M4) + KT-zöld pótlás  # k334tram: Budapesti villamoshálózat + KT pótlás
 MAPSTYLE = (VD / 'k334map_style.part').read_text(encoding='utf-8')
 VOLANHT = (VD / 'k334volan_ht.part').read_text(encoding='utf-8')
+MENUFIX = (VD / 'k3345menu_fix.part').read_text(encoding='utf-8')  # k3345menufix: MEGÁLLÓK nem tolja el a menügombot
+HOUSEFIX = (VD / 'k3345house_fix.part').read_text(encoding='utf-8')  # k3345housefix: tárolt térképstílusok házszám-frissítése
 FIX20 = """<script id="k20sjs">/*k20s (v3.34, 2026-12-24): 20 mp-es frissítés – újrarajzolás után a k334 kinézet azonnali visszaállítása*/
 (function(){
  try{
@@ -167,6 +169,9 @@ EDITS += [
   "hosszú feladat '+x[2]+' ms')/*k267-4a*/+'\\n'});\n  try{if(window.__k334xtraceSec)o+=window.__k334xtraceSec()}catch(e){}/*k334xtrace*/\n  return o};", 1),
 ]
 
+# k3345menufix: csak a MEGÁLLÓK ablak bezáró gombja marad ki a menü igazításából
+EDITS += [('  if(!e.getClientRects().length)return;const q=e.getBoundingClientRect();if(hit(q))want=Math.max(want,q.bottom+8)});', '  if(!e.getClientRects().length)return;if(window.__k3345MenuIgnore&&window.__k3345MenuIgnore(e))return;const q=e.getBoundingClientRect();if(hit(q))want=Math.max(want,q.bottom+8)});', 1)]
+
 def make(kind, tag):
     src = f'kt-{kind}-v3.33.html'
     raw = (REL / src).read_bytes()
@@ -174,7 +179,7 @@ def make(kind, tag):
     t = raw.decode('utf-8')
     a = f"APP_VER='v3.33 · 2026-12-23 · Fejlesztői ({tag})'"
     assert t.count(a) == 1
-    t = t.replace(a, a.replace('v3.33', 'v3.34.4'), 1)
+    t = t.replace(a, a.replace('v3.33', 'v3.34.5'), 1)
     for old, new, n in EDITS:
         assert t.count(old) == n, f'{src}: {t.count(old)} db: {old[:70]}'
         t = t.replace(old, new)
@@ -182,7 +187,7 @@ def make(kind, tag):
     assert '<script' not in t[:i]
     t = t[:i] + HEADP + t[i:]
     assert t.endswith(TAIL) and PART.endswith(TAIL)
-    return (t[:-len(TAIL)] + PART[:-len(TAIL)] + TAILP + FIX20 + MLP + OFFP + PROFP + RTRC + K320F + BFP + DSP + SUP + SMP + GLP + VUP + MBR + BLP + MRP + SHP + SCP + PSP + BWOUT + FDA + BTRAIL + FDDIR + FDSR + TSMOOTH + DEPSND + XTR + POTLO + SACC + RTRVIS + AAARROW + ZOOMSTEP + POCR + STOPLEAD + ROUTEBOX + (FAMILY_A if kind == 'asztali' else FAMILY) + TURNPOS + NAVROW + NAVHUD + HEVPOT + HEVVIS + MAVAUTO + TRAM + METRO + TROLI + CAPSULE_REORG + MAPSTYLE + VOLANHT + TAIL).encode('utf-8')
+    return (t[:-len(TAIL)] + PART[:-len(TAIL)] + TAILP + FIX20 + MLP + OFFP + PROFP + RTRC + K320F + BFP + DSP + SUP + SMP + GLP + VUP + MBR + BLP + MRP + SHP + SCP + PSP + BWOUT + FDA + BTRAIL + FDDIR + FDSR + TSMOOTH + DEPSND + XTR + POTLO + SACC + RTRVIS + AAARROW + ZOOMSTEP + POCR + STOPLEAD + ROUTEBOX + (FAMILY_A if kind == 'asztali' else FAMILY) + TURNPOS + NAVROW + NAVHUD + HEVPOT + HEVVIS + MAVAUTO + TRAM + METRO + TROLI + CAPSULE_REORG + MAPSTYLE + VOLANHT + MENUFIX + HOUSEFIX + TAIL).encode('utf-8')
 
 if __name__ == '__main__':
     same = True

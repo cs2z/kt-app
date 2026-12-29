@@ -1,0 +1,55 @@
+<script id="k3345housefixjs">
+/* k3345housefix (v3.34.5): a régebbi, helyben tárolt térképstílusokat is frissíti betöltéskor.
+   Házszámok bekerülnek, a törölt alaptérképi vasúti rétegek kimaradnak. */
+(function(){
+'use strict';
+const OLD=['station-dot','station-label','halt-label'];
+function visible(){
+ try{return localStorage.getItem('kt_map_housenumbers_v1')!=='false'}catch(_){return true}
+}
+function houseLayer(t){
+ const day=t==='day';
+ return {id:'housenumber-label',type:'symbol',source:'omt','source-layer':'housenumber',minzoom:15,
+  layout:{visibility:visible()?'visible':'none','text-field':['get','housenumber'],'text-font':['Noto Sans Regular'],
+   'text-size':['interpolate',['linear'],['zoom'],15,9,17,11.5,19,13],'text-allow-overlap':false,'text-padding':2},
+  paint:{'text-color':day?'#4a5568':'#b8c4d4','text-halo-color':day?'#ffffff':'#060a0f',
+   'text-halo-width':1.4,'text-halo-blur':0.3,'text-opacity':['interpolate',['linear'],['zoom'],15,0.72,16.5,0.92]}};
+}
+function prepare(s,t){
+ if(!s||typeof s!=='object'||!Array.isArray(s.layers)||!s.sources||!s.sources.omt)return s;
+ const theme=(s.metadata&&s.metadata['kt:theme'])||t;
+ s.layers=s.layers.filter(l=>!l||OLD.indexOf(l.id)<0);
+ const h=s.layers.find(l=>l&&l.id==='housenumber-label');
+ if(!h)s.layers.push(houseLayer(theme));
+ else{h.layout=h.layout||{};h.layout.visibility=visible()?'visible':'none'}
+ return s;
+}
+async function load(s,t){
+ if(typeof s==='string'){
+  try{const r=await fetch(s);if(!r.ok)return s;return prepare(await r.json(),t)}catch(_){return s}
+ }
+ return prepare(s,t);
+}
+function runtime(gl){
+ try{
+  if(!gl||!gl.style)return;
+  const st=gl.style.serialize();
+  if(!st||!st.sources||!st.sources.omt)return;
+  OLD.forEach(id=>{if(gl.getLayer(id))gl.removeLayer(id)});
+  if(!gl.getLayer('housenumber-label')){
+   const t=(st.metadata&&st.metadata['kt:theme'])||(window.K334ML&&window.K334ML.style)||'night';
+   gl.addLayer(houseLayer(t));
+  }
+ }catch(_){}
+}
+const attached=new WeakSet();
+function attach(gl){
+ if(!gl||attached.has(gl))return;
+ attached.add(gl);
+ gl.on('style.load',()=>runtime(gl));
+ runtime(gl);
+}
+window.__k3345House={prepare,load,attach,runtime};
+attach(window.K334ML&&window.K334ML.gl);
+})();
+</script>

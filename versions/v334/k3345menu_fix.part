@@ -1,0 +1,9 @@
+<script id="k3345menufixjs">
+/* k3345menufix (v3.34.5): a MEGÁLLÓK ablak nem tolja el a jobb felső menügombot.
+   A többi ablak és az óra miatti eddigi igazítás változatlan. */
+window.__k3345MenuIgnore=function(e){
+ const B=document.body;
+ if(!B||!B.classList.contains('dkwin')||B.dataset.dk!=='meg')return false;
+ return e.id==='dkX'||e.matches('.dkbar .dkx,body>.wrap .dkx');
+};
+</script>
