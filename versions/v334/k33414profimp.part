@@ -1,0 +1,55 @@
+<style id="k33414profimpcss">
+#k334prof #k334profImp{margin:6px 0;min-width:0}
+#k334prof #k334profImp textarea{display:block;width:100%;box-sizing:border-box;min-height:90px;resize:vertical;font:12px/1.4 var(--mono,ui-monospace,Menlo,Consolas,monospace);padding:5px 7px;border-radius:6px;border:1px solid rgba(120,170,255,.45);background:rgba(0,0,0,.25);color:inherit;user-select:text;-webkit-user-select:text}
+#k334prof #k334profImpErr{display:block;margin:2px 0 4px;color:#ff8a80;overflow-wrap:anywhere}
+#k334prof #k334profImpErr:empty{display:none}
+</style>
+<script id="k33414profimp">/*k33414profimp (v3.34.14): Térképprofilok – beillesztett JSON betöltése új profilként*/
+(function(){
+'use strict';
+function close(box){
+ if(!box)return;
+ const panel=box.querySelector('#k334profImp');if(panel)panel.remove();
+ const b=box.querySelector('#k334profImport');if(b)b.setAttribute('aria-expanded','false');
+}
+function open(box,btn){
+ const ex=box.querySelector('#k334profImp');if(ex)return;
+ const panel=document.createElement('div');panel.id='k334profImp';
+ const ta=document.createElement('textarea');ta.id='k334profImpText';ta.rows=5;
+ ta.placeholder='Illeszd ide a „Másolás (JSON)” gombbal kimásolt térképprofilt';
+ ta.setAttribute('aria-label','Térképprofil JSON');
+ ta.setAttribute('autocomplete','off');ta.setAttribute('autocapitalize','off');ta.setAttribute('spellcheck','false');
+ const err=document.createElement('span');err.id='k334profImpErr';err.className='small';err.setAttribute('role','alert');
+ const row=document.createElement('div');row.className='k334prow';
+ const ok=document.createElement('button');ok.type='button';ok.id='k334profImpOk';ok.textContent='Betöltés';
+ const cancel=document.createElement('button');cancel.type='button';cancel.id='k334profImpCancel';cancel.textContent='Mégse';
+ row.appendChild(ok);row.appendChild(cancel);
+ ta.oninput=()=>{if(err.textContent)err.textContent=''};
+ panel.appendChild(ta);panel.appendChild(err);panel.appendChild(row);
+ const copy=box.querySelector('#k334profCopy');
+ const anchor=copy.closest('.k334prow')||copy;
+ anchor.after(panel);
+ btn.setAttribute('aria-expanded','true');btn.setAttribute('aria-controls','k334profImp');
+ cancel.onclick=()=>{close(box);try{btn.focus({preventScroll:true})}catch(e){}};
+ ok.onclick=()=>{
+  const P=window.K334PROF;
+  let r;
+  try{r=P.importJson(ta.value)}catch(e){r={ok:false,message:'A profilt nem sikerült betölteni.'}}
+  if(!r||!r.ok){err.textContent=(r&&r.message)||'A profilt nem sikerült betölteni.';return}
+  close(box);
+ };
+}
+function attach(box){
+ if(!box)return;
+ const copy=box.querySelector('#k334profCopy');if(!copy)return;
+ if(box.querySelector('#k334profImport'))return;
+ const b=document.createElement('button');b.type='button';b.id='k334profImport';b.textContent='Betöltés (JSON)';
+ b.setAttribute('aria-expanded','false');
+ b.onclick=()=>open(box,b);
+ copy.after(b);
+}
+const P=window.K334PROF;if(!P)return;
+P.attachImport=attach;
+attach(document.getElementById('k334prof'));
+})();
+</script>
