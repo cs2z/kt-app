@@ -7,6 +7,71 @@ const OLD=['station-dot','station-label','halt-label'];
 function visible(){
  try{return localStorage.getItem('kt_map_housenumbers_v1')!=='false'}catch(_){return true}
 }
+const STYLE_KEY='kt_map_housenumber_style_v1';
+const BASE_SIZE=[9,11.5,13];
+let appearance={};
+function clean(x){
+ const out={};
+ if(!x||typeof x!=='object')return out;
+ if(typeof x.scale==='number'&&Number.isFinite(x.scale)){
+  const v=Math.max(50,Math.min(300,x.scale));
+  if(v!==100)out.scale=v;
+ }
+ if(typeof x.color==='string'&&/^#[0-9a-f]{6}$/i.test(x.color))out.color=x.color.toLowerCase();
+ return out;
+}
+function loadAppearance(){
+ try{appearance=clean(JSON.parse(localStorage.getItem(STYLE_KEY)||'{}'))}catch(_){appearance={}}
+}
+loadAppearance();
+function defaultColor(t){return t==='day'?'#4a5568':'#b8c4d4'}
+function values(t){
+ const scale=appearance.scale||100;
+ const size=['interpolate',['linear'],['zoom'],15,BASE_SIZE[0],17,BASE_SIZE[1],19,BASE_SIZE[2]];
+ if(scale!==100)[4,6,8].forEach(i=>{size[i]=Math.round(size[i]*scale)/100});
+ return {size,color:appearance.color||defaultColor(t)};
+}
+function decorate(h,t){
+ h.layout=h.layout||{};h.layout.visibility=visible()?'visible':'none';
+ if(appearance.scale||appearance.color){
+  const v=values(t);
+  if(appearance.scale)h.layout['text-size']=v.size;
+  if(appearance.color){h.paint=h.paint||{};h.paint['text-color']=v.color}
+ }
+ return h;
+}
+function themeOf(gl){
+ try{
+  const l=gl.getLayer('housenumber-label');
+  const m=l&&l.metadata&&l.metadata['kt:theme'];
+  if(m)return m;
+ }catch(_){}
+ try{
+  const halo=gl.getPaintProperty('housenumber-label','text-halo-color');
+  if(halo==='#ffffff')return 'day';
+  if(halo==='#060a0f')return 'night';
+ }catch(_){}
+ return (window.K334ML&&window.K334ML.style)||'night';
+}
+function applyAppearance(gl,force){
+ try{
+  if(!gl||!gl.style||!gl.getLayer('housenumber-label'))return;
+  if(!force&&!appearance.scale&&!appearance.color)return;
+  const v=values(themeOf(gl));
+  if(JSON.stringify(gl.getLayoutProperty('housenumber-label','text-size'))!==JSON.stringify(v.size))
+   gl.setLayoutProperty('housenumber-label','text-size',v.size);
+  if(gl.getPaintProperty('housenumber-label','text-color')!==v.color)
+   gl.setPaintProperty('housenumber-label','text-color',v.color);
+ }catch(_){}
+}
+function setAppearance(x){
+ appearance=clean(x);
+ try{
+  if(Object.keys(appearance).length)localStorage.setItem(STYLE_KEY,JSON.stringify(appearance));
+  else localStorage.removeItem(STYLE_KEY);
+ }catch(_){}
+ applyAppearance(window.K334ML&&window.K334ML.gl,true);
+}
 function houseLayer(t){
  const day=t==='day';
  return {id:'housenumber-label',type:'symbol',source:'omt','source-layer':'housenumber',minzoom:15,
@@ -20,8 +85,8 @@ function prepare(s,t){
  const theme=(s.metadata&&s.metadata['kt:theme'])||t;
  s.layers=s.layers.filter(l=>!l||OLD.indexOf(l.id)<0);
  const h=s.layers.find(l=>l&&l.id==='housenumber-label');
- if(!h)s.layers.push(houseLayer(theme));
- else{h.layout=h.layout||{};h.layout.visibility=visible()?'visible':'none'}
+ if(!h)s.layers.push(decorate(houseLayer(theme),theme));
+ else decorate(h,theme||'night');
  return s;
 }
 async function load(s,t){
@@ -38,8 +103,9 @@ function runtime(gl){
   OLD.forEach(id=>{if(gl.getLayer(id))gl.removeLayer(id)});
   if(!gl.getLayer('housenumber-label')){
    const t=(st.metadata&&st.metadata['kt:theme'])||(window.K334ML&&window.K334ML.style)||'night';
-   gl.addLayer(houseLayer(t));
+   gl.addLayer(decorate(houseLayer(t),t));
   }
+  applyAppearance(gl,false);
  }catch(_){}
 }
 const attached=new WeakSet();
@@ -49,7 +115,16 @@ function attach(gl){
  gl.on('style.load',()=>runtime(gl));
  runtime(gl);
 }
-window.__k3345House={prepare,load,attach,runtime};
+window.__k3345House={prepare,load,attach,runtime,STYLE_KEY,applyAppearance,setAppearance,
+ getAppearance:()=>{
+  const gl=window.K334ML&&window.K334ML.gl;
+  let t=(window.K334ML&&(window.K334ML.style||(window.K334ML.theme&&window.K334ML.theme())))||'night';
+  try{if(gl&&gl.getLayer('housenumber-label'))t=themeOf(gl)}catch(_){}
+  return {scale:appearance.scale||100,color:appearance.color||defaultColor(t)};
+ },
+ getOverrides:()=>Object.assign({},appearance),
+ reloadAppearance:()=>{loadAppearance();applyAppearance(window.K334ML&&window.K334ML.gl,true)}
+};
 attach(window.K334ML&&window.K334ML.gl);
 })();
 </script>

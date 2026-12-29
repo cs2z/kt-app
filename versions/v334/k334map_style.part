@@ -135,6 +135,9 @@ html body .mapwrap .tmk.tmp[data-kms="busz_mh"][data-kms-color]{border-color:var
 #k334mapstyle .kms-house input:checked+.kms-switch{background:#2589df}
 #k334mapstyle .kms-house input:checked+.kms-switch::after{transform:translateX(16px)}
 #k334mapstyle .kms-house input:focus-visible+.kms-switch{outline:2px solid #9fd0ff;outline-offset:2px}
+#k334mapstyle .kms-housebox{box-sizing:border-box;margin:0 0 10px;border:1px solid rgba(120,170,255,.25);border-radius:8px;background:rgba(4,12,24,.22);min-width:0}
+#k334mapstyle .kms-housebox>.kms-house{margin:0;border:0;background:transparent;padding:7px 8px 3px}
+#k334mapstyle .kms-house-controls{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:0 8px 7px}
 </style>
 <script id="k334mapstylejs">
 (function(){
@@ -142,7 +145,7 @@ html body .mapwrap .tmk.tmp[data-kms="busz_mh"][data-kms-color]{border-color:var
 if(window.K334MAPSTYLE)return;
 const KEY='kt_map_style_v1';
 const HOUSE_KEY='kt_map_housenumbers_v1';
-let houseOn=true,houseGl=null;
+let houseOn=true,houseGl=null,houseColor='';
 function loadHouse(){
  try{const v=localStorage.getItem(HOUSE_KEY);houseOn=v===null?true:v!=='false'}catch(_){}
 }
@@ -158,6 +161,11 @@ function applyHouse(){
   if(gl.getLayer('housenumber-label')){
    const v=houseOn?'visible':'none';
    if(gl.getLayoutProperty('housenumber-label','visibility')!==v)gl.setLayoutProperty('housenumber-label','visibility',v);
+   if(window.__k3345House){
+    window.__k3345House.applyAppearance(gl,false);
+    const hc=window.__k3345House.getAppearance().color;
+    if(hc!==houseColor){houseColor=hc;syncUi()}
+   }
   }
  }catch(_){}
 }
@@ -660,13 +668,30 @@ function reset(k){
  sync();syncUi();
 }
 function fmt(n){return String(Math.round(Number(n)*10)/10)}
+function changeHouseAppearance(inp){
+ const H=window.__k3345House;
+ if(!H||!inp)return;
+ const id=inp.id;
+ if(id!=='kms-house-size'&&id!=='kms-house-color')return;
+ const v=Object.assign({},H.getOverrides());
+ if(id==='kms-house-size'){
+  const n=cleanNum(inp.value,50,300);if(n===null)return;
+  if(n===100)delete v.scale;else v.scale=n;
+ }else{
+  const c=String(inp.value).toLowerCase();
+  if(!/^#[0-9a-f]{6}$/.test(c))return;
+  v.color=c;
+ }
+ if(JSON.stringify(v)!==JSON.stringify(H.getOverrides()))H.setAppearance(v);
+ syncUi();
+}
 function ensureUi(){
  const view=document.getElementById('k334view');
  if(!view)return;
  let box=document.getElementById('k334mapstyle');
  if(!box){
   box=document.createElement('div');box.id='k334mapstyle';
-   box.innerHTML='<label class="kms-house" for="kms-housenumbers"><span>Házszámok (OSM)</span><span class="kms-house-state"><span id="kms-housenumbers-state"></span><input type="checkbox" role="switch" id="kms-housenumbers"><i class="kms-switch" aria-hidden="true"></i></span></label><b class="kms-title">Megállók és pályaudvarok</b>'+Object.keys(GROUPS).map(g=>
+   box.innerHTML='<div class="kms-housebox"><label class="kms-house" for="kms-housenumbers"><span>Házszámok (OSM)</span><span class="kms-house-state"><span id="kms-housenumbers-state"></span><input type="checkbox" role="switch" id="kms-housenumbers"><i class="kms-switch" aria-hidden="true"></i></span></label><div class="kms-house-controls" id="kms-house-controls"><div class="kms-ctl kms-size"><label class="kms-label" for="kms-house-size"><span>Méret</span><output id="kms-house-size-v"></output></label><input type="range" id="kms-house-size" min="50" max="300" step="10" aria-label="Házszámok (OSM) – méret"></div><div class="kms-ctl kms-color"><label class="kms-label" for="kms-house-color">Szín</label><input type="color" id="kms-house-color" aria-label="Házszámok (OSM) – szín"></div><button type="button" class="kms-reset" id="kms-house-reset" title="Alapértelmezett beállítások visszaállítása" aria-label="Házszámok (OSM) – alapértelmezés">↺</button></div></div><b class="kms-title">Megállók és pályaudvarok</b>'+Object.keys(GROUPS).map(g=>
  '<section class="kms-group" data-kms-group="'+g+'"><div class="kms-group-title">'+GROUPS[g]+'</div><div class="kms-group-body">'+
  NETS.filter(d=>d.g===g).map(d=>{
    const k=d.k;
@@ -681,10 +706,12 @@ function ensureUi(){
   }).join('')+'</div></section>'
  ).join('');
  box.addEventListener('input',e=>{
+   changeHouseAppearance(e.target);
    const inp=e.target,row=inp&&inp.closest&&inp.closest('[data-kms-net]');
    if(row&&inp.dataset.kmsField)change(row.dataset.kmsNet,inp.dataset.kmsField,inp.value);
   });
   box.addEventListener('change',e=>{
+   changeHouseAppearance(e.target);
     if(e.target&&e.target.id==='kms-housenumbers'){
      houseOn=!!e.target.checked;
      try{localStorage.setItem(HOUSE_KEY,JSON.stringify(houseOn))}catch(_){}
@@ -694,6 +721,8 @@ function ensureUi(){
    if(row&&inp.dataset.kmsField)change(row.dataset.kmsNet,inp.dataset.kmsField,inp.value);
   });
   box.addEventListener('click',e=>{
+   const hb=e.target&&e.target.closest&&e.target.closest('#kms-house-reset');
+   if(hb){if(window.__k3345House)window.__k3345House.setAppearance({});syncUi();return}
    const b=e.target&&e.target.closest&&e.target.closest('[data-kms-reset]');
    if(!b)return;
    const row=b.closest('[data-kms-net]');if(row)reset(row.dataset.kmsNet);
@@ -709,6 +738,16 @@ function syncUi(){
  const hi=document.getElementById('kms-housenumbers'),hs=document.getElementById('kms-housenumbers-state');
  if(hi&&hi.checked!==houseOn)hi.checked=houseOn;
  if(hs){const txt=houseOn?'BE':'KI';if(hs.textContent!==txt)hs.textContent=txt;}
+ const hbox=document.getElementById('kms-house-controls');
+ if(hbox&&window.__k3345House){
+  const hv=window.__k3345House.getAppearance();
+  const wrapper=hbox.parentElement;
+  if(wrapper.style.getPropertyValue('--kms-c')!==hv.color)wrapper.style.setProperty('--kms-c',hv.color);
+  const hsize=document.getElementById('kms-house-size'),hcolor=document.getElementById('kms-house-color'),hout=document.getElementById('kms-house-size-v');
+  if(Number(hsize.value)!==hv.scale)hsize.value=String(hv.scale);
+  if(hcolor.value!==hv.color)hcolor.value=hv.color;
+  const ht=fmt(hv.scale)+'%';if(hout.textContent!==ht)hout.textContent=ht;
+ }
  box.querySelectorAll('[data-kms-net]').forEach(row=>{
   const k=row.dataset.kmsNet;
   const color=value(k,'color');
@@ -732,6 +771,7 @@ load();vars();
 window.addEventListener('storage',e=>{
  if(e.key===KEY){load();vars();sync();syncUi()}
  if(e.key===HOUSE_KEY){loadHouse();applyHouse();syncUi()}
+ if(window.__k3345House&&(e.key===window.__k3345House.STYLE_KEY||e.key===null)){window.__k3345House.reloadAppearance();syncUi()}
 });
 
 // Reapply after original styling passes, without changing layer visibility.
