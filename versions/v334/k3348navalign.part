@@ -1,0 +1,8 @@
+<style id="k3348navaligncss">
+/* k3348navalign (v3.34.8): a sebességmérő és a bezárógomb alja egy vonalban a navigációs doboz aljával. */
+html body .mapwrap>.rtrc.k430rb.k435hud>.k435spd,
+html body .mapwrap>.rtrc.k430rb.k435hud>.rtx{
+ top:auto!important;
+ bottom:0!important;
+}
+</style>
