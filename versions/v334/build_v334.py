@@ -82,6 +82,7 @@ F27 = (VD / 'k33427mavbar.part').read_text(encoding='utf-8')
 F28 = (VD / 'k33428depot.part').read_text(encoding='utf-8')  # k33427mavbar: MÁVBUSZ és Volán HT útvonalsáv, ÚTVONAL igazítás
 F28U = (VD / 'k33428update.part').read_text(encoding='utf-8')  # k33428update: frissítéskeresés indításkor és a Névjegyben
 F29 = (VD / 'k33429settings.part').read_text(encoding='utf-8')  # k33429: Kapcsolatok és adatok
+F30 = (VD / 'k33430bmh.part').read_text(encoding='utf-8')  # k33430: Volán BMH két állapot
 NOTE = (VD / 'k33422note.part').read_text(encoding='utf-8')  # k33422note: térképi jegyzet csepp ikon, címke nélkül  # k33422beo: havi beosztás PDF import + fotó OCR  # k33421mpotlo: metrópótló megálló szerkesztő + kézi metrópótló / villamospótló megálló
 OCRTILE = (VD / 'k33415ocrtile.part').read_text(encoding='utf-8')  # k33415ocrtile: APK – csempe a felismert rendszámból
 FIX20 = """<script id="k20sjs">/*k20s (v3.34, 2026-12-24): 20 mp-es frissítés – újrarajzolás után a k334 kinézet azonnali visszaállítása*/
@@ -257,6 +258,32 @@ EDITS.append((
  "const io=document.getElementById('k33429conn')||document.getElementById('ioBox')||document.getElementById('aboutBox');if(io)s.insertBefore(h,io);else s.appendChild(h);",
  1))
 
+# k33430: a Volán BMH gombról a régi JELÖLT állapot eltávolítása
+EDITS.extend([
+    ("function k223Norm(r){const k=K223.K[r];if(!k)return 'r';const x=LS.get(k[0]),y=LS.get(k[1]);let s;\n if(x===y)",
+     "function k223Norm(r){const k=K223.K[r];if(!k)return 'r';let x=LS.get(k[0]),y=LS.get(k[1]);let s;\n if(r==='v'){if(x==='j')x='r';if(y==='j')y='r'}\n if(x===y)", 1),
+    ('function k223Set(r,s){const k=K223.K[r];LS.set(k[0],s);LS.set(k[1],s)}',
+     "function k223Set(r,s){const k=K223.K[r];if(r==='v'&&s==='j')s='r';LS.set(k[0],s);LS.set(k[1],s)}", 1),
+    ("function k223Tap(r){const s=K223.C[k223Norm(r)]||'a';",
+     "function k223Tap(r){const cur=k223Norm(r);const s=(r==='v'?(cur==='a'?'r':'a'):K223.C[cur])||'a';", 1),
+    ('const s=k223Norm(r),nx=K223.C[s];',
+     "const s=k223Norm(r),nx=r==='v'?(s==='a'?'r':'a'):K223.C[s];", 1),
+    ("if(r==='v'){try{LS.set('k75vs',s);LS.set('k75vt',s)}catch(e){}return}",
+     "if(r==='v'){if(s==='j')s='r';try{LS.set('k75vs',s);LS.set('k75vt',s)}catch(e){}return}", 1),
+    ("s=(x==='a'||x==='y'||x==='g')?'a':(x==='j'?'j':'r')",
+     "s=(x==='a'||x==='y'||x==='g')?'a':'r'", 1),
+    ("function k252vmsOn(){try{const x=LS.get('k75vs');return !!(x&&x!=='r')}catch(e){return false}}",
+     "function k252vmsOn(){try{const x=LS.get('k75vs');return !!(x&&x!=='r'&&x!=='j')}catch(e){return false}}", 1),
+    ("const t='Volán megállók';",
+     "const t=(LS.get('k75vs')==='a'||LS.get('k75vs')==='y'||LS.get('k75vs')==='g'?'Volán megállók: Bekapcs · bökés: Kikapcs':'Volán megállók: Kikapcs · bökés: Bekapcs');", 1),
+    ("if(v.title!=='Volán megállók')v.title='Volán megállók';\n   if(v.getAttribute('aria-label')!=='Volán megállók')v.setAttribute('aria-label','Volán megállók');",
+     "{const t=(LS.get('k75vs')==='a'||LS.get('k75vs')==='y'||LS.get('k75vs')==='g'?'Volán megállók: Bekapcs · bökés: Kikapcs':'Volán megállók: Kikapcs · bökés: Bekapcs');if(v.title!==t)v.title=t;\n   if(v.getAttribute('aria-label')!==t)v.setAttribute('aria-label',t);}", 1),
+    ('function synApply(D,S){const snap=S.snap,',
+     "function synApply(D,S){if(D&&typeof D==='object'){for(const k of ['k75vs','k75vt']){if(D[k]&&D[k].v==='j'){if(D===arguments[0])D=Object.assign({},D);D[k]=Object.assign({},D[k],{v:'r'});}} }const snap=S.snap,", 1),
+    ("try{SYN.hold.ch.forEach(k=>{const e=SYN.hold.D[k];if(e.v==null)localStorage.removeItem('kt_'+k);else localStorage.setItem('kt_'+k,e.v)})}",
+     "try{SYN.hold.ch.forEach(k=>{const e=SYN.hold.D[k];const v=((k==='k75vs'||k==='k75vt')&&e.v==='j')?'r':e.v;if(v==null)localStorage.removeItem('kt_'+k);else localStorage.setItem('kt_'+k,v)})}", 1),
+])
+
 def make(kind, tag):
     src = f'kt-{kind}-v3.33.html'
     raw = (REL / src).read_bytes()
@@ -264,10 +291,10 @@ def make(kind, tag):
     t = raw.decode('utf-8')
     a = f"APP_VER='v3.33 · 2026-12-23 · Fejlesztői ({tag})'"
     assert t.count(a) == 1
-    t = t.replace(a, a.replace('v3.33', 'v3.34.29'), 1)
+    t = t.replace(a, a.replace('v3.33', 'v3.34.30'), 1)
     charset = '<meta charset="utf-8">'
     assert t.count(charset) >= 1 and t.index(charset) < 200
-    t = t.replace(charset, charset + '\n<meta name="kt-version" content="v3.34.29">', 1)
+    t = t.replace(charset, charset + '\n<meta name="kt-version" content="v3.34.30">', 1)
     f26b = (VD / 'k33426bpu.part').read_text(encoding='utf-8')
     bpu_edits = [(_p['old'], _p['new'], 1) for _p in _json.loads(f26b.split('<!--K33426BPU_PATCH', 1)[1].split('K33426BPU_PATCH-->', 1)[0])]
     for old, new, n in EDITS + bpu_edits:
@@ -277,7 +304,7 @@ def make(kind, tag):
     assert '<script' not in t[:i]
     t = t[:i] + HEADP + t[i:]
     assert t.endswith(TAIL) and PART.endswith(TAIL)
-    return (t[:-len(TAIL)] + PART[:-len(TAIL)] + TAILP + FIX20 + MLP + OFFP + PROFP + RTRC + K320F + BFP + DSP + SUP + SMP + GLP + VUP + MBR + BLP + MRP + SHP + SCP + PSP + BWOUT + FDA + BTRAIL + FDDIR + FDSR + TSMOOTH + DEPSND + XTR + POTLO + SACC + RTRVIS + AAARROW + ZOOMSTEP + POCR + STOPLEAD + ROUTEBOX + (FAMILY_A if kind == 'asztali' else FAMILY) + TURNPOS + NAVROW + NAVHUD + HEVPOT + HEVVIS + MAVAUTO + TRAM + METRO + TROLI + CAPSULE_REORG + MAPSTYLE + VOLANHT + MENUFIX + HOUSEFIX + STOPX + NAVALIGN + METROTL + TILEX + ALLTL + PROFIMP + OCRTILE + TLDRAG + MPOTLO + BEO + NOTE + WB23 + F24 + F25 + F26 + F27 + F28 + F28U + F29 + TAIL).encode('utf-8')
+    return (t[:-len(TAIL)] + PART[:-len(TAIL)] + TAILP + FIX20 + MLP + OFFP + PROFP + RTRC + K320F + BFP + DSP + SUP + SMP + GLP + VUP + MBR + BLP + MRP + SHP + SCP + PSP + BWOUT + FDA + BTRAIL + FDDIR + FDSR + TSMOOTH + DEPSND + XTR + POTLO + SACC + RTRVIS + AAARROW + ZOOMSTEP + POCR + STOPLEAD + ROUTEBOX + (FAMILY_A if kind == 'asztali' else FAMILY) + TURNPOS + NAVROW + NAVHUD + HEVPOT + HEVVIS + MAVAUTO + TRAM + METRO + TROLI + CAPSULE_REORG + MAPSTYLE + VOLANHT + MENUFIX + HOUSEFIX + STOPX + NAVALIGN + METROTL + TILEX + ALLTL + PROFIMP + OCRTILE + TLDRAG + MPOTLO + BEO + NOTE + WB23 + F24 + F25 + F26 + F27 + F28 + F28U + F29 + F30 + TAIL).encode('utf-8')
 
 if __name__ == '__main__':
     same = True

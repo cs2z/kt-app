@@ -1,0 +1,52 @@
+<script id="k33430bmhjs">
+/* k33430 (v3.34.30): Volán BMH csak Kikapcs / Bekapcs. A korábbi JELÖLT állapot kikapcsoltnak számít. */
+(function(){
+'use strict';
+if(window.K33430BMH)return;
+window.K33430BMH=true;
+let busy=false;
+function migrate(){
+ let changed=false;
+ try{
+  if(LS.get('k75vs')==='j'||LS.get('k75vt')==='j'){
+   k223Norm('v');
+   changed=true;
+   if(LS.get('k75vt')==='j')LS.set('k75vt',LS.get('k75vs')==='a'?'a':'r');
+  }
+ }catch(_){}
+ return changed;
+}
+function tips(){
+ try{
+  const x=LS.get('k75vs'),on=x==='a'||x==='y'||x==='g';
+  const t=on?'Volán megállók: Bekapcs · bökés: Kikapcs':'Volán megállók: Kikapcs · bökés: Bekapcs';
+  document.querySelectorAll('#lyBar>.k75m[data-r="v"],#k244vm>[data-k244o="v"]').forEach(b=>{
+   if(b.title!==t)b.title=t;
+   if(b.getAttribute('aria-label')!==t)b.setAttribute('aria-label',t);
+  });
+ }catch(_){}
+}
+function check(){
+ if(busy)return;
+ busy=true;
+ try{
+  if(migrate()){
+   try{k75Apply()}catch(_){}
+   try{k69Draw()}catch(_){}
+   try{k223Ui()}catch(_){}
+   try{k244VmSync()}catch(_){}
+  }
+  tips();
+ }finally{busy=false}
+}
+k75St=(o=>function(k){
+ if(k==='vs'||k==='vt')migrate();
+ return o.apply(this,arguments);
+})(k75St);
+k223Ui=(o=>function(){const r=o.apply(this,arguments);tips();return r})(k223Ui);
+if(typeof kbsTips==='function')kbsTips=(o=>function(){const r=o.apply(this,arguments);tips();return r})(kbsTips);
+window.addEventListener('storage',e=>{if(!e.key||e.key==='kt_k75vs'||e.key==='kt_k75vt')check()});
+check();
+setInterval(check,400);
+})();
+</script>
