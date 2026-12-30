@@ -1,0 +1,184 @@
+<style id="k33425iconscss">
+html[data-k33425-note] .k320nt .k320nb>i{
+ width:calc(26px * var(--k33425-note))!important;
+ height:calc(34px * var(--k33425-note))!important;
+ transform:translate(calc(-13px * var(--k33425-note)),calc(-34px * var(--k33425-note)))!important;
+}
+html[data-k33425-metro] .k334mpmk.k334mp-metro .k334mpdot{
+ transform-origin:50% 50%;
+ scale:var(--k33425-metro);
+}
+html[data-k33425-metro] .k334mparr.k334mp-metro{
+ transform-origin:50% 50%;
+ scale:var(--k33425-metro);
+}
+html[data-k33425-color] .k334mpmk.k334mp-metro .k334mpdot{border-color:var(--k33425-color)}
+html[data-k33425-color] .k334mparr.k334mp-metro{color:var(--k33425-color)}
+html[data-k33425-off] .leaflet-marker-icon.k334mpmk.k334mp-metro,
+html[data-k33425-off] .leaflet-marker-icon.k334mparrmk:has(.k334mp-metro),
+html[data-k33425-off] .leaflet-tooltip.k334mplbl.k334mp-metro{display:none!important}
+
+#k334mapstyle #k33425icons .kms-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:5px}
+#k334capDd>button.k33425mp{
+ width:132px;height:42px;flex:0 0 42px;border-radius:18px;padding:3px 6px;box-sizing:border-box;
+ font-size:10px;line-height:1.15;text-align:center;white-space:normal;
+}
+#k334capDd>button.k33425mp>i{display:block}
+#k334capDd>button.k33425mp:not(.on)>i{color:#9aa6b4;text-shadow:none}
+#k334capDd:not([data-mode="metro"])>button.k33425mp{display:none!important}
+</style>
+<script id="k33425iconsjs">/*k33425 (v3.34.25): jegyzet-tű mérete, kézi metrópótló megállók mérete, színe és megjelenítése. Csak megjelenítési beállítás; a tárolt jegyzetek és megállók változatlanok. */
+(function(){
+'use strict';
+if(window.K33425ICONS)return;
+const KEY='kt_map_icons_v1';
+const DEF={noteSize:100,metroSize:100,metroColor:'#3ee6a4',metroOn:true};
+let cfg=Object.assign({},DEF);
+function num(v,d){if(v===null||v===undefined||v==='')return d;const n=Number(v);return Number.isFinite(n)?Math.max(50,Math.min(300,n)):d}
+function load(){
+ cfg=Object.assign({},DEF);
+ try{const o=JSON.parse(localStorage.getItem(KEY)||'null');if(o&&typeof o==='object'){
+  cfg.noteSize=num(o.noteSize,100);cfg.metroSize=num(o.metroSize,100);
+  if(/^#[0-9a-f]{6}$/i.test(String(o.metroColor||'')))cfg.metroColor=String(o.metroColor).toLowerCase();
+  if(typeof o.metroOn==='boolean')cfg.metroOn=o.metroOn;
+ }}catch(_){}
+}
+function attr(el,n,on){if(!el)return;if(on){if(!el.hasAttribute(n))el.setAttribute(n,'')}else if(el.hasAttribute(n))el.removeAttribute(n)}
+function cssvar(n,v){const s=document.documentElement.style;if(s.getPropertyValue(n)!==v)s.setProperty(n,v)}
+function markers(fn){
+ try{const m=typeof focusMap!=='undefined'?focusMap:null;if(!m)return;
+  const walk=g=>g.eachLayer(l=>{if(l&&l._k334mpMan)fn(l);else if(l&&typeof l.eachLayer==='function')walk(l)});
+  walk(m);
+ }catch(_){}
+}
+function applyMarkers(){
+ const s=cfg.metroSize/100;
+ markers(l=>{
+  const metro=!!(l._icon&&l._icon.classList.contains('k334mp-metro'));
+  if(!metro)return;
+  const a=l.options.icon&&l.options.icon.options;
+  if(a&&(!a.popupAnchor||a.popupAnchor.y!==-9*s))a.popupAnchor=L.point(0,-9*s);
+  if(!cfg.metroOn){try{if(l.isPopupOpen&&l.isPopupOpen())l.closePopup()}catch(_){}}
+  const tt=l.getTooltip&&l.getTooltip();
+  if(tt&&tt.options){
+   const cur=tt.options.offset,want=L.point(10*s,0);
+   if(!cur||L.point(cur).x!==want.x){
+    tt.options.offset=want;
+    try{tt.update()}catch(_){}
+   }
+  }
+ });
+}
+function apply(){
+ const root=document.documentElement;
+ cssvar('--k33425-note',String(cfg.noteSize/100));
+ cssvar('--k33425-metro',String(cfg.metroSize/100));
+ cssvar('--k33425-color',cfg.metroColor);
+ attr(root,'data-k33425-note',cfg.noteSize!==100);
+ attr(root,'data-k33425-metro',cfg.metroSize!==100);
+ attr(root,'data-k33425-color',cfg.metroColor!==DEF.metroColor);
+ attr(root,'data-k33425-off',!cfg.metroOn);
+ applyMarkers();ui();
+}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(cfg))}catch(_){}apply()}
+function row(k){
+ const note=k==='note';
+ const n=note?'Térképi jegyzet':'Kézi metrópótló megállók [KT]';
+ const c=note?'#ffd400':cfg.metroColor;
+ return '<div class="kms-row" data-k33425="'+k+'" style="--kms-c:'+c+'">'
+ +'<div class="kms-head"><i class="kms-dot" aria-hidden="true"></i><span class="kms-name">'+n+'</span>'
+ +(note?'':'<div class="kms-ctl kms-color"><label class="kms-label" for="k33425-metro-color">Szín</label><input type="color" id="k33425-metro-color" aria-label="'+n+' – szín"></div>')
+ +'</div><div class="kms-ctl kms-size"><label class="kms-label" for="k33425-'+k+'-size"><span>Méret</span><output id="k33425-'+k+'-size-v"></output></label>'
+ +'<input type="range" id="k33425-'+k+'-size" min="50" max="300" step="10" aria-label="'+n+' – méret"></div></div>';
+}
+function input(e){
+ const t=e.target;if(!t)return;
+ if(t.id==='k33425-note-size'||t.id==='k33425-metro-size'){
+  const k=t.id==='k33425-note-size'?'noteSize':'metroSize';
+  const v=num(t.value,100);if(cfg[k]!==v){cfg[k]=v;save()}
+ }else if(t.id==='k33425-metro-color'){
+  const v=String(t.value).toLowerCase();
+  if(/^#[0-9a-f]{6}$/.test(v)&&cfg.metroColor!==v){cfg.metroColor=v;save()}
+ }
+}
+function ui(){
+ const box=document.getElementById('k334mapstyle');
+ if(box){
+  let sec=document.getElementById('k33425icons');
+  if(!sec){
+   sec=document.createElement('section');sec.id='k33425icons';sec.className='kms-group';
+   sec.innerHTML='<div class="kms-group-title">Jegyzetek és pótló megállók</div><div class="kms-two">'+row('note')+row('metro')+'</div>';
+   sec.addEventListener('input',input);sec.addEventListener('change',input);
+  }
+  if(sec.parentNode!==box){
+   const house=box.querySelector('.kms-housebox');
+   if(house)house.after(sec);else box.appendChild(sec);
+  }
+  [['note',cfg.noteSize],['metro',cfg.metroSize]].forEach(([k,v])=>{
+   const i=document.getElementById('k33425-'+k+'-size'),o=document.getElementById('k33425-'+k+'-size-v');
+   if(i&&i.value!==String(v))i.value=String(v);
+   const txt=v+'%';if(o&&o.textContent!==txt)o.textContent=txt;
+  });
+  const c=document.getElementById('k33425-metro-color');
+  if(c&&c.value!==cfg.metroColor)c.value=cfg.metroColor;
+  const r=sec.querySelector('[data-k33425="metro"]');
+  if(r&&r.style.getPropertyValue('--kms-c')!==cfg.metroColor)r.style.setProperty('--kms-c',cfg.metroColor);
+ }
+ const dd=document.getElementById('k334capDd');
+ if(dd){
+  let b=document.getElementById('k33425mp');
+  if(!b){
+   b=document.createElement('button');b.type='button';b.id='k33425mp';b.className='k334dd-b k33425mp';
+   b.setAttribute('role','menuitemcheckbox');
+   b.innerHTML='<span>Pótló megállók [KT]</span><i></i>';
+   b.addEventListener('click',e=>{
+    e.preventDefault();e.stopPropagation();
+    if(!window.K334CAP||window.K334CAP.openMode!=='metro')return;
+    load();cfg.metroOn=!cfg.metroOn;save();
+   });
+  }
+  if(b.parentNode!==dd){
+   const v=dd.querySelector('button[data-k334act="veh"]');
+   dd.insertBefore(b,v||null);
+  }
+  const on=cfg.metroOn;
+  b.classList.toggle('on',on);
+  if(b.getAttribute('aria-pressed')!==String(on)){b.setAttribute('aria-pressed',String(on));b.setAttribute('aria-checked',String(on))}
+  const st=on?'ON':'OFF',i=b.querySelector('i');
+  if(i.textContent!==st)i.textContent=st;
+  const title='Pótló megállók [KT] – '+(on?'bekapcsolva':'kikapcsolva');
+  if(b.title!==title){b.title=title;b.setAttribute('aria-label',title)}
+ }
+}
+window.addEventListener('storage',e=>{if(e.key===KEY||e.key===null){load();apply()}});
+document.addEventListener('click',e=>{
+ try{
+  const b=e.target&&e.target.closest&&e.target.closest('#k266bm>button.k334bm');
+  if(b)queueMicrotask(ui);
+ }catch(_){}
+},true);
+load();
+function boot(){apply()}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
+[0,300,1000,2500].forEach(t=>setTimeout(boot,t));
+let pending=false;
+function markerAdded(e){
+ if(e.layer&&e.layer._k334mpMan&&(cfg.metroSize!==100||!cfg.metroOn)&&!pending){
+  pending=true;
+  queueMicrotask(()=>{pending=false;try{applyMarkers()}catch(_){}});
+ }
+}
+let hooked=null;
+setInterval(()=>{
+ try{
+  ui();
+  if(typeof focusMap!=='undefined'&&focusMap&&hooked!==focusMap){
+   if(hooked)hooked.off('layeradd',markerAdded);
+   hooked=focusMap;hooked.on('layeradd',markerAdded);
+   applyMarkers();
+  }
+ }catch(_){}
+},300);
+window.K33425ICONS={key:KEY,get:()=>Object.assign({},cfg)};
+})();
+</script>
