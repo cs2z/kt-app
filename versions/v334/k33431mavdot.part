@@ -1,0 +1,64 @@
+<!--K33431MAVDOT_PATCH
+[
+ {
+  "old": "pair('mav','mav_pu','MÁV Pályaudvarok (Pu)','mav_mh','MÁV Megállóhelyek (Mh)','#ff3d3d',12,15);",
+  "new": "pair('mav','mav_pu','MÁV Pályaudvarok (Pu)','mav_mh','MÁV Megállóhelyek (Mh)','#ff3d3d',12,15);\nNETS.forEach(d=>{if(d.g==='mav')d.inner='#ffffff'});\nfunction isRailStyle(k){return k==='mav_pu'||k==='mav_mh'}"
+ },
+ {
+  "old": " if(c.color&&/^#[0-9a-f]{6}$/i.test(String(x.color||'')))out.color=String(x.color).toLowerCase();\n return out;",
+  "new": " if(c.color&&/^#[0-9a-f]{6}$/i.test(String(x.color||'')))out.color=String(x.color).toLowerCase();\n if(c.inner&&/^#[0-9a-f]{6}$/i.test(String(x.inner||'')))out.inner=String(x.inner).toLowerCase();\n return out;"
+ },
+ {
+  "old": "    NETS.forEach(d=>cfg[d.k]=readSaved(o[d.k]));",
+  "new": "    NETS.forEach(d=>{cfg[d.k]=readSaved(o[d.k]);if(!isRailStyle(d.k))delete cfg[d.k].inner});"
+ },
+ {
+  "old": "   LEGACY[old].forEach(k=>cfg[k]=Object.assign({},prev));",
+  "new": "   LEGACY[old].forEach(k=>{cfg[k]=Object.assign({},prev);if(!isRailStyle(k))delete cfg[k].inner;});"
+ },
+ {
+  "old": "function save(){\n const o={_schema:2};\n NETS.forEach(d=>{const k=d.k;o[k]={size:value(k,'size'),color:value(k,'color'),zoom:value(k,'zoom'),custom:{size:has(cfg[k],'size'),color:has(cfg[k],'color'),zoom:has(cfg[k],'zoom')}}});\n try{localStorage.setItem(KEY,JSON.stringify(o))}catch(_){}\n}\n",
+  "new": "function save(){\n const o={_schema:2};\n NETS.forEach(d=>{const k=d.k;o[k]={size:value(k,'size'),color:value(k,'color'),zoom:value(k,'zoom'),custom:{size:has(cfg[k],'size'),color:has(cfg[k],'color'),zoom:has(cfg[k],'zoom')}}});\n NETS.forEach(d=>{if(isRailStyle(d.k)){o[d.k].inner=value(d.k,'inner');o[d.k].custom.inner=has(cfg[d.k],'inner')}});\n try{localStorage.setItem(KEY,JSON.stringify(o))}catch(_){}\n}\n"
+ },
+ {
+  "old": "function applyCircle(l,k){",
+  "new": "// MÁV railway points only: shared gradients preserve the original interactive SVG path.\nlet railSvg=null,railDefs=null;\nconst railGradients=new Map();\nfunction railColorStop(g,offset){\n const s=document.createElementNS('http://www.w3.org/2000/svg','stop');\n s.setAttribute('offset',offset);g.appendChild(s);return s;\n}\nfunction applyRailInner(l,k){\n const o=l.options,inner=value(k,'inner');\n if(l._renderer&&typeof L.Canvas!=='undefined'&&l._renderer instanceof L.Canvas){\n  if(l._kmsInner!==inner){\n   const first=l._kmsInner===undefined;\n   l._kmsInner=inner;\n   if(!first)l._renderer._requestRedraw(l);\n  }\n  return;\n }\n const path=l._path;\n if(!path||!o.fill)return;\n const outer=String(has(cfg[k],'color')?cfg[k].color:(o.fillColor||o.color));\n const slot=k+'_'+(has(cfg[k],'color')?'custom':(outer.toLowerCase()==='#3d8bff'?'blue':'default'));\n if(!railSvg||!railSvg.isConnected){\n  const ns='http://www.w3.org/2000/svg';\n  railSvg=document.createElementNS(ns,'svg');\n  railSvg.setAttribute('id','k33431raildefs');\n  railSvg.setAttribute('aria-hidden','true');\n  railSvg.setAttribute('width','0');railSvg.setAttribute('height','0');\n  railSvg.style.cssText='position:absolute;width:0;height:0;overflow:hidden;pointer-events:none';\n  railDefs=document.createElementNS(ns,'defs');railSvg.appendChild(railDefs);\n  document.documentElement.appendChild(railSvg);\n  railGradients.clear();\n }\n let g=railGradients.get(slot);\n if(!g){\n  const el=document.createElementNS('http://www.w3.org/2000/svg','radialGradient');\n  const id='k33431-'+slot;\n  el.setAttribute('id',id);\n  el.setAttribute('gradientUnits','objectBoundingBox');\n  el.setAttribute('cx','50%');el.setAttribute('cy','50%');\n  el.setAttribute('fx','50%');el.setAttribute('fy','50%');el.setAttribute('r','50%');\n  g={id:id,stops:[railColorStop(el,'0'),railColorStop(el,'0.5'),railColorStop(el,'0.5'),railColorStop(el,'1')],inner:null,outer:null};\n  railDefs.appendChild(el);railGradients.set(slot,g);\n }\n if(g.inner!==inner){\n  g.stops[0].setAttribute('stop-color',inner);g.stops[1].setAttribute('stop-color',inner);g.inner=inner;\n }\n if(g.outer!==outer){\n  g.stops[2].setAttribute('stop-color',outer);g.stops[3].setAttribute('stop-color',outer);g.outer=outer;\n }\n const fill='url(#'+g.id+')';\n if(path.style.getPropertyValue('fill')!==fill||path.style.getPropertyPriority('fill')!=='important')path.style.setProperty('fill',fill,'important');\n}\n\nfunction applyCircle(l,k){"
+ },
+ {
+  "old": "st.applied=true;st.lastRadius=o.radius;st.lastFill=o.fillColor;st.lastColor=o.color;",
+  "new": "if(isRailStyle(k))applyRailInner(l,k);\nst.applied=true;st.lastRadius=o.radius;st.lastFill=o.fillColor;st.lastColor=o.color;"
+ },
+ {
+  "old": " if(f==='color'){if(!/^#[0-9a-f]{6}$/i.test(String(v)))return;v=String(v).toLowerCase()}\n cfg[k][f]=v;",
+  "new": " if(f==='color'){if(!/^#[0-9a-f]{6}$/i.test(String(v)))return;v=String(v).toLowerCase()}\n if(f==='inner'){if(!isRailStyle(k)||!/^#[0-9a-f]{6}$/i.test(String(v)))return;v=String(v).toLowerCase()}\n cfg[k][f]=v;"
+ },
+ {
+  "old": "   return '<div class=\"kms-row\" data-kms-net=\"'+k+'\">'\n    +'<div class=\"kms-head\">",
+  "new": "   return '<div class=\"kms-row\" data-kms-net=\"'+k+'\">'\n    +'<div class=\"kms-head'+(isRailStyle(k)?' kms-railhead':'')+'\">"
+ },
+ {
+  "old": "  +'<div class=\"kms-ctl kms-color\"><label class=\"kms-label\" for=\"kms-'+k+'-color\">Szín</label><input type=\"color\" id=\"kms-'+k+'-color\" data-kms-field=\"color\" aria-label=\"'+d.n+' – szín\"></div>'",
+  "new": "  +(isRailStyle(k)?'<div class=\"kms-railcolors\">':'')\n  +'<div class=\"kms-ctl kms-color\"><label class=\"kms-label\" for=\"kms-'+k+'-color\">Szín</label><input type=\"color\" id=\"kms-'+k+'-color\" data-kms-field=\"color\" aria-label=\"'+d.n+' – szín\"></div>'\n  +(isRailStyle(k)?'<div class=\"kms-ctl kms-color kms-inner\"><label class=\"kms-label\" for=\"kms-'+k+'-inner\">Belső szín</label><input type=\"color\" id=\"kms-'+k+'-inner\" data-kms-field=\"inner\" aria-label=\"'+d.n+' – belső szín\" title=\"Belső szín\"></div></div>':'')"
+ },
+ {
+  "old": "['size','color','zoom'].forEach(f=>{",
+  "new": "(isRailStyle(k)?['size','color','zoom','inner']:['size','color','zoom']).forEach(f=>{"
+ },
+ {
+  "old": "if(f==='color'||Number(inp.value)!==Number(v))",
+  "new": "if(f==='color'||f==='inner'||Number(inp.value)!==Number(v))"
+ },
+ {
+  "old": "window.K334MAPSTYLE={",
+  "new": "try{\n if(L.SVG&&L.SVG.prototype){\n  const r=L.SVG.prototype,orig=r._updateStyle;\n  r._updateStyle=function(l){\n   const res=orig.apply(this,arguments);\n   try{\n    if(l&&l._path&&l.options&&l instanceof L.CircleMarker&&hasCls(l.options.className,'k246m')){\n     const k=classify(l);if(isRailStyle(k))applyRailInner(l,k);\n    }\n   }catch(e){report(e)}\n   return res;\n  };\n }\n if(L.Canvas&&L.Canvas.prototype){\n  const r=L.Canvas.prototype,orig=r._updateCircle;\n  r._updateCircle=function(l){\n   const res=orig.apply(this,arguments);\n   try{\n    if(this._drawing&&l&&l.options&&l instanceof L.CircleMarker&&hasCls(l.options.className,'k246m')&&l.options.fill&&!l._empty()){\n     const k=classify(l);\n     if(isRailStyle(k)){\n      const ctx=this._ctx,rx=Math.max(Math.round(l._radius),1)/2,ry=(Math.max(Math.round(l._radiusY),1)||Math.max(Math.round(l._radius),1))/2;\n      ctx.save();\n      ctx.globalAlpha=l.options.fillOpacity;\n      ctx.fillStyle=value(k,'inner');\n      ctx.beginPath();ctx.ellipse(l._point.x,l._point.y,rx,ry,0,0,Math.PI*2);ctx.fill();\n      ctx.restore();\n     }\n    }\n   }catch(e){report(e)}\n   return res;\n  };\n }\n}catch(_){}\n\nwindow.K334MAPSTYLE={"
+ },
+ {
+  "old": "get:()=>{const o={};NETS.forEach(d=>o[d.k]={size:value(d.k,'size'),color:value(d.k,'color'),zoom:value(d.k,'zoom')});return o}",
+  "new": "get:()=>{const o={};NETS.forEach(d=>{o[d.k]={size:value(d.k,'size'),color:value(d.k,'color'),zoom:value(d.k,'zoom')};if(isRailStyle(d.k))o[d.k].inner=value(d.k,'inner')});return o}"
+ },
+ {
+  "old": "</style>",
+  "new": "#k334mapstyle .kms-head.kms-railhead{flex-wrap:wrap;row-gap:4px}\n#k334mapstyle .kms-railhead .kms-name{flex:1 1 92px}\n#k334mapstyle .kms-railcolors{display:flex;align-items:center;gap:6px;flex:0 0 auto;margin-left:auto}\n#k334mapstyle .kms-railcolors .kms-color{flex-direction:column;align-items:center;gap:2px}\n#k334mapstyle .kms-railcolors .kms-label{white-space:nowrap}\n</style>"
+ }
+]
+K33431MAVDOT_PATCH-->
