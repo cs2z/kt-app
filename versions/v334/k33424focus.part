@@ -1,0 +1,76 @@
+<script id="k33424focus">/*k33424 (v3.34.24): a Megállók ablak által létrehozott ideiglenes, csempe nélküli k279 fókusz az ablak bezárásakor megszűnik;
+ a korábban már élő, illetve csempés vagy valódi feladathoz tartozó fókusz megmarad, és ha a Megállók egy korábbi fókuszt váltott le, az visszajön.
+ A busz ablak a Megállók bezárása után nyitva marad (v3.32 k301u).
+ A kék fókusz-útvonal (focusShape) és az Előtte/Mögötte ▲/▼ buszok nem maradnak kint, ha a fókusz megszűnik (pl. Munkafelvétel), a későn visszaérkező refreshFocus / planFocus eredménye sem rajzolhatja vissza. */
+(function(){
+ if(window.__k33424)return; window.__k33424=1;
+ const S=window.__k33424s={sess:null,tap:0,gen:0,clears:0,restores:0,late:0};
+ function np(p){try{return typeof normPlate==='function'?normPlate(p||''):String(p||'').toUpperCase().replace(/[\s-]/g,'')}catch(e){return String(p||'').toUpperCase()}}
+ function megOpen(){try{const B=document.body;
+  if(typeof k27Desk==='function'&&k27Desk())return B.dataset.dk==='meg';
+  if(typeof k28MoOn==='function'&&k28MoOn())return !!(typeof K28W!=='undefined'&&K28W.st&&K28W.st[0]==='meg');
+  return typeof tab!=='undefined'&&tab==='meg'}catch(e){return false}}
+ function tileOf(p){p=np(p);if(!p)return false;
+  try{if([...document.querySelectorAll('.kjt')].some(e=>np(e.getAttribute('data-p')||'')===p))return true}catch(e){}
+  try{const s=JSON.parse(localStorage.getItem('kt_kjtiles')||'null');if(s&&s.t&&Object.keys(s.t).some(k=>np(k)===p))return true}catch(e){}
+  return false}
+ function realTask(){
+  try{const sel=String(localStorage.getItem('kt_tasksel')||'');if(sel&&sel.indexOf('k279:')!==0)return true}catch(e){}
+  try{if(typeof tkSelTask==='function'){const sup=window.K279?K279.sup:0;if(window.K279)K279.sup=1;let T=null;try{T=tkSelTask()}finally{if(window.K279)K279.sup=sup}
+   if(T&&!T.k279&&String(T.id||'').indexOf('k279:')!==0)return true}}catch(e){}
+  return false}
+ function clearRoute(){
+  try{if(typeof focusShape!=='undefined'&&focusShape)focusShape.clearLayers()}catch(e){}
+  try{focusShapeTrip=''}catch(e){}
+  try{if(typeof focusAtc!=='undefined'&&focusAtc)focusAtc.set([])}catch(e){}
+  try{if(typeof fmStopsL!=='undefined'&&fmStopsL)fmStopsL.clearLayers()}catch(e){}
+  S.clears++}
+ function dropTemp(){
+  try{if(typeof tkFocusOff==='function')tkFocusOff();else{focus=null;document.body.classList.remove('focusmode')}}catch(e){try{focus=null}catch(_){}}
+  clearRoute();
+  try{if(typeof k279Off==='function')k279Off()}catch(e){}}
+ function restore(prev){
+  try{
+   focus=prev;
+   document.body.classList.add('focusmode');
+   clearRoute();
+   if(typeof refreshFocus==='function')refreshFocus().catch(()=>{});
+   S.restores++;
+  }catch(e){}}
+ function after(){
+  if(!S.sess||megOpen())return;
+  const sess=S.sess;S.sess=null;
+  const cur=(typeof focus!=='undefined'&&focus)?focus:null;
+  if(!cur){clearRoute();return}
+  const p=np(cur.plate||'');
+  const k=window.K279&&K279.B;
+  const temp=!!(sess.created&&k&&k.k==='meg'&&np(k.p)===p&&String((k.T&&k.T.id)||'').indexOf('k279:')===0);
+  if(!temp)return;
+  if(tileOf(p)||realTask()||cur.task)return;
+  if(sess.prevCopy){
+   if(np(sess.prevPlate)===p&&!sess.prevCopy.task)return;
+   restore(sess.prevCopy);
+   return}
+  dropTemp()}
+ window.addEventListener('pointerdown',e=>{try{if(e.target&&e.target.closest&&e.target.closest('button[data-k234c="meg"]'))S.tap=Date.now()}catch(_){}},true);
+ window.addEventListener('keydown',e=>{try{if((e.key==='Enter'||e.key===' ')&&e.target&&e.target.closest&&e.target.closest('button[data-k234c="meg"]'))S.tap=Date.now()}catch(_){}},true);
+ function fromBtn(){if(Date.now()-S.tap<2000)return true;try{const ev=window.event,t=ev&&ev.target;return !!(t&&t.closest&&t.closest('button[data-k234c="meg"]'))}catch(e){return false}}
+ if(typeof k27Open==='function'){k27Open=(o=>function(k){
+  const track=k==='meg'&&fromBtn();
+  if(track){S.tap=0;if(!megOpen()&&!S.sess){const f=(typeof focus!=='undefined'&&focus)?focus:null;S.sess={prev:f,prevPlate:f?(f.plate||''):'',prevCopy:f?Object.assign({},f):null,created:false}}}
+  const r=o.apply(this,arguments);
+  if(track&&S.sess){
+   const now=(typeof focus!=='undefined'&&focus)?focus:null;
+   const kb=window.K279&&K279.B;
+   if(now&&kb&&kb.k==='meg'&&(!S.sess.prev||np(S.sess.prevPlate)!==np(now.plate||'')))S.sess.created=true;
+   setTimeout(after,0);setTimeout(after,400);
+  }
+  return r})(k27Open)}
+ ['dkClose','dkWinOff','k28WClose','k28WCloseAll','showTab','qmClose'].forEach(fn=>{try{if(typeof window[fn]==='function'){window[fn]=(o=>function(){const r=o.apply(this,arguments);if(S.sess){setTimeout(after,0);setTimeout(after,400)}return r})(window[fn])}}catch(e){}});
+ function noteClear(had){if(had&&!(typeof focus!=='undefined'&&focus)){S.gen++;clearRoute()}else if(!(typeof focus!=='undefined'&&focus)){clearRoute()}}
+ ['tkFocusOff','closeFocus'].forEach(fn=>{try{if(typeof window[fn]==='function'){const o=window[fn];const f=function(){const had=!!(typeof focus!=='undefined'&&focus);const r=o.apply(this,arguments);noteClear(had);return r};window[fn]=f;try{if(fn==='tkFocusOff')tkFocusOff=f;if(fn==='closeFocus')closeFocus=f}catch(e){}}}catch(e){}});
+ if(typeof showTab==='function'){const o=showTab;const f=function(){const had=!!(typeof focus!=='undefined'&&focus);const r=o.apply(this,arguments);noteClear(had);if(S.sess){setTimeout(after,0);setTimeout(after,400)}return r};window.showTab=f;try{showTab=f}catch(e){}}
+ function guardLate(name){try{if(typeof window[name]!=='function')return;const o=window[name];const f=async function(){const r=await o.apply(this,arguments);if(!(typeof focus!=='undefined'&&focus)){S.late++;clearRoute()}return r};window[name]=f;try{if(name==='refreshFocus')refreshFocus=f;if(name==='planFocus')planFocus=f}catch(e){}}catch(e){}}
+ guardLate('refreshFocus');guardLate('planFocus');
+})();
+</script>
