@@ -1,0 +1,80 @@
+<script id="k33423workbus">
+/* k33423workbus (v3.34.23): a jóváhagyott, fotózott rendszám a szerver munkabusz-forrása.
+   A Saját busz napló (sbuslog), a myplate és a feladatok nem változnak. */
+(function(){
+  if (window.__k33423WorkBus) return;
+  var QKEY = 'kt_workbus_pending_v1';
+  var busy = false;
+  function endpoint(){
+    try {
+      if (typeof srvUrl === 'function') {
+        var u = srvUrl();
+        if (u) return u.replace(/\/+$/, '') + '/api/ocr/workbus';
+      }
+    } catch(e) {}
+    return 'https://185-208-226-186.sslip.io/api/ocr/workbus';
+  }
+  function headers(){
+    var h = { 'Content-Type': 'application/json' };
+    try {
+      if (typeof srvTok === 'function') {
+        var t = srvTok();
+        if (t) h['X-KT-Token'] = t;
+      }
+    } catch(e) {}
+    return h;
+  }
+  function loadQ(){
+    try {
+      var o = JSON.parse(localStorage.getItem(QKEY) || '[]');
+      return Array.isArray(o) ? o : [];
+    } catch(e) { return []; }
+  }
+  function saveQ(q){
+    try { localStorage.setItem(QKEY, JSON.stringify(q.slice(-8))); } catch(e) {}
+  }
+  function enqueue(op){
+    var q = loadQ();
+    q.push(op);
+    saveQ(q);
+    flush();
+  }
+  function flush(){
+    if (busy) return;
+    var q = loadQ();
+    if (!q.length) return;
+    busy = true;
+    var op = q[0];
+    fetch(endpoint(), { method: 'POST', headers: headers(), body: JSON.stringify(op), cache: 'no-store' })
+      .then(function(r){
+        if (!r.ok) throw new Error('http');
+        var cur = loadQ();
+        if (cur.length && cur[0] && cur[0].ts === op.ts && cur[0].action === op.action) cur.shift();
+        else cur = cur.filter(function(x){ return !(x && x.ts === op.ts && x.action === op.action); });
+        saveQ(cur);
+        busy = false;
+        if (cur.length) flush();
+      })
+      .catch(function(){
+        busy = false;
+      });
+  }
+  window.__k33423WorkBus = {
+    set: function(plate){
+      var p = String(plate || '').trim();
+      if (!p) return;
+      enqueue({ action: 'set', plate: p, ts: Date.now() });
+    },
+    clear: function(plates){
+      var arr = Array.isArray(plates) ? plates : [plates];
+      arr = arr.map(function(x){ return String(x || '').trim(); }).filter(Boolean);
+      if (!arr.length) return;
+      enqueue({ action: 'clear', plates: arr, plate: arr[0], ts: Date.now() });
+    },
+    flush: flush
+  };
+  setInterval(flush, 30000);
+  window.addEventListener('online', flush);
+  setTimeout(flush, 1500);
+})();
+</script>

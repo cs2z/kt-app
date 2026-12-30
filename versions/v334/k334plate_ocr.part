@@ -370,6 +370,7 @@
     };
     saveStore(st);
     updateBadge();
+    try { if (window.__k33423WorkBus) window.__k33423WorkBus.set(np); } catch (wbErr) {}
     return { day, entry };
   }
 
@@ -910,6 +911,7 @@
           if (d2 && d2.tracked && d2.tracked[pl]) {
             d2.tracked[pl].active = !d2.tracked[pl].active;
             saveStore(st2);
+            try { if (!d2.tracked[pl].active && window.__k33423WorkBus) window.__k33423WorkBus.clear(pl); } catch (wbErr) {}
             updateBadge();
             renderLogView();
           }
@@ -976,7 +978,13 @@
     const st = loadStore();
     if (!st[uiState.day]) return;
     if (!window.confirm('Biztosan törlöd a ' + uiState.day + ' napi rendszámnaplót?')) return;
+    var wbPlates = [];
+    try {
+      var wbTr = st[uiState.day] && st[uiState.day].tracked;
+      if (wbTr) wbPlates = Object.keys(wbTr);
+    } catch (wbErr) {}
     delete st[uiState.day];
+    try { if (wbPlates.length && window.__k33423WorkBus) window.__k33423WorkBus.clear(wbPlates); } catch (wbErr) {}
     saveStore(st);
     uiState.filterPlate = '';
     updateBadge();
