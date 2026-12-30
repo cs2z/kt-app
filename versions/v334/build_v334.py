@@ -81,6 +81,7 @@ F26 = (VD / 'k33426depot.part').read_text(encoding='utf-8')  # k33426depot: kéz
 F27 = (VD / 'k33427mavbar.part').read_text(encoding='utf-8')
 F28 = (VD / 'k33428depot.part').read_text(encoding='utf-8')  # k33427mavbar: MÁVBUSZ és Volán HT útvonalsáv, ÚTVONAL igazítás
 F28U = (VD / 'k33428update.part').read_text(encoding='utf-8')  # k33428update: frissítéskeresés indításkor és a Névjegyben
+F29 = (VD / 'k33429settings.part').read_text(encoding='utf-8')  # k33429: Kapcsolatok és adatok
 NOTE = (VD / 'k33422note.part').read_text(encoding='utf-8')  # k33422note: térképi jegyzet csepp ikon, címke nélkül  # k33422beo: havi beosztás PDF import + fotó OCR  # k33421mpotlo: metrópótló megálló szerkesztő + kézi metrópótló / villamospótló megálló
 OCRTILE = (VD / 'k33415ocrtile.part').read_text(encoding='utf-8')  # k33415ocrtile: APK – csempe a felismert rendszámból
 FIX20 = """<script id="k20sjs">/*k20s (v3.34, 2026-12-24): 20 mp-es frissítés – újrarajzolás után a k334 kinézet azonnali visszaállítása*/
@@ -231,6 +232,31 @@ for _a,_b in _K28_F27:
     assert F27.count(_a)==1, ('k33428 kt',F27.count(_a),_a[:80])
     F27=F27.replace(_a,_b)
 
+# k33429: Kapcsolatok és adatok – beágyazott beállítási szekciók
+_k29 = [
+ ('function scan(){', 'function k29Sections(s){\n  const out=[...s.children];\n  const g=document.getElementById(\'k33429conn\');\n  if(g&&s.contains(g))out.push(...g.children);\n  return out;\n}\nfunction scan(){\n  try{if(window.K33429SET)window.K33429SET.sync()}catch(e){}'),
+ ('for(const c of s.children){ if(isSection(c)){ try{apply(c)}catch(e){} } }', 'for(const c of k29Sections(s)){ if(isSection(c)){ try{apply(c)}catch(e){} } }'),
+ ('for(const c of s.children){if(isSection(c)){const hd=headOf(c);', 'scan();for(const c of k29Sections(s)){if(isSection(c)){const hd=headOf(c);'),
+ ("function secOfHead(hd){ const sec=hd&&hd.parentElement; return sec&&sec.classList.contains('k334sa-sec')&&sec.parentElement===set()?sec:null; }",
+  "function k29Parent(p){return !!p&&(p===set()||(p.id==='k33429conn'&&!!set()&&set().contains(p)));}\nfunction secOfHead(hd){ const sec=hd&&hd.parentElement; return sec&&sec.classList.contains('k334sa-sec')&&k29Parent(sec.parentElement)?sec:null; }"),
+ ("sec.tagName!=='DETAILS'||!sec.classList.contains('k334sa-sec')||sec.parentElement!==set()", "sec.tagName!=='DETAILS'||!sec.classList.contains('k334sa-sec')||!k29Parent(sec.parentElement)"),
+ ("  sec.classList.toggle('k334sa-closed',!sec.open);\n  hd.setAttribute('aria-expanded',sec.open?'true':'false');\n},true);",
+  "  sec.classList.toggle('k334sa-closed',!sec.open);\n  hd.setAttribute('aria-expanded',sec.open?'true':'false');\n  if(sec.open&&sec.parentElement&&sec.parentElement.id==='k33429conn')setOpen(sec.parentElement,true);\n},true);"),
+ ("  hd.setAttribute('aria-expanded',open?'true':'false');\n}\nfunction k29Parent", 
+  "  hd.setAttribute('aria-expanded',open?'true':'false');\n  const pg=sec.parentElement;\n  if(open&&pg&&pg.id==='k33429conn'&&set()&&set().contains(pg)){\n    if(OPEN.get('#k33429conn')!==true||pg.classList.contains('k334sa-closed')||!pg.classList.contains('k334sa-sec'))setOpen(pg,true);\n  }\n}\nfunction k29Parent"),
+ ("const DESC={", "const DESC={\n 'Kapcsolatok és adatok':'Az alkalmazás verziója és frissítése, a BKK API-kulcs, a szerver és az eszközszinkron, az adatok exportálása és importálása, az adatfrissítés és az indulási napló.',\n 'Alkalmazás verziója':'Az alkalmazás futó verziója, a frissítések keresése és telepítése.',"),
+ ("window.K334SACC={scan,", "window.K334SACC={reveal:(c,parentOnly)=>{syncVisibleForReveal();if(parentOnly){setOpen(c,true);const g=c.parentElement;if(g&&g.id==='k33429conn')setOpen(g,true)}else setOpen(c,true)},scan,"),
+ ("window.K334SACC={reveal:", "function syncVisibleForReveal(){const s=set();if(!s)return;if(visible(s)!==wasVisible)scan();}\nwindow.K334SACC={reveal:"),
+]
+for _a,_b in _k29:
+    assert SACC.count(_a)==1, ('k33429',SACC.count(_a),_a[:100])
+    SACC=SACC.replace(_a,_b)
+
+EDITS.append((
+ "const io=document.getElementById('ioBox')||document.getElementById('aboutBox');if(io)s.insertBefore(h,io);else s.appendChild(h);",
+ "const io=document.getElementById('k33429conn')||document.getElementById('ioBox')||document.getElementById('aboutBox');if(io)s.insertBefore(h,io);else s.appendChild(h);",
+ 1))
+
 def make(kind, tag):
     src = f'kt-{kind}-v3.33.html'
     raw = (REL / src).read_bytes()
@@ -238,10 +264,10 @@ def make(kind, tag):
     t = raw.decode('utf-8')
     a = f"APP_VER='v3.33 · 2026-12-23 · Fejlesztői ({tag})'"
     assert t.count(a) == 1
-    t = t.replace(a, a.replace('v3.33', 'v3.34.28'), 1)
+    t = t.replace(a, a.replace('v3.33', 'v3.34.29'), 1)
     charset = '<meta charset="utf-8">'
     assert t.count(charset) >= 1 and t.index(charset) < 200
-    t = t.replace(charset, charset + '\n<meta name="kt-version" content="v3.34.28">', 1)
+    t = t.replace(charset, charset + '\n<meta name="kt-version" content="v3.34.29">', 1)
     f26b = (VD / 'k33426bpu.part').read_text(encoding='utf-8')
     bpu_edits = [(_p['old'], _p['new'], 1) for _p in _json.loads(f26b.split('<!--K33426BPU_PATCH', 1)[1].split('K33426BPU_PATCH-->', 1)[0])]
     for old, new, n in EDITS + bpu_edits:
@@ -251,7 +277,7 @@ def make(kind, tag):
     assert '<script' not in t[:i]
     t = t[:i] + HEADP + t[i:]
     assert t.endswith(TAIL) and PART.endswith(TAIL)
-    return (t[:-len(TAIL)] + PART[:-len(TAIL)] + TAILP + FIX20 + MLP + OFFP + PROFP + RTRC + K320F + BFP + DSP + SUP + SMP + GLP + VUP + MBR + BLP + MRP + SHP + SCP + PSP + BWOUT + FDA + BTRAIL + FDDIR + FDSR + TSMOOTH + DEPSND + XTR + POTLO + SACC + RTRVIS + AAARROW + ZOOMSTEP + POCR + STOPLEAD + ROUTEBOX + (FAMILY_A if kind == 'asztali' else FAMILY) + TURNPOS + NAVROW + NAVHUD + HEVPOT + HEVVIS + MAVAUTO + TRAM + METRO + TROLI + CAPSULE_REORG + MAPSTYLE + VOLANHT + MENUFIX + HOUSEFIX + STOPX + NAVALIGN + METROTL + TILEX + ALLTL + PROFIMP + OCRTILE + TLDRAG + MPOTLO + BEO + NOTE + WB23 + F24 + F25 + F26 + F27 + F28 + F28U + TAIL).encode('utf-8')
+    return (t[:-len(TAIL)] + PART[:-len(TAIL)] + TAILP + FIX20 + MLP + OFFP + PROFP + RTRC + K320F + BFP + DSP + SUP + SMP + GLP + VUP + MBR + BLP + MRP + SHP + SCP + PSP + BWOUT + FDA + BTRAIL + FDDIR + FDSR + TSMOOTH + DEPSND + XTR + POTLO + SACC + RTRVIS + AAARROW + ZOOMSTEP + POCR + STOPLEAD + ROUTEBOX + (FAMILY_A if kind == 'asztali' else FAMILY) + TURNPOS + NAVROW + NAVHUD + HEVPOT + HEVVIS + MAVAUTO + TRAM + METRO + TROLI + CAPSULE_REORG + MAPSTYLE + VOLANHT + MENUFIX + HOUSEFIX + STOPX + NAVALIGN + METROTL + TILEX + ALLTL + PROFIMP + OCRTILE + TLDRAG + MPOTLO + BEO + NOTE + WB23 + F24 + F25 + F26 + F27 + F28 + F28U + F29 + TAIL).encode('utf-8')
 
 if __name__ == '__main__':
     same = True

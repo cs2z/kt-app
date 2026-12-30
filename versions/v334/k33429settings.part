@@ -1,0 +1,166 @@
+<style id="k33429settingscss">
+#tab-set>#k33429conn>.k334sa-sec>.k334sa-hd{cursor:pointer;position:relative;padding-right:30px!important;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+#tab-set>#k33429conn>.k334sa-sec>summary.k334sa-hd{list-style:none;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#tab-set>#k33429conn>.k334sa-sec>summary.k334sa-hd::-webkit-details-marker{display:none}
+#tab-set>#k33429conn>.k334sa-sec>summary.k334sa-hd::marker{content:""}
+#tab-set>#k33429conn>.k334sa-sec>.k334sa-hd::after{content:"▸";position:absolute;right:4px;top:50%;transform:translateY(-50%);font:800 17px/1 var(--mono,monospace);color:#5ce1ff;opacity:.9;pointer-events:none;transition:transform .12s}
+#tab-set>#k33429conn>.k334sa-sec:not(.k334sa-closed)>.k334sa-hd::after{content:"▾";color:#ffe14d}
+#tab-set>#k33429conn>.k334sa-sec>.k334sa-hd:hover{filter:brightness(1.18)}
+#tab-set>#k33429conn>.k334sa-sec>.k334sa-hd:focus-visible{outline:2px solid #5ce1ff;outline-offset:2px}
+#tab-set#tab-set>#k33429conn>.k334sa-sec.k334sa-closed>*:not(.k334sa-hd){display:none!important}
+#tab-set>#k33429conn>.k334sa-sec.k334sa-closed>.k334sa-hd{margin-bottom:0!important}
+#tab-set>#k33429conn>.k334sa-sec>summary.k334sa-hd .k334psarr{display:none!important}
+#tab-set>#k33429conn{box-sizing:border-box}
+#tab-set>#k33429conn>.k334sa-sec{margin:10px 0 0!important;box-sizing:border-box}
+#tab-set#tab-set>#k33429conn.k334sa-closed>*:not(.k334sa-hd){display:none!important}
+#tab-set>#k33429conn #k33429ver>#k33428Update{margin:0;padding:0;border-top:0}
+</style>
+<script id="k33429settingsjs">
+/* k33429 (v3.34.29): Beállítások › Kapcsolatok és adatok.
+   A meglévő DOM-elemeket helyezi át, így a kezelőik megmaradnak. */
+(function(){
+'use strict';
+if(window.K33429SET)return;
+const ORDER=['Alkalmazás verziója','BKK API-kulcs','Szerver','Adatok export / import','Fejlesztői export / import','Adatfrissítés','Indulási napló'];
+const IDS={srvBox:'Szerver',ioBox:'Adatok export / import',k310DevHud:'Fejlesztői export / import',k29upd:'Adatfrissítés',k180Box:'Indulási napló',k33429ver:'Alkalmazás verziója'};
+let busy=false,pend=false,mo=null,watched='';
+
+function kind(c){
+ if(!c||c.nodeType!==1||c.id==='k33429conn')return null;
+ if(Object.prototype.hasOwnProperty.call(IDS,c.id))return IDS[c.id];
+ if(!(c.classList.contains('hud')||c.tagName==='DETAILS'))return null;
+ const hd=c.tagName==='DETAILS'?c.querySelector(':scope>summary'):(c.querySelector(':scope>h2')||c.querySelector(':scope>h3'));
+ if(!hd)return null;
+ const h=hd.tagName==='SUMMARY'?(hd.querySelector('h2')||hd):hd;
+ const t=(h.textContent||'').replace(/[▸▾▶▼►]/g,'').replace(/\s+/g,' ').trim();
+ return ORDER.indexOf(t)>0?t:null;
+}
+function make(id,t){
+ const d=document.createElement('div');d.id=id;d.className='hud';
+ const h=document.createElement('h2');h.textContent=t;d.appendChild(h);
+ return d;
+}
+function move(parent,node,before){
+ if(node===before)return;
+ const active=document.activeElement,had=!!active&&node.contains(active);
+ parent.insertBefore(node,before||null);
+ if(had&&document.activeElement!==active){try{active.focus({preventScroll:true})}catch(_){}}
+}
+function sync(){
+ if(busy)return;
+ busy=true;
+ try{
+  const s=document.getElementById('tab-set');
+  const ab=document.getElementById('aboutBox');
+  if(!s||!ab||!s.contains(ab))return;
+  let g=document.getElementById('k33429conn');
+  if(!g)g=make('k33429conn','Kapcsolatok és adatok');
+  const host=ab.parentNode;
+  if(g.parentNode!==host||g.nextElementSibling!==ab)move(host,g,ab);
+
+  let v=document.getElementById('k33429ver');
+  const u=document.getElementById('k33428Update');
+  if(!v&&u)v=make('k33429ver','Alkalmazás verziója');
+  if(v&&u&&u.parentNode!==v)move(v,u,null);
+
+  const found=[];
+  const add=c=>{if(c&&!found.includes(c)&&c!==g){const k=kind(c);if(k)found.push(c)}};
+  // Collect direct settings sections and existing grouped sections.
+  for(const c of [...s.children,...g.children])add(c);
+  if(v)add(v);
+  // Also collect known sections or the BKK section when mounted elsewhere later.
+  Object.keys(IDS).forEach(id=>{
+   const c=document.getElementById(id);
+   if(c&&c.isConnected&&(s.contains(c)||!c.closest('script')))add(c);
+  });
+  s.querySelectorAll('.hud>h2').forEach(h=>{
+   const c=h.parentElement;
+   if(titleIsBkk(h)&&!c.parentElement.closest('#k33429conn>.k334sa-sec'))add(c);
+  });
+  found.sort((a,b)=>ORDER.indexOf(kind(a))-ORDER.indexOf(kind(b)));
+
+  let cursor=g.firstElementChild;
+  if(cursor)cursor=cursor.nextElementSibling; // first child is the group heading
+  for(const c of found){
+   while(cursor&&!found.includes(cursor))cursor=cursor.nextElementSibling;
+   if(cursor===c){cursor=cursor.nextElementSibling;continue}
+   move(g,c,cursor);
+  }
+  watch(s,g,ab);
+ }finally{busy=false}
+}
+function titleIsBkk(h){return (h.textContent||'').trim()==='BKK API-kulcs'}
+
+let ws=null,wg=null,wa=null;
+function watch(s,g,ab){
+ if(mo&&ws===s&&wg===g&&wa===ab&&wa.parentNode)return;
+ if(!window.MutationObserver)return;
+ if(mo)mo.disconnect();
+ mo=new MutationObserver(records=>{
+  let relevant=false;
+  for(const r of records){
+   if(r.type==='childList'){
+    if(r.target===s||r.target===g||r.target===ab||r.target===ab.parentNode){relevant=true;continue}
+    for(const n of r.addedNodes){
+     if(n.nodeType===1&&(n.id==='k33428Update'||n.id==='k33429conn'||n.id==='aboutBox'||kind(n))){relevant=true;break}
+    }
+   }else{
+    const c=r.target;
+    if(c.parentElement===g&&(c.classList.contains('hud')||c.tagName==='DETAILS')){
+     const prev=r.oldValue||'';
+     let newly=false;
+     if(r.attributeName==='class'&&c.tagName!=='DETAILS'){
+      const old=prev.split(/\s+/);
+      newly=old.includes('k334sa-closed')&&c.classList.contains('k334sa-sec')&&!c.classList.contains('k334sa-closed');
+     }else if(r.attributeName==='open'&&c.tagName==='DETAILS'){
+      newly=prev===null&&c.open;
+     }
+     if(newly){
+      const A=window.K334SACC;
+      if(A&&A.reveal)A.reveal(c,true);
+     }
+    }
+   }
+  }
+  if(relevant)schedule();
+ });
+ mo.observe(s,{childList:true,subtree:true,attributes:true,attributeFilter:['class','open'],attributeOldValue:true});
+ ws=s;wg=g;wa=ab;
+}
+function schedule(){
+ if(pend)return;pend=true;
+ queueMicrotask(()=>{pend=false;try{sync();if(window.K334SACC)window.K334SACC.scan()}catch(e){console.error(e)}});
+}
+function sectionOf(t){
+ const g=document.getElementById('k33429conn');
+ if(!g||!t||t.nodeType!==1||t===g||!g.contains(t))return null;
+ let c=t;while(c&&c.parentElement!==g)c=c.parentElement;
+ return c&&(c.classList.contains('hud')||c.tagName==='DETAILS')?c:null;
+}
+function revealTarget(t){
+ const c=sectionOf(t),A=window.K334SACC;
+ if(c&&A&&A.reveal){A.reveal(c,false);return true}
+ return false;
+}
+function anchor(id){
+ if(!id)return;
+ try{const t=document.getElementById(id);if(t)revealTarget(t)}catch(_){}
+}
+document.addEventListener('click',e=>{
+ const a=e.target&&e.target.closest&&e.target.closest('a[href^="#"]');
+ if(a)anchor(a.getAttribute('href').slice(1));
+},true);
+window.addEventListener('hashchange',()=>anchor(location.hash.slice(1)));
+/* A shortcut scrolling to a grouped section reveals that section and its group. */
+const originalScroll=Element.prototype.scrollIntoView;
+Element.prototype.scrollIntoView=function(){
+ try{revealTarget(this)}catch(_){}
+ return originalScroll.apply(this,arguments);
+};
+
+window.K33429SET={sync,revealTarget};
+sync();schedule();
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',schedule,{once:true});
+setInterval(()=>{try{sync()}catch(_){}},1000);
+})();
+</script>
