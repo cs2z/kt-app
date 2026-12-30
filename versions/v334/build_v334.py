@@ -78,7 +78,9 @@ WB23 = (VD / 'k33423workbus.part').read_text(encoding='utf-8')
 F24 = (VD / 'k33424focus.part').read_text(encoding='utf-8')  # k33424focus: Megállók ideiglenes fókusz + kék útvonal  # k33423workbus: jóváhagyott rendszám -> munkabusz
 F25 = (VD / 'k33425icons.part').read_text(encoding='utf-8')  # k33425icons: jegyzet és kézi metrópótló ikonok
 F26 = (VD / 'k33426depot.part').read_text(encoding='utf-8')  # k33426depot: kézi telephely a Kijelölt pont ablakból
-F27 = (VD / 'k33427mavbar.part').read_text(encoding='utf-8')  # k33427mavbar: MÁVBUSZ és Volán HT útvonalsáv, ÚTVONAL igazítás
+F27 = (VD / 'k33427mavbar.part').read_text(encoding='utf-8')
+F28 = (VD / 'k33428depot.part').read_text(encoding='utf-8')  # k33427mavbar: MÁVBUSZ és Volán HT útvonalsáv, ÚTVONAL igazítás
+F28U = (VD / 'k33428update.part').read_text(encoding='utf-8')  # k33428update: frissítéskeresés indításkor és a Névjegyben
 NOTE = (VD / 'k33422note.part').read_text(encoding='utf-8')  # k33422note: térképi jegyzet csepp ikon, címke nélkül  # k33422beo: havi beosztás PDF import + fotó OCR  # k33421mpotlo: metrópótló megálló szerkesztő + kézi metrópótló / villamospótló megálló
 OCRTILE = (VD / 'k33415ocrtile.part').read_text(encoding='utf-8')  # k33415ocrtile: APK – csempe a felismert rendszámból
 FIX20 = """<script id="k20sjs">/*k20s (v3.34, 2026-12-24): 20 mp-es frissítés – újrarajzolás után a k334 kinézet azonnali visszaállítása*/
@@ -189,6 +191,46 @@ EDITS += [
 # k3345menufix: csak a MEGÁLLÓK ablak bezáró gombja marad ki a menü igazításából
 EDITS += [('  if(!e.getClientRects().length)return;const q=e.getBoundingClientRect();if(hit(q))want=Math.max(want,q.bottom+8)});', '  if(!e.getClientRects().length)return;if(window.__k3345MenuIgnore&&window.__k3345MenuIgnore(e))return;const q=e.getBoundingClientRect();if(hit(q))want=Math.max(want,q.bottom+8)});', 1)]
 
+
+# k33428depot: közös szerkesztő és szinkron minden telephelyhez
+_K28_F26 = []
+def _k28p(old, new):
+    _K28_F26.append((old, new))
+_k28p("function find(id){return load().find(d=>d.id===id)||null}",
+ "function find(id){if(window.K33428DEP&&window.K33428DEP.isId(id))return window.K33428DEP.lookup(id);return load().find(d=>d.id===id)||null}")
+_k28p("const s=JSON.stringify({v:1,man:clean({man:list})});",
+ "const s=JSON.stringify(window.K33428DEP?window.K33428DEP.packCurrent(clean({man:list})):{v:1,man:clean({man:list})});")
+_k28p("const s=JSON.stringify({v:1,man:clean(src)});",
+ "const s=window.K33428DEP?window.K33428DEP.imported(src):JSON.stringify({v:1,man:clean(src)});")
+_k28p("if(out&&raw()!=null)out.manualDepots={v:1,man:load()};",
+ "if(out&&raw()!=null)out.manualDepots=window.K33428DEP?window.K33428DEP.packCurrent(load()):{v:1,man:load()};")
+_k28p(" const list=load();\n const names=DEPOTS.filter(d=>!owned.has(d)).map(d=>d[0]);",
+ " if(window.K33428DEP&&window.K33428DEP.isId(cur.id))return window.K33428DEP.save(cur.id,n,lat,lon,err);\n const list=load();\n const names=DEPOTS.filter(d=>!owned.has(d)).map(d=>d[0]);")
+_k28p("function remove(id){\n const d=find(id);if(!d)return;",
+ "function remove(id){\n if(window.K33428DEP&&window.K33428DEP.isId(id))return window.K33428DEP.remove(id);\n const d=find(id);if(!d)return;")
+_k28p("   x.dep=dep;x.dd=dd;\n  });\n }catch(_){}\n}",
+ "   x.dep=dep;x.dd=dd;\n  });\n  if(window.K33428DEP)window.K33428DEP.manualOfflineHook();\n }catch(_){}\n}")
+_k28p("window.K33426DEP={key:KEY,load,refresh};",
+ "window.K33426DEP={key:KEY,load,refresh,bridge:{isManual:d=>owned.has(d),close,updateOffline,clean,offlineOriginal:x=>offlineOrig.get(x)}};")
+for _a,_b in _K28_F26:
+    assert F26.count(_a)==1, ('k33428',F26.count(_a),_a[:80])
+    F26=F26.replace(_a,_b)
+EDITS += [
+ ("DST_DEP.forEach(nm=>{const d=DEPOTS.find(x=>x[0].indexOf(nm+' ')===0);",
+  "DST_DEP.forEach(nm=>{const d=window.K33428DEP?window.K33428DEP.destination(nm):DEPOTS.find(x=>x[0].indexOf(nm+' ')===0);",1),
+ ("DEPOTS.forEach(([n,lat,lon])=>{const m=L.marker([lat,lon],{zIndexOffset:1100,keyboard:true,title:n,",
+  "DEPOTS.forEach((dd)=>{const [n,lat,lon]=dd;const m=L.marker([lat,lon],{zIndexOffset:1100,keyboard:true,title:n,",1),
+ ("m.addTo(g)});\n g.addTo(focusMap);window._depN=DEPOTS.length",
+  "if(window.K33428DEP)m._k33428=window.K33428DEP.identity(dd);m.addTo(g)});\n g.addTo(focusMap);window._depN=DEPOTS.length",1),
+]
+
+
+# k33428: zöld KT pótlások alsó útvonalsávja
+_K28_F27 = [('   if(!tid||otherTid(tid))return null;', '   if(!tid)return null;'), ("   return {kind:'mav',id:tid,pts,km,min};", "   return {kind:otherTid(tid)?'ktrail':'mav',id:tid,pts,km,min};"), (' function current(){\n  const m=mavInfo();\n  if(m)return m;\n  return volanInfo();\n }', " function ktInfo(){\n  try{\n   /* zöld KT: BKK menetrendi / állomási menet */\n   const S=typeof K71!=='undefined'?K71.sel:null;\n   const G=window.__k303;\n   const V=window.__k334VolanHTRoute;\n   if(S&&S.m==='own'&&!(V&&V.active&&String(V.active.k)===String(S.k))){\n    const k=String(S.k||'');\n    const rt=G&&G.rt&&String(G.rt.k)===k&&G.rt.j?G.rt:null;\n    const j=(rt&&rt.j)||S.j;\n    let pts=[];\n    if(rt){\n     pts=join(collect(K71.L,['k71ln']));\n    }\n    if(pts.length<2&&j){\n     const src=(j.shape&&j.shape.length>1)?j.shape:(j.stops||[]).filter(q=>q[3]!=null&&q[4]!=null).map(q=>[+q[3],+q[4]]);\n     pts=src.map(p=>[+p[0],+p[1]]).filter(p=>isFinite(p[0])&&isFinite(p[1]));\n    }\n    if(k&&pts.length>1){\n     const km=lenKm(pts);\n     const st=(j&&j.stops)||[];\n     const t0=st.length?+(st[0][7]||st[0][6]||0):0;\n     const t1=st.length?+(st[st.length-1][6]||st[st.length-1][7]||0):0;\n     let min=t1>t0&&t0>0?(t1-t0)/60:0;\n     const full=j&&j.shape&&j.shape.length>1?lenKm(j.shape.map(p=>[+p[0],+p[1]])):0;\n     if(full>0&&km>0&&min>0&&Math.abs(km-full)/full>0.02)min=min*km/full;\n     if(!(min>0))min=km/30*60;\n     return {kind:'kt',id:k,pts,km,min,sub:'trip'};\n    }\n   }\n\n   /* zöld KT: élő BKK busz, a megjelenített menet útvonalával */\n   const my=String(LS.get('myplate')||'').toUpperCase().replace(/[^A-Z0-9]/g,'');\n   if(my){\n    const F=typeof fleetCache!=='undefined'?fleetCache:null;\n    const v=F&&Array.isArray(F.list)?F.list.find(x=>x&&x.licensePlate&&String(x.licensePlate).toUpperCase().replace(/[^A-Z0-9]/g,'')===my):null;\n    if(v){\n     const tid=String(v.tripId||'');\n     let pts=[];\n     if(typeof K95!=='undefined'&&K95.L&&String(K95.p||'').toUpperCase().replace(/[^A-Z0-9]/g,'')===my){\n      pts=join(collect(K95.L,['k95line']));\n     }\n     let minutes=0;\n     const cached=B.ktLive;\n     if(pts.length<2){\n      if(cached&&cached.p===my&&cached.tid===tid){\n       pts=cached.pts||[];minutes=cached.min||0;\n      }else if(tid&&typeof kfwBus==='function'){\n       const rec={p:my,tid,pts:[],min:0};\n       B.ktLive=rec;\n       Promise.resolve().then(()=>kfwBus(v.licensePlate)).then(X=>{\n        if(B.ktLive!==rec||!X)return;\n        const I=X.I;if(!I||I.none)return;\n        let a=null;\n        const e=(X.td&&X.td.entry)||{},pl=e.polyline&&e.polyline.points;\n        if(pl){try{a=decodePoly(pl)}catch(_){}}\n        const S0=X.rs||{},sts=X.sts||[];\n        if(!a||a.length<2)a=sts.map(s=>S0[s.stopId]).filter(q=>q&&q.lat!=null).map(q=>[q.lat,q.lon]);\n        if(a&&a.length>1){\n         try{a=(window.k320Ap||(x=>x))(a)}catch(_){}\n         rec.pts=a.map(p=>[+p[0],+p[1]]);\n         if(sts.length>1){\n          const x=sts[0],y=sts[sts.length-1];\n          const t0=+(x.departureTime||x.arrivalTime||0),t1=+(y.arrivalTime||y.departureTime||0);\n          if(t1>t0&&t0>0)rec.min=(t1-t0)/60;\n         }\n        }\n        setTimeout(sync,0);\n       }).catch(()=>{});\n      }\n     }\n     if(pts.length>1){\n      const km=lenKm(pts);\n      return {kind:'kt',id:'live:'+my+':'+tid,pts,km,min:minutes>0?minutes:km/30*60,sub:'live',plate:v.licensePlate};\n     }\n    }\n   }\n  }catch(_){}\n  return null;\n }\n\n function current(){\n  const m=mavInfo();\n  if(m)return m;\n  return volanInfo()||ktInfo();\n }"), ("  if(info.kind==='mav'){\n   try{await k215Choose(info.id,'own')}catch(_){}\n   return;\n  }", "  if(info.kind==='mav'||info.kind==='ktrail'){\n   try{await k215Choose(info.id,'own')}catch(_){}\n   return;\n  }\n  if(info.kind==='kt'){\n   const G=window.__k303;\n   if(info.sub==='live'){\n    const pl=info.plate;\n    try{if(typeof k67dClear==='function')k67dClear(pl);else LS.del('myplate')}catch(_){}\n    B.ktLive=null;\n    return;\n   }\n   try{\n    if(G&&G.rt&&String(G.rt.k)===String(info.id)){G.tok=(G.tok||0)+1;G.rt=null}\n    const S=K71.sel;\n    if(S&&S.m==='own'&&String(S.k)===String(info.id))k71Choose(info.id,'own');\n    try{k71Draw(false)}catch(_){}\n    try{if(G&&G.syncUi)G.syncUi()}catch(_){}\n   }catch(_){}\n   return;\n  }"), ("    }else if(info.kind==='volan'){\n     try{k71Draw(false)}catch(_){}\n    }", "    }else if(info.kind==='volan'){\n     try{k71Draw(false)}catch(_){}\n    }else if(info.kind==='ktrail'&&window.__k333&&typeof window.__k333.replan==='function'){\n     await window.__k333.replan({k:'V:'+info.id});\n    }else if(info.kind==='kt'&&info.sub==='trip'){\n     try{k71Draw(false)}catch(_){}\n    }"), ('     B.sig=sg;B.kind=info.kind;B.id=info.id;', '     B.sig=sg;B.kind=info.kind;B.id=info.id;\n     const bc=chip();if(bc)bc.dataset.k334bar=info.kind;')]
+for _a,_b in _K28_F27:
+    assert F27.count(_a)==1, ('k33428 kt',F27.count(_a),_a[:80])
+    F27=F27.replace(_a,_b)
+
 def make(kind, tag):
     src = f'kt-{kind}-v3.33.html'
     raw = (REL / src).read_bytes()
@@ -196,7 +238,10 @@ def make(kind, tag):
     t = raw.decode('utf-8')
     a = f"APP_VER='v3.33 · 2026-12-23 · Fejlesztői ({tag})'"
     assert t.count(a) == 1
-    t = t.replace(a, a.replace('v3.33', 'v3.34.27'), 1)
+    t = t.replace(a, a.replace('v3.33', 'v3.34.28'), 1)
+    charset = '<meta charset="utf-8">'
+    assert t.count(charset) >= 1 and t.index(charset) < 200
+    t = t.replace(charset, charset + '\n<meta name="kt-version" content="v3.34.28">', 1)
     f26b = (VD / 'k33426bpu.part').read_text(encoding='utf-8')
     bpu_edits = [(_p['old'], _p['new'], 1) for _p in _json.loads(f26b.split('<!--K33426BPU_PATCH', 1)[1].split('K33426BPU_PATCH-->', 1)[0])]
     for old, new, n in EDITS + bpu_edits:
@@ -206,7 +251,7 @@ def make(kind, tag):
     assert '<script' not in t[:i]
     t = t[:i] + HEADP + t[i:]
     assert t.endswith(TAIL) and PART.endswith(TAIL)
-    return (t[:-len(TAIL)] + PART[:-len(TAIL)] + TAILP + FIX20 + MLP + OFFP + PROFP + RTRC + K320F + BFP + DSP + SUP + SMP + GLP + VUP + MBR + BLP + MRP + SHP + SCP + PSP + BWOUT + FDA + BTRAIL + FDDIR + FDSR + TSMOOTH + DEPSND + XTR + POTLO + SACC + RTRVIS + AAARROW + ZOOMSTEP + POCR + STOPLEAD + ROUTEBOX + (FAMILY_A if kind == 'asztali' else FAMILY) + TURNPOS + NAVROW + NAVHUD + HEVPOT + HEVVIS + MAVAUTO + TRAM + METRO + TROLI + CAPSULE_REORG + MAPSTYLE + VOLANHT + MENUFIX + HOUSEFIX + STOPX + NAVALIGN + METROTL + TILEX + ALLTL + PROFIMP + OCRTILE + TLDRAG + MPOTLO + BEO + NOTE + WB23 + F24 + F25 + F26 + F27 + TAIL).encode('utf-8')
+    return (t[:-len(TAIL)] + PART[:-len(TAIL)] + TAILP + FIX20 + MLP + OFFP + PROFP + RTRC + K320F + BFP + DSP + SUP + SMP + GLP + VUP + MBR + BLP + MRP + SHP + SCP + PSP + BWOUT + FDA + BTRAIL + FDDIR + FDSR + TSMOOTH + DEPSND + XTR + POTLO + SACC + RTRVIS + AAARROW + ZOOMSTEP + POCR + STOPLEAD + ROUTEBOX + (FAMILY_A if kind == 'asztali' else FAMILY) + TURNPOS + NAVROW + NAVHUD + HEVPOT + HEVVIS + MAVAUTO + TRAM + METRO + TROLI + CAPSULE_REORG + MAPSTYLE + VOLANHT + MENUFIX + HOUSEFIX + STOPX + NAVALIGN + METROTL + TILEX + ALLTL + PROFIMP + OCRTILE + TLDRAG + MPOTLO + BEO + NOTE + WB23 + F24 + F25 + F26 + F27 + F28 + F28U + TAIL).encode('utf-8')
 
 if __name__ == '__main__':
     same = True

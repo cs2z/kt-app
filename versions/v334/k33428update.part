@@ -1,0 +1,148 @@
+<style id="k33428updatecss">
+#k33428Update{margin:12px 0 4px;padding-top:10px;border-top:1px solid rgba(92,225,255,.28)}
+#k33428UpdateStatus,#k33428OfferText{font:600 13px/1.4 system-ui,sans-serif;color:#e5eefc;overflow-wrap:anywhere}
+#k33428Update .k33428ub,#k33428Offer .k33428ub{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+#k33428Update button,#k33428Offer button{min-height:38px;padding:6px 12px;border:1px solid rgba(92,225,255,.55);border-radius:8px;background:#14243a;color:#e5eefc;font:700 13px/1.2 system-ui,sans-serif;cursor:pointer}
+#k33428Update button.k33428go,#k33428Offer button.k33428go{background:#075c43;border-color:#3ee6a4;color:#fff}
+#k33428Update button:disabled,#k33428Offer button:disabled{opacity:.45;cursor:default}
+#k33428Offer{position:fixed;z-index:2147482900;left:50%;top:calc(12px + env(safe-area-inset-top,0px));transform:translateX(-50%);box-sizing:border-box;width:min(380px,calc(100vw - 24px));padding:12px 14px;border:1px solid #3ee6a4;border-radius:12px;background:#0a1322;box-shadow:0 6px 24px rgba(0,0,0,.65);color:#e5eefc}
+#k33428OfferText{font-size:14px;font-weight:700}
+</style>
+<script id="k33428updatejs">
+/* k33428 (v3.34.28): verzióellenőrzés indításkor egyszer és a Névjegyben.
+   A kiadott oldal elején lévő verziójelölőt olvassa, így minden oldal a saját kiadását ellenőrzi. */
+(function(){
+'use strict';
+if(window.K33428UPD)return;
+const PARAM='ktfriss';
+let available=null,checking=null,installing=false,started=false,seq=0;
+const parse=s=>{
+ const m=/^\s*v?(\d+(?:\.\d+)*)/.exec(String(s||''));
+ return m?m[1].split('.').map(Number):null;
+};
+const current=()=>{const p=parse(typeof APP_VER!=='undefined'?APP_VER:'');return p?p.join('.'):''};
+function newer(a,b){
+ const x=parse(a),y=parse(b);if(!x||!y)return false;
+ for(let i=0;i<Math.max(x.length,y.length);i++){
+  const d=(x[i]||0)-(y[i]||0);
+  if(d)return d>0;
+ }
+ return false;
+}
+const token=()=>Date.now().toString(36)+'-'+(++seq).toString(36)+'-'+Math.random().toString(36).slice(2,8);
+function bust(u,name){
+ const parts=u.search.replace(/^\?/,'').split('&').filter(p=>p&&p.split('=')[0]!==name);
+ parts.push(name+'='+token());
+ const v=new URL(u.href);v.search=parts.join('&');
+ return v;
+}
+async function published(){
+ if(!/^https?:$/.test(location.protocol))throw new Error('unsupported');
+ const u=bust(new URL(location.href),'ktell');u.hash='';
+ const ac=typeof AbortController!=='undefined'?new AbortController():null;
+ const timer=setTimeout(()=>{try{if(ac)ac.abort()}catch(_){}},12000);
+ try{
+  const r=await fetch(u.href,{method:'GET',cache:'no-store',credentials:'same-origin',headers:{Range:'bytes=0-1023'},signal:ac?ac.signal:undefined});
+  if(!r.ok)throw new Error('HTTP '+r.status);
+  let text='';
+  const re=/<meta\s+name="kt-version"\s+content="(v\d+(?:\.\d+)*)"\s*\/?>/i;
+  if(r.body&&r.body.getReader){
+   const rd=r.body.getReader(),dec=new TextDecoder();
+   try{
+    while(text.length<16384){
+     const c=await rd.read();
+     if(c.done)break;
+     text+=dec.decode(c.value,{stream:true});
+     if(re.test(text))break;
+    }
+   }finally{try{await rd.cancel()}catch(_){}}
+  }else text=(await r.text()).slice(0,16384);
+  const m=re.exec(text);
+  if(!m)throw new Error('no version');
+  return m[1];
+ }finally{clearTimeout(timer)}
+}
+function el(id){return document.getElementById(id)}
+function status(t){const s=el('k33428UpdateStatus');if(s)s.textContent=t}
+function render(){
+ const c=el('k33428Check'),i=el('k33428Install');
+ if(c)c.disabled=!!checking||installing;
+ if(i){i.disabled=!available||!!checking||installing;i.textContent=available?'Frissítés telepítése ('+available+')':'Frissítés telepítése'}
+ document.querySelectorAll('#k33428Offer button').forEach(b=>{b.disabled=installing});
+}
+function mount(){
+ const a=el('aboutBox');if(!a||el('k33428Update'))return;
+ const d=document.createElement('div');d.id='k33428Update';
+ d.innerHTML='<div id="k33428UpdateStatus" role="status" aria-live="polite"></div><div class="k33428ub"><button type="button" id="k33428Check">Frissítések keresése</button><button type="button" id="k33428Install" class="k33428go" disabled>Frissítés telepítése</button></div>';
+ const author=el('author');
+ if(author&&author.parentNode===a)a.insertBefore(d,author);else a.appendChild(d);
+ status('Futó verzió: v'+current());
+ el('k33428Check').addEventListener('click',()=>check(true));
+ el('k33428Install').addEventListener('click',install);
+ render();
+}
+function check(manual){
+ if(installing)return Promise.resolve(null);
+ if(checking){
+  if(manual){status('Frissítések keresése…');return checking}
+  return checking;
+ }
+ mount();
+ if(manual)status('Frissítések keresése…');
+ checking=(async()=>{
+  try{
+   const v=await published();
+   if(newer(v,current())){
+    available=v;
+    if(manual||el('k33428UpdateStatus'))status('Új verzió érhető el: '+v+' · futó verzió: v'+current());
+   }else{
+    available=null;
+    if(manual)status('A legfrissebb verziót használod (v'+current()+').');
+   }
+   return v;
+  }catch(_){
+   if(manual)status('A frissítések keresése nem sikerült. Ellenőrizd az internetkapcsolatot, és próbáld újra.');
+   return null;
+  }finally{checking=null;render()}
+ })();
+ render();
+ return checking;
+}
+function offer(){
+ if(!available||el('k33428Offer'))return;
+ const d=document.createElement('div');d.id='k33428Offer';
+ d.setAttribute('role','status');d.setAttribute('aria-live','polite');
+ d.innerHTML='<div id="k33428OfferText"></div><div class="k33428ub"><button type="button" class="k33428go" id="k33428OfferGo">Frissítés</button><button type="button" id="k33428OfferLater">Később</button></div>';
+ d.querySelector('#k33428OfferText').textContent='Új verzió érhető el: '+available;
+ d.querySelector('#k33428OfferGo').addEventListener('click',install);
+ d.querySelector('#k33428OfferLater').addEventListener('click',()=>d.remove());
+ document.body.appendChild(d);
+}
+async function install(){
+ if(installing||!available)return;
+ installing=true;render();status('Frissítés betöltése…');
+ try{
+  const apk=window.KtApkFrissites;
+  if(apk&&typeof apk.frissit==='function'){
+   await apk.frissit();
+   return;
+  }
+  const u=bust(new URL(location.href),PARAM);
+  location.replace(u.href);
+ }catch(_){
+  installing=false;render();
+  status('A frissítés telepítése nem sikerült. Próbáld újra.');
+  const o=el('k33428OfferText');if(o)o.textContent='A frissítés telepítése nem sikerült. Próbáld újra.';
+ }
+}
+function start(){
+ if(started)return;
+ started=true;
+ mount();
+ if(/^https?:$/.test(location.protocol))check(false).then(()=>{if(available)offer()});
+}
+window.K33428UPD={check,install};
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});
+else start();
+})();
+</script>

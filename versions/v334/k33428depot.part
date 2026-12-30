@@ -1,0 +1,630 @@
+<style id="k33428depotcss">
+#k65tel .k33426bar{flex-wrap:wrap;max-width:100%}
+#k65tel .k65row[data-kind=ex]>b{overflow-wrap:anywhere;min-width:0}
+</style>
+<script id="k33428depotjs">
+/* k33428 (v3.34.28): minden telephely szerkesztése és törlése a Beállításokban.
+   A beépített és jóváhagyott telephelyek változásai felülírások, az eredeti név a stabil azonosító. */
+(function(){
+'use strict';
+if(window.K33428DEP)return;
+const K=window.K33426DEP,H=K&&K.bridge;if(!H)return;
+const KEY=K.key;
+const E=x=>String(x==null?'':x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>String(s||'').replace(/\s+/g,' ').trim();
+const low=s=>norm(s).toLocaleLowerCase('hu-HU');
+const valid=(lat,lon)=>lat!==null&&lon!==null&&lat!==''&&lon!==''&&Number.isFinite(+lat)&&Number.isFinite(+lon)&&Math.abs(+lat)<=90&&Math.abs(+lon)<=180;
+const raw=()=>{try{return LS.get(KEY)}catch(_){return null}};
+function cleanOv(o){
+ const a=o&&Array.isArray(o.ov)?o.ov:[],out=[],seen=new Set();
+ a.forEach(d=>{
+  if(!d||typeof d!=='object')return;
+  const orig=typeof d.orig==='string'?d.orig:'';
+  if(!orig||seen.has(orig))return;
+  if(d.deleted===true){seen.add(orig);out.push({orig,deleted:true});return}
+  const n=norm(d.n).slice(0,60);
+  if(!n||!valid(d.lat,d.lon))return;
+  seen.add(orig);out.push({orig,n,lat:+d.lat,lon:+d.lon});
+ });
+ return out;
+}
+let cacheRaw=undefined,cache=[];
+function overrides(){
+ const r=raw();
+ if(r!==cacheRaw){cacheRaw=r;try{cache=cleanOv(JSON.parse(r||'null'))}catch(_){cache=[]}}
+ return cache;
+}
+const ov=orig=>overrides().find(d=>d.orig===orig)||null;
+const built=[];
+DEPOTS.forEach(d=>{if(!H.isManual(d))built.push({orig:d[0],arr:d,base:d.slice()})});
+const builtin=orig=>built.find(b=>b.orig===orig)||null;
+const origKnown=typeof k65dKnown==='function'?k65dKnown:null;
+const baseKnownCache=new Map();
+let legacy=()=>({});
+try{if(typeof k229AlG==='function')legacy=k229AlG}catch(_){}
+
+function legacyName(n){try{const o=legacy();return Object.prototype.hasOwnProperty.call(o,n)&&o[n]?o[n]:n}catch(_){return n}}
+function effective(orig,lat,lon){
+ const o=ov(orig);
+ if(o&&o.deleted)return null;
+ if(o)return {n:o.n,lat:o.lat,lon:o.lon};
+ return {n:orig,lat,lon};
+}
+function approved(){
+ const out=[];
+ const add=d=>{if(d&&d.name&&!builtin(d.name)&&!out.some(x=>x.name===d.name))out.push(d)};
+ try{(K65D.D||[]).forEach(add)}catch(_){}
+ try{k65dMem().forEach(add)}catch(_){}
+ try{(K81.D||[]).forEach(add)}catch(_){}
+ return out;
+}
+function knownList(){
+ if(!origKnown)return [];
+ const savedD=K65D.D;
+ // Build the same list as before, identifying approved and built-in depots by their original names.
+ const base=baseOriginalKnown();
+ if(!overrides().length)return origKnown();
+ const out=[];
+ const seen=new Set();
+ function add(x,orig){
+  const o=orig?ov(orig):null;
+  if(o&&o.deleted)return;
+  const y=Object.assign({},x);
+  if(o){y.name=o.n;y.lat=o.lat;y.lon=o.lon}
+  const ident=orig?'o:'+orig:'m:'+y.name;
+  if(seen.has(ident))return;
+  seen.add(ident);
+  Object.defineProperty(y,'_k33428',{value:orig||null,enumerable:false});
+  out.push(y);
+ }
+ base.forEach(x=>add(x,x._k33428));
+ return out;
+}
+function baseOriginalKnown(){
+ const out=[];
+ function add(n,lat,lon,src,orig){
+  if(!n)return;
+  const hit=out.find(x=>x.name===n||(orig&&x._k33428===orig));
+  if(hit){if(hit.lat==null&&lat!=null){hit.lat=lat;hit.lon=lon}return}
+  const y={name:n,lat:lat==null?null:lat,lon:lon==null?null:lon,known:K65D_NAMES.indexOf(n)>=0||src==='map',src};
+  Object.defineProperty(y,'_k33428',{value:orig||null,enumerable:false});
+  out.push(y);
+ }
+ DEPOTS.forEach(r=>{
+  if(H.isManual(r))add(r[0],+r[1],+r[2],'map',null);
+  else{const b=built.find(x=>x.arr===r);add(b?b.orig:r[0],b?b.base[1]:+r[1],b?b.base[2]:+r[2],'map',b?b.orig:r[0])}
+ });
+ // Keep deleted built-ins here temporarily so a server copy cannot reintroduce them.
+ const deletedBuilt=built.filter(b=>!DEPOTS.includes(b.arr));
+ const all=[];
+ (K65D.D||[]).forEach(d=>all.push([d,'srv']));
+ try{k65dMem().forEach(d=>all.push([d,'ls']))}catch(_){}
+ all.forEach(([d,src])=>{if(!d||!d.name)return;if(deletedBuilt.some(b=>b.orig===d.name))return;add(d.name,d.lat,d.lon,src,d.name)});
+ K65D_NAMES.forEach(n=>{if(!deletedBuilt.some(b=>b.orig===n))add(n,null,null,'list',n)});
+ return out;
+}
+/* A manual depot and a built-in depot have separate identities even if a deleted depot's old name is reused. */
+function rowInfo(name){
+ const list=knownList();
+ return list.find(x=>x.name===name)||null;
+}
+function lookup(id){
+ if(!id||id.indexOf('o:')!==0)return null;
+ const orig=id.slice(2),b=builtin(orig);
+ if(b){
+  const e=effective(orig,b.base[1],b.base[2]);
+  if(!e)return null;
+  return {id,orig,n:ov(orig)?e.n:legacyName(orig),lat:e.lat,lon:e.lon};
+ }
+ const a=approved().find(d=>d.name===orig);
+ if(!a)return null;
+ const e=effective(orig,a.lat,a.lon);
+ if(!e)return null;
+ return {id,orig,n:ov(orig)?e.n:legacyName(orig),lat:e.lat,lon:e.lon};
+}
+function pack(list,ovv){
+ const o={v:1,man:list};
+ if(ovv&&ovv.length)o.ov=cleanOv({ov:ovv});
+ return o;
+}
+function packCurrent(list){return pack(list,overrides())}
+function store(ovv){
+ const s=JSON.stringify(pack(K.load(),ovv));
+ try{localStorage.setItem('kt_'+KEY,s)}catch(e){throw new Error('A telephely mentése nem sikerült.')}
+ LS.set(KEY,s);
+ refresh();
+ try{if(window.K334DEVSYNC)K334DEVSYNC.scan()}catch(_){}
+}
+function setOverride(d){
+ const list=overrides().filter(x=>x.orig!==d.orig);
+ list.push(d);
+ store(list);
+}
+function save(id,n,lat,lon,err){
+ const d=lookup(id);
+ if(!d)return err('Ez a telephely már nem létezik.');
+ const names=[];
+ knownList().forEach(k=>{
+  if(k._k33428===d.orig)return;
+  names.push(k.name);
+  if(k._k33428&&!ov(k._k33428))names.push(legacyName(k._k33428));
+ });
+ if(!overrides().length){
+  /* Without overrides knownList returns the original objects; exclude the edited depot itself. */
+  names.length=0;
+  baseOriginalKnown().forEach(k=>{if(k._k33428!==d.orig){names.push(k.name);if(k._k33428)names.push(legacyName(k._k33428))}});
+ }
+ if(names.some(x=>low(x)===low(n)))return err('Már van ilyen nevű telephely. Adj meg másik nevet.');
+ try{setOverride({orig:d.orig,n,lat,lon});H.close()}catch(e){err(e.message||String(e))}
+}
+function remove(id){
+ const d=lookup(id);if(!d)return;
+ if(!window.confirm('Törlöd a(z) „'+d.n+'” telephelyet?'))return;
+ try{setOverride({orig:d.orig,deleted:true});H.close()}catch(e){
+  const m=document.getElementById('k33426Modal');
+  if(m&&!m.hidden)m.querySelector('#k33426Err').textContent=e.message||String(e);
+ }
+}
+const identity=d=>{const b=built.find(x=>x.arr===d);return b?b.orig:null};
+const isId=id=>typeof id==='string'&&id.indexOf('o:')===0;
+
+/* Legacy display-only aliases remain until the user edits or deletes that depot with the shared dialog. */
+if(typeof k229AlG==='function'){
+ k229AlG=function(){
+  const o=legacy();
+  if(!overrides().length)return o;
+  const c=Object.assign({},o);
+  overrides().forEach(d=>{delete c[d.orig]});
+  return c;
+ };
+}
+
+/* Manual saving: duplicate checks must also consider previously displayed legacy aliases. */
+function manualDuplicate(n){
+ return overrides().length?false:built.some(b=>{const a=legacyName(b.orig);return a!==b.orig&&low(a)===low(n)});
+}
+
+if(origKnown){
+ k65dKnown=function(){
+  if(!overrides().length)return origKnown.apply(this,arguments);
+  // Deduplicate displayed names only in the original sense; identities remain separate.
+  return knownList();
+ };
+}
+if(typeof k65dNearKnown==='function'){
+ const near=k65dNearKnown;
+ k65dNearKnown=function(lat,lon){
+  if(near.apply(this,arguments))return true;
+  try{
+   return overrides().some(o=>{
+    if(!o.deleted)return false;
+    const b=builtin(o.orig),a=b?null:approved().find(d=>d.name===o.orig);
+    const la=b?b.base[1]:a&&a.lat,lo=b?b.base[2]:a&&a.lon;
+    return la!=null&&lo!=null&&k65dDist(lat,lon,+la,+lo)<=K65D_R;
+   });
+  }catch(_){return false}
+ };
+}
+
+let markerGroup=null;
+const applied=new Map();
+function markerFor(orig){
+ let e=null;
+ const b=builtin(orig);
+ if(b)e=effective(orig,b.base[1],b.base[2]);
+ else{const a=approved().find(d=>d.name===orig);if(a)e=effective(orig,a.lat,a.lon)}
+ return e;
+}
+function makeMarker(orig,e,approvedDepot){
+ const m=L.marker([e.lat,e.lon],{zIndexOffset:1100,keyboard:true,title:e.n,
+  icon:L.divIcon({className:'depmk',iconSize:[0,0],html:'<span class="depdot" data-dep="'+E(e.n)+'" aria-hidden="true"></span><span class="depl">'+E(dep9Short(e.n))+'</span>'})});
+ m._k33428=orig;
+ m.on('click',()=>{if(ly3St('dep')==='g')dep9Open(m.options.title)});
+ return m;
+}
+function tagInitial(g,initial){
+ if(!g)return;
+ const used=new Set();
+ g.eachLayer(m=>{if(m&&m._k33428)used.add(m._k33428)});
+ g.eachLayer(m=>{
+  if(!m||m._k33426||m._k33428||!m.options)return;
+  const t=m.options.title;
+  let found=null;
+  for(const b of built){
+   const name=initial?b.orig:b.arr[0];
+   if(!used.has(b.orig)&&name===t&&(initial||DEPOTS.includes(b.arr))){found=b.orig;break}
+  }
+  if(!found){
+   for(const a of approved()){
+    const e=initial?{n:a.name}:effective(a.name,a.lat,a.lon);
+    if(e&&!used.has(a.name)&&e.n===t){found=a.name;break}
+   }
+  }
+  if(found){m._k33428=found;used.add(found)}
+ });
+}
+function syncMarkers(force){
+ const g=typeof focusMap!=='undefined'&&focusMap?focusMap._ktDep:null;
+ if(!g)return;
+ tagInitial(g,false);
+ if(!overrides().length&&!force){markerGroup=g;return}
+ let added=false;
+ const seen=new Set();
+ const layers=[];g.eachLayer(m=>layers.push(m));
+ layers.forEach(m=>{
+  const orig=m._k33428;if(!orig)return;
+  const e=markerFor(orig),ll=m.getLatLng();
+  if(!e||seen.has(orig)){g.removeLayer(m);return}
+  seen.add(orig);
+  if(m.options.title!==e.n||ll.lat!==+e.lat||ll.lng!==+e.lon){g.removeLayer(m);seen.delete(orig)}
+ });
+ const restore=(orig)=>{
+  if(seen.has(orig))return;
+  const e=markerFor(orig);if(!e||e.lat==null||e.lon==null)return;
+  g.addLayer(makeMarker(orig,e));seen.add(orig);added=true;
+ };
+ built.forEach(b=>restore(b.orig));
+ approved().forEach(a=>{
+  const o=ov(a.name);
+  if(o&&!o.deleted)restore(a.name);
+  else if(!o&&force&&removedBefore.has(a.name))restore(a.name);
+ });
+ markerGroup=g;
+ window._depN=DEPOTS.length;
+ if(added){try{k229AlApply(document)}catch(_){}}
+}
+const removedBefore=new Set();
+
+if(typeof k65dPin==='function'){
+ const pin=k65dPin;
+ k65dPin=function(n,lat,lon){
+  if(!overrides().length){
+   const r=pin.apply(this,arguments);
+   try{tagInitial(focusMap&&focusMap._ktDep,false)}catch(_){}
+   return r;
+  }
+  try{
+   if(!focusMap)return;
+   depInit();
+   const g=focusMap._ktDep;if(!g)return;
+   const candidates=knownList().filter(k=>k.name===n);
+   let k=candidates.find(x=>+x.lat===+lat&&+x.lon===+lon)||candidates[0];
+   if(!k){
+    if(overrides().some(o=>o.orig===n))return;
+    return pin.apply(this,arguments);
+   }
+   if(!k._k33428){
+    // Manual depots are maintained by the manual depot module.
+    let has=false;g.eachLayer(m=>{if(m&&m._k33426&&m.options.title===n)has=true});
+    if(has)return;
+    return pin.apply(this,arguments);
+   }
+   let has=false;g.eachLayer(m=>{if(m&&m._k33428===k._k33428)has=true});
+   if(!has)g.addLayer(makeMarker(k._k33428,{n:k.name,lat:k.lat,lon:k.lon}));
+  }catch(_){}
+ };
+}
+
+if(typeof k65dHtml==='function'){
+ k65dHtml=(o=>function(){
+  const h=o.apply(this,arguments);
+  try{
+   const box=document.createElement('div');box.innerHTML=h;
+   const list=overrides().length?knownList():baseOriginalKnown();
+   const used=new Set();
+   box.querySelectorAll('.k65row[data-kind=ex]').forEach(row=>{
+    const idx=list.findIndex((x,i)=>!used.has(i)&&x.name===row.dataset.name);
+    if(idx<0)return;
+    used.add(idx);
+    const k=list[idx];
+    if(!k._k33428)return;
+    const id='o:'+k._k33428,o2=ov(k._k33428);
+    const old=row.querySelector(':scope>.k229de');if(old)old.remove();
+    const b=row.querySelector(':scope>b');
+    if(b&&o2&&!o2.deleted)b.textContent=o2.n;
+    if(!row.querySelector(':scope>.k33426bar')){
+     const bar=document.createElement('span');bar.className='k33426bar';
+     bar.innerHTML='<button type="button" data-k33426-edit="'+E(id)+'">Szerkesztés</button><button type="button" data-k33426-del="'+E(id)+'">Törlés</button>';
+     row.appendChild(bar);
+    }
+   });
+   if(overrides().length){
+    const names=knownList().map(k=>k._k33428&&!ov(k._k33428)?dep9Short(legacyName(k._k33428)):dep9Short(k.name));
+    const p=box.querySelector('p.small');
+    if(p)p.textContent='A már ismert telephelyek'+(names.length?' ('+names.join(', ')+')':'')+' a térképen megvannak. Az éjszakai parkolás alapján javasolt új helyeket elnevezve a térképre lehet tenni.';
+   }
+   return box.innerHTML;
+  }catch(e){return h}
+ })(k65dHtml);
+}
+
+function destination(short){
+ const b=built.find(x=>x.base[0].indexOf(short+' ')===0);
+ if(!b)return DEPOTS.find(x=>x[0].indexOf(short+' ')===0)||null;
+ if(!DEPOTS.includes(b.arr))return null;
+ return b.arr;
+}
+if(typeof dstList==='function'){
+ dstList=(o=>function(){
+  const r=o.apply(this,arguments);
+  try{
+   if(r&&Array.isArray(r.L)&&overrides().length){
+    r.L.forEach(x=>{
+     if(x.t!=='dep')return;
+     const b=built.find(b=>DST_DEP.some(nm=>x.k==='d'+nm&&b.base[0].indexOf(nm+' ')===0));
+     if(b&&DEPOTS.includes(b.arr)){
+      const o2=ov(b.orig);
+      if(o2&&!o2.deleted){x.n=dep9Short(o2.n)||o2.n;x.full=o2.n;x.lat=o2.lat;x.lon=o2.lon}
+     }
+    });
+    if(r.l1!==undefined)return r;
+    const ds=r.L.filter(x=>x.t==='dep'&&x.m!=null);
+    if(ds.length){const mn=Math.min(...ds.map(x=>x.m));ds.forEach(x=>{if(x.m===mn)x.near=1;else delete x.near})}
+   }
+  }catch(_){}
+  return r;
+ })(dstList);
+}
+
+if(typeof ms9Places==='function'){
+ ms9Places=(o=>function(q){
+  const r=o.apply(this,arguments);
+  try{
+   if(r&&r.dep&&overrides().length&&typeof K64AL!=='undefined'){
+    Object.keys(K64AL).forEach(orig=>{
+     const b=builtin(orig);if(!b)return;
+     const i=DEPOTS.indexOf(b.arr);if(i<0)return;
+     const n=b.arr[0];
+     if(!r.dep.some(x=>x.i===i)&&ms9Hit(q,K64AL[orig]))r.dep.push({i,n});
+    });
+   }
+  }catch(_){}
+  return r;
+ })(ms9Places);
+}
+
+function nearest(x,list){
+ let dep='',dd=null;
+ list.forEach(d=>{
+  if(d[1]==null||d[2]==null)return;
+  const m=distM(x.lat,x.lon,d[1],d[2]);
+  if(m<=800&&(dd==null||m<dd)){dd=Math.round(m);dep=dep9Short(d[0])}
+ });
+ return {dep,dd};
+}
+function updateOffline(D){
+ try{
+  if(!overrides().length){
+   if(hadOffline)restoreOffline();
+   return;
+  }
+  hadOffline=true;
+  if(typeof OFL_DEPS!=='undefined'){
+   const next=[];
+   const order=baseOfl.map(s=>built.find(b=>dep9Short(b.orig)===s)).filter(Boolean);
+   order.forEach(b=>{if(DEPOTS.includes(b.arr)){const n=dep9Short(b.arr[0]);if(!next.includes(n))next.push(n)}});
+   K.load().forEach(d=>{const n=dep9Short(d.n);if(n&&!next.includes(n))next.push(n)});
+   OFL_DEPS.splice(0,OFL_DEPS.length,...next);
+  }
+  D=D||(typeof LKS!=='undefined'?LKS.ofl:null);
+  if(D&&Array.isArray(D.list))D.list.forEach(x=>{
+   if(!x||x.lat==null||x.lon==null)return;
+   if(!offOrig.has(x))offOrig.set(x,{dep:x.dep,dd:x.dd});
+   /* Server assignments use the original built-in depots. Recompute against the current depots,
+      while preserving unrelated server assignments that do not belong to a changed depot. */
+   let v;
+   const src=offOrig.get(x);
+   if(D.src==='szerver'){
+    const assigned=built.find(b=>dep9Short(b.orig)===src.dep);
+    const manual=K.load();
+    v=nearest(x,DEPOTS);
+    if(!assigned&&src.dep&&!manual.some(d=>dep9Short(d.n)===src.dep)){
+     const a=approved().find(d=>dep9Short(d.name)===src.dep);
+     if(!a)v={dep:src.dep,dd:src.dd};
+     if(a){const e=effective(a.name,a.lat,a.lon);v=e?nearest(x,DEPOTS.concat([[e.n,e.lat,e.lon]])):nearest(x,DEPOTS)}
+    }
+    if(assigned){
+     const a2=approved().map(a=>effective(a.name,a.lat,a.lon)).filter(Boolean);
+     a2.filter(e=>overrides().some(o=>!o.deleted&&o.n===e.n)).forEach(e=>{
+      const m=distM(x.lat,x.lon,e.lat,e.lon);
+      if(m<=800&&(!v.dep||v.dd==null||m<v.dd))v={dep:dep9Short(e.n),dd:Math.round(m)};
+     });
+    }
+   }else v=nearest(x,DEPOTS.concat(approved().filter(a=>ov(a.name)).map(a=>effective(a.name,a.lat,a.lon)).filter(Boolean).map(e=>[e.n,e.lat,e.lon])));
+   x.dep=v.dep;x.dd=v.dd;
+  });
+ }catch(_){}
+}
+const baseOfl=typeof OFL_DEPS!=='undefined'?OFL_DEPS.slice():[];
+const offOrig=new WeakMap();
+let hadOffline=false;
+function restoreOffline(){
+ hadOffline=false;
+ try{
+  if(typeof OFL_DEPS!=='undefined'){
+   const next=baseOfl.slice();
+   K.load().forEach(d=>{const n=dep9Short(d.n);if(n&&!next.includes(n))next.push(n)});
+   OFL_DEPS.splice(0,OFL_DEPS.length,...next);
+  }
+  const D=LKS.ofl;
+  if(D&&D.list)D.list.forEach(x=>{if(offOrig.has(x)){const b=offOrig.get(x);x.dep=b.dep;x.dd=b.dd;offOrig.delete(x)}});
+ }catch(_){}
+}
+if(typeof oflLoad==='function')oflLoad=(o=>async function(){const r=await o.apply(this,arguments);updateOffline();return r})(oflLoad);
+if(typeof oflHtml==='function')oflHtml=(o=>function(){updateOffline();return o.apply(this,arguments)})(oflHtml);
+if(typeof k229OflList==='function')k229OflList=(o=>function(){updateOffline();return o.apply(this,arguments)})(k229OflList);
+
+if(typeof ghostRow==='function'){
+ ghostRow=(o=>function(p,g){
+  try{
+   if(g&&g.dep&&overrides().length){
+    const b=built.find(x=>dep9Short(x.orig)===g.dep);
+    let c=g;
+    if(b&&ov(b.orig)){
+     const v=g.lat!=null&&g.lon!=null?nearest(g,DEPOTS):{dep:ov(b.orig).deleted?'':dep9Short(ov(b.orig).n)};
+     c=Object.assign({},g,{dep:v.dep});
+    }else{
+     const a=approved().find(x=>dep9Short(x.name)===g.dep);
+     if(a&&ov(a.name))c=Object.assign({},g,{dep:ov(a.name).deleted?'':dep9Short(ov(a.name).n)});
+    }
+    if(c!==g){const args=[...arguments];args[1]=c;return o.apply(this,args)}
+   }
+  }catch(_){}
+  return o.apply(this,arguments);
+ })(ghostRow);
+}
+
+/* Tárolók: apply the same local overrides without changing the server's stored data. */
+function transformStorage(d){
+ const b=builtin(d.name),o=ov(d.name);
+ if(o&&o.deleted)return null;
+ if(o)return Object.assign({},d,{name:o.n,lat:o.lat,lon:o.lon});
+ if(!b||!o)return d;
+ return d;
+}
+function withStorage(fn,self,args){
+ if(typeof K81==='undefined'||!Array.isArray(K81.D)||!overrides().length)return fn.apply(self,args);
+ const saved=K81.D;
+ try{K81.D=saved.map(transformStorage).filter(Boolean);return fn.apply(self,args)}
+ finally{K81.D=saved}
+}
+if(typeof k81Html==='function')k81Html=(o=>function(){return withStorage(o,this,arguments)})(k81Html);
+if(typeof k81Draw==='function')k81Draw=(o=>function(){return withStorage(o,this,arguments)})(k81Draw);
+if(typeof k81Fill==='function')k81Fill=(o=>async function(el,tok){
+ const r=await o.apply(this,arguments);
+ try{if(el&&overrides().length&&typeof K81!=='undefined')kfwTitle(el,'🅿 Tárolók · '+((K81.D||[]).map(transformStorage).filter(Boolean).length))}catch(_){}
+ return r;
+})(k81Fill);
+
+let lastRaw=undefined,lastGroup=null,busy=false;
+function snapshot(orig){
+ const b=builtin(orig);
+ if(b)return effective(orig,b.base[1],b.base[2]);
+ const a=approved().find(d=>d.name===orig);
+ return a?effective(orig,a.lat,a.lon):null;
+}
+let previous=new Map();
+function currentStates(){
+ const m=new Map();
+ built.forEach(b=>m.set(b.orig,snapshot(b.orig)));
+ approved().forEach(a=>m.set(a.name,snapshot(a.name)));
+ return m;
+}
+function refresh(){
+ if(busy)return;
+ busy=true;
+ try{
+  const r=raw(),changed=r!==lastRaw;
+  const g=typeof focusMap!=='undefined'&&focusMap?focusMap._ktDep:null;
+  if(!changed&&g===lastGroup)return;
+  if(lastRaw===undefined&&!overrides().length){
+   lastRaw=r;lastGroup=g;previous=currentStates();
+   return;
+  }
+  if(changed){
+   const before=previous.size?previous:currentStates();
+   const manuals=DEPOTS.filter(d=>H.isManual(d));
+   const others=DEPOTS.filter(d=>!H.isManual(d)&&!built.some(b=>b.arr===d));
+   const next=[];
+   built.forEach(b=>{
+    const o=ov(b.orig);
+    if(o&&o.deleted)return;
+    const v=o?[o.n,o.lat,o.lon]:b.base;
+    b.arr[0]=v[0];b.arr[1]=v[1];b.arr[2]=v[2];
+    next.push(b.arr);
+   });
+   DEPOTS.splice(0,DEPOTS.length,...next,...others,...manuals);
+   const now=currentStates();
+   before.forEach((p,orig)=>{
+    const n=now.has(orig)?now.get(orig):snapshot(orig);
+    if(p&&(!n||p.n!==n.n||+p.lat!==+n.lat||+p.lon!==+n.lon)){
+     try{dep9Close(p.n)}catch(_){}
+     try{if(typeof LKS!=='undefined'&&LKS.dep)delete LKS.dep[p.n]}catch(_){}
+     try{document.querySelectorAll('.oflfw').forEach(el=>{if(el.dataset.k229dep===dep9Short(p.n))el.remove()})}catch(_){}
+     if(!n)removedBefore.add(orig);
+    }
+   });
+   previous=now;
+   lastRaw=r;
+  }
+  const allTags=g;
+  if(allTags)syncMarkers(changed);
+  lastGroup=g;
+  try{H.updateOffline()}catch(_){}
+  updateOfflineFromManual();
+  if(changed){
+   try{if(document.getElementById('k65tel')&&!document.querySelector('#k65tel .k229ed'))k65dRender()}catch(_){}
+   try{document.querySelectorAll('.qmenu .qdst,.qdst').forEach(q=>{if(q.dataset.plate&&typeof dstRender==='function')dstRender(q)})}catch(_){}
+   try{if(typeof K81!=='undefined'&&K81.on&&K81.on.size)k81Draw()}catch(_){}
+   try{document.querySelectorAll('.mapwrap>.kfw.oflfw').forEach(el=>{try{kfwRun(el)}catch(_){}})}catch(_){}
+   try{document.querySelectorAll('.mapwrap>.kfw.k81fw').forEach(el=>{try{kfwRun(el)}catch(_){}})}catch(_){}
+  }
+ }finally{busy=false}
+}
+function updateOfflineFromManual(){
+ try{
+  const D=LKS.ofl;
+  if(D&&D.list)D.list.forEach(capture);
+ }catch(_){}
+ updateOffline();
+}
+/* k33426 stores the original assignment before applying manual depots. */
+function capture(x){
+ if(!x||offOrig.has(x))return;
+ try{
+  const b=H.offlineOriginal(x);
+  if(b)offOrig.set(x,{dep:b.dep,dd:b.dd});
+  else offOrig.set(x,{dep:x.dep,dd:x.dd});
+ }catch(_){}
+}
+function manualOfflineHook(){
+ try{const D=LKS.ofl;if(D&&D.list)D.list.forEach(x=>{
+  if(!x)return;
+  if(!offOrig.has(x)){
+   const b=H.offlineOriginal(x);
+   if(b)offOrig.set(x,{dep:b.dep,dd:b.dd});
+  }
+ });}catch(_){}
+ if(overrides().length||hadOffline)updateOffline();
+}
+
+if(typeof dep9Open==='function'){
+ dep9Open=(o=>function(name,keep){
+  if(!keep&&name&&overrides().length){
+   const exists=DEPOTS.some(d=>d[0]===name)||approved().some(a=>{const e=effective(a.name,a.lat,a.lon);return e&&e.n===name});
+   if(!exists&&overrides().some(o=>o.orig===name))return null;
+  }
+  return o.apply(this,arguments);
+ })(dep9Open);
+}
+depInit=(o=>function(){
+ const before=typeof focusMap!=='undefined'&&focusMap?focusMap._ktDep:null;
+ try{if(lastRaw!==raw())refresh()}catch(_){}
+ const r=o.apply(this,arguments);
+ try{
+  const g=typeof focusMap!=='undefined'&&focusMap?focusMap._ktDep:null;
+  if(g&&(!before||g!==lastGroup)){tagInitial(g,false);syncMarkers(false);lastGroup=g}
+ }catch(_){}
+ return r;
+})(depInit);
+
+window.K33428DEP={
+ isId,identity,lookup,save,remove,destination,cleanOv,packCurrent,manualOfflineHook,
+ imported(src){
+  const ovs=Array.isArray(src.ov)?cleanOv(src):overrides();
+  return JSON.stringify(pack(H.clean(src),ovs));
+ },
+ list:()=>overrides().slice(),refresh,manualDuplicate
+};
+
+/* Tag the starting markers by their original identities before applying saved overrides. */
+try{tagInitial(typeof focusMap!=='undefined'&&focusMap?focusMap._ktDep:null,true)}catch(_){}
+previous=currentStates();
+refresh();
+window.addEventListener('storage',e=>{if(e.key==='kt_'+KEY)refresh()});
+setInterval(()=>{try{refresh()}catch(_){}},500);
+
+/* Mobile: the existing settings list is shown in the same place. */
+try{if(document.getElementById('k65tel'))k65dRender()}catch(_){}
+})();
+</script>
