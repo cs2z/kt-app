@@ -1,0 +1,348 @@
+<script id="k334devsync">/*k334devsync (v3.34, 2026-12-26): Fejlesztői JSON kétirányú automatikus szinkron mobil ↔ asztali a meglévő KT VPS eszközszinkronon (/sync/<id>).
+ Egyetlen időbélyeges csomag: LS 'k310dev_sync_v1' = {ver, updatedAt, deleted, hash, devJson}, ahol devJson = window.__k310.buildExport()
+ (MÁVBUSZ módosítások, kézi MÁVBUSZ megállók, rendszámszabályok, k313via kötelező pontok, k313ban behajtási tilalmak, k313turn buszfordulók, k320 jegyzetek és saját terv útvonalak, stopMoves áthelyezett megállók).
+ Helyi változás → új updatedAt + küldés (debounce); távoli újabb csomag → applyImport + újrarajzolás, oldal-újratöltés nélkül.
+ Üres kezdeti szerverállapot vagy alapállapotú (nem törölt) csomag soha nem törli a meglévő helyi fejlesztői adatot. */
+(function(){
+'use strict';
+if(window.K334DEVSYNC)return;
+const KEY='k310dev_sync_v1', VER=1, DEB=900, POLL=700, PULL=4000;
+const WATCH=['k310_mavbusz_edits_v1','k278mb','k313via','k313ban','k313turn','k320rt','k320nt','k334stop_moves_v1','k334_manual_routes_v1','k334_stop_headings_v1','k334_mpotlo_stops_v1','pfx_line','pfx_asp','pfx_y','pfx_k','pfx_ka','pfx_kb'];
+function lsGet(k){try{return typeof LS!=='undefined'?LS.get(k):localStorage.getItem('kt_'+k)}catch(_){return null}}
+function lsSet(k,v){try{if(typeof LS!=='undefined')LS.set(k,v);else localStorage.setItem('kt_'+k,v)}catch(_){}}
+const now=()=>{try{return typeof srvNow==='function'?srvNow():Date.now()}catch(_){return Date.now()}};
+const S={applying:false,watch:null,env:null,pushT:null,lastPull:0,pulling:false,pushes:0,pulls:0,applies:0,loops:0,lastOk:0,state:'init',err:'',dirtyPush:false,booted:false,sig:''};
+
+/* ---------- kanonikus tartalom ---------- */
+function stable(x){
+ if(Array.isArray(x))return '['+x.map(stable).join(',')+']';
+ if(x&&typeof x==='object'){return '{'+Object.keys(x).sort().map(k=>JSON.stringify(k)+':'+stable(x[k])).join(',')+'}'}
+ return JSON.stringify(x===undefined?null:x);
+}
+function h32(s){let a=2166136261;for(let i=0;i<s.length;i++){a^=s.charCodeAt(i);a=Math.imul(a,16777619)}return (a>>>0).toString(36)+'_'+s.length.toString(36)}
+function exportDev(){
+ try{const o=window.__k310&&typeof window.__k310.buildExport==='function'?window.__k310.buildExport():null;if(!o||typeof o!=='object')return null;
+  const c=JSON.parse(JSON.stringify(o));delete c.exportedAt;return c}catch(_){return null}
+}
+function contentHash(dev){return dev?h32(stable(dev)):''}
+function arrN(a){return Array.isArray(a)?a.length:0}
+function objN(o){return o&&typeof o==='object'&&!Array.isArray(o)?Object.keys(o).length:0}
+/* van-e tényleges fejlesztői tartalom (az alapértelmezett rendszám-előtagok önmagukban nem számítanak) */
+function hasContent(dev){
+ if(!dev||typeof dev!=='object')return false;
+ const m=dev.mavbusz||{};
+ if(objN(m.edits)||arrN(m.deleted)||arrN(m.added)||arrN(m.manual))return true;
+ const rr=dev.routingRules||{};
+ if(arrN(rr.mandatoryWaypoints)||arrN(rr.noEntry)||arrN(rr.turnarounds)||arrN(dev.turnarounds))return true;
+ const dt=dev.devTools||{};
+ if(arrN(dt.routeEdits)||arrN(dt.notes))return true;
+ if(arrN(dev.stopMoves))return true;/*k334stopmove*/
+ if(arrN(dev.manualRoutes))return true;/*k334manualroute: a törölt (síremlék) kézi útvonal is tartalom, hogy a törlés átmenjen*/
+ if(arrN(dev.stopHeadings))return true;/*k334stopheading: a törölt (síremlék) megálló-irány is tartalom, hogy a törlés átmenjen*/
+  {const mp=dev.metroPotlo;if(mp&&typeof mp==='object'&&(objN(mp.ov)||arrN(mp.man)))return true}/*k33421mpotlo*/
+ try{if(['pfx_line','pfx_asp','pfx_y','pfx_k','pfx_ka','pfx_kb'].some(k=>{const v=lsGet(k);return v!=null&&String(v).trim()!==''}))return true}catch(_){}
+ return false;
+}
+function otherDev(dev){/*k334stopmove: fejlesztői tartalom a stopMoves és a rendszám-előtagok nélkül */
+ if(!dev||typeof dev!=='object')return false;
+ const m=dev.mavbusz||{};
+ if(objN(m.edits)||arrN(m.deleted)||arrN(m.added)||arrN(m.manual))return true;
+ const rr=dev.routingRules||{};
+ if(arrN(rr.mandatoryWaypoints)||arrN(rr.noEntry)||arrN(rr.turnarounds)||arrN(dev.turnarounds))return true;
+ const dt=dev.devTools||{};
+ if(arrN(dt.routeEdits)||arrN(dt.notes))return true;
+ if(arrN(dev.manualRoutes)||arrN(dev.stopHeadings))return true;/*k334stopheading*/
+ return false;
+}
+function readEnv(){
+ try{const o=JSON.parse(lsGet(KEY)||'null');if(o&&typeof o==='object'&&o.devJson&&typeof o.devJson==='object'&&typeof o.updatedAt==='number')return o}catch(_){}
+ return null;
+}
+function writeEnv(env){lsSet(KEY,JSON.stringify(env));S.env=env}
+function makeEnv(dev,deleted,at){return {ver:VER,updatedAt:at||now(),deleted:!!deleted,hash:contentHash(dev),devJson:dev}}
+
+/* ---------- állapot sor a #k310DevHud-ban ---------- */
+function hhmmss(t){const d=new Date(t),p=n=>String(n).padStart(2,'0');return p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds())}
+function syncEnabled(){try{return typeof synOn==='function'&&synOn()}catch(_){return false}}
+function statusText(){
+ if(!syncEnabled())return 'Automatikus fejlesztői szinkron: Szinkron kikapcsolva';
+ if(S.state==='err')return 'Automatikus fejlesztői szinkron: hiba'+(S.err?' · '+S.err:'');
+ if(S.state==='wait')return 'Automatikus fejlesztői szinkron: folyamatban…';
+ if(S.lastOk)return 'Automatikus fejlesztői szinkron: kész · '+hhmmss(S.lastOk);
+ return 'Automatikus fejlesztői szinkron: várakozás';
+}
+function renderStatus(){
+ try{
+  const hud=document.getElementById('k310DevHud');if(!hud)return;
+  let el=document.getElementById('k334DevSyncStat');
+  if(!el){el=document.createElement('div');el.id='k334DevSyncStat';el.className='small';el.style.cssText='margin-top:4px;font-size:12px;line-height:1.45;color:#94a3b8';
+   const st=document.getElementById('k310DevStat');if(st)st.insertAdjacentElement('afterend',el);else hud.appendChild(el)}
+  const t=statusText();if(el.textContent!==t)el.textContent=t;
+ }catch(_){}
+}
+
+/* ---------- helyi változás figyelése ---------- */
+function watchSig(){return WATCH.map(k=>{const v=lsGet(k);return v==null?'':v}).join('\u0001')}
+function scanLocal(why){
+ if(S.applying||!window.__k310)return false;
+ const sig=watchSig();
+ if(sig===S.sig&&why!=='force')return false;
+ S.sig=sig;
+ const dev=exportDev();if(!dev)return false;
+ const h=contentHash(dev);
+ const env=readEnv();
+ if(env&&env.hash===h){S.env=env;return false}
+ const hadBefore=env?hasContent(env.devJson):false;
+ const has=hasContent(dev);
+ if(!env&&!has){/* alapállapot, nincs mit csomagolni */return false}
+ let deleted=!has&&(hadBefore||!!(env&&env.deleted));
+ /*k334stopmove: az utolsó áthelyezett megálló visszaállítása szándékos törlés, akkor is, ha a rendszám-előtagok miatt a csomag „nem üres” */
+ if(env&&arrN(env.devJson&&env.devJson.stopMoves)&&!arrN(dev.stopMoves)&&!otherDev(dev))deleted=true;
+ writeEnv(makeEnv(dev,deleted));
+ S.dirtyPush=true;
+ schedulePush();
+ return true;
+}
+function schedulePush(){clearTimeout(S.pushT);S.pushT=setTimeout(()=>{pushNow().catch(()=>{})},DEB)}
+
+/* ---------- szerver ---------- */
+function srvReady(){try{return syncEnabled()&&typeof srvActive==='function'&&srvActive()&&(SRV.feat||[]).includes('sync')}catch(_){return false}}
+function syncUrl(){return srvBase()+'/sync/'+encodeURIComponent(LS.get('sync_id')||'')}
+function parseRemote(e){
+ if(!e||typeof e.v!=='string'||!e.v)return null;
+ try{const o=JSON.parse(e.v);if(o&&typeof o==='object'&&o.devJson&&typeof o.devJson==='object'&&typeof o.updatedAt==='number'){o._ts=typeof e.ts==='number'?e.ts:0;return o}}catch(_){}
+ return null;
+}
+async function putEnv(env){
+ const body={data:{}};body.data[KEY]={v:JSON.stringify(env),ts:Math.max(env.updatedAt||0,now())};
+ const r=await srvJ(syncUrl(),{method:'PUT',headers:Object.assign({'Content-Type':'application/json'},srvHdr()),body:JSON.stringify(body)},10000);
+ if(r.s===429)return {ok:false,retry:true};
+ if(r.s!==200||!r.j)throw new Error('HTTP '+r.s);
+ S.pushes++;
+ return {ok:true,data:r.j.data||{}};
+}
+function markSynced(ts){
+ /* a meglévő kulcsonkénti szinkron pillanatképéhez igazítás, hogy a synScan ne lássa helyi változásnak */
+ try{
+  const snap=JSON.parse(LS.get('sync_snap')||'null'),kts=JSON.parse(LS.get('sync_kts')||'{}')||{};
+  if(snap&&typeof snap==='object'){snap[KEY]=lsGet(KEY);if(ts)kts[KEY]=ts;LS.set('sync_snap',JSON.stringify(snap));LS.set('sync_kts',JSON.stringify(kts))}
+ }catch(_){}
+}
+
+/* ---------- távoli csomag átvétele ---------- */
+function redrawAll(){
+ try{if(window.__k310&&typeof window.__k310.refresh==='function')window.__k310.refresh()}catch(_){}
+ try{if(typeof k278bDraw==='function')k278bDraw()}catch(_){}
+ try{if(window.__k313&&typeof window.__k313.draw==='function')window.__k313.draw()}catch(_){}
+ try{if(window.K334BF&&typeof window.K334BF.draw==='function')window.K334BF.draw()}catch(_){}
+ try{if(window.K334SM&&typeof window.K334SM.redraw==='function')window.K334SM.redraw()}catch(_){}/*k334stopmove*/
+ try{if(window.K334MR&&typeof window.K334MR.draw==='function')window.K334MR.draw()}catch(_){}/*k334manualroute*/
+ try{if(window.K334SH&&typeof window.K334SH.draw==='function')window.K334SH.draw()}catch(_){}/*k334stopheading*/
+ try{if(window.__k320&&typeof window.__k320.draw==='function')window.__k320.draw()}catch(_){}
+ try{if(typeof RTR!=='undefined'&&RTR)RTR.last=null}catch(_){}
+ try{if(window.K334BF&&typeof window.K334BF.stat==='function')window.K334BF.stat()}catch(_){}
+ try{const el=document.getElementById('k310DevStat');if(el&&window.__k310&&typeof window.__k310.stats==='function'){/* a meglévő stat szövegét a modulok frissítik */}}catch(_){}
+}
+function refreshStat(){
+ try{
+  const el=document.getElementById('k310DevStat');if(!el||!window.__k310||typeof window.__k310.stats!=='function')return;
+  const s=window.__k310.stats();
+  let t='MÁVBUSZ: '+s.edited+' módosított · '+s.added+' új · '+s.deleted+' törölt (aktív: '+s.totalActive+')';
+  if(s.manual!=null)t+=' · '+s.manual+' kézi';
+  if(s.mandatoryWaypoints!=null)t+=' | Útvonal: '+s.mandatoryWaypoints+' kötelező pont · '+s.noEntry+' behajtási tilalom';
+  t+=' | Rendszámszabályok: '+s.plateCount+' előtag';
+  if(s.turnarounds!=null)t+=' · '+s.turnarounds+' buszforduló';
+  if(el.textContent!==t)el.textContent=t;
+ }catch(_){}
+ try{if(window.K334BF&&typeof window.K334BF.stat==='function')window.K334BF.stat()}catch(_){}
+ try{if(window.K334SM&&typeof window.K334SM.stat==='function')window.K334SM.stat()}catch(_){}/*k334stopmove*/
+}
+function applyRemote(remote){
+ if(!remote||!remote.devJson)return false;
+ try{window.__k334lastRemoteDev=JSON.parse(JSON.stringify(remote.devJson))}catch(_){}/*k334stopheading: a korán (a modul bekötése előtt) átvett csomag stopHeadings része utólag beolvasható*/
+ S.applying=true;
+ try{
+  window.__k310.applyImport(JSON.parse(JSON.stringify(remote.devJson)));
+ }catch(e){S.err=String(e&&e.message||e).slice(0,60)}
+ finally{
+  redrawAll();refreshStat();
+  try{if(window.K334SM&&typeof window.K334SM.stat==='function'){window.K334SM.stat();[120,500,1200,2000].forEach(d=>setTimeout(()=>{try{window.K334SM.stat()}catch(_){}},d))}}catch(_){}/*k334stopmove*/
+  const dev=exportDev()||remote.devJson;
+  const env={ver:VER,updatedAt:remote.updatedAt,deleted:!!remote.deleted,hash:contentHash(dev),devJson:dev};
+  writeEnv(env);
+  S.sig=watchSig();
+  S.applying=false;
+  S.applies++;
+  markSynced(remote._ts||remote.updatedAt);
+ }
+ return true;
+}
+/* döntés: true = távoli átvétele */
+function shouldApply(remote,local,localDev){
+ if(!remote)return false;
+ const localHas=hasContent(localDev);
+ const remoteHas=hasContent(remote.devJson);
+ if(!local){
+  if(!localHas)return remoteHas||!!remote.deleted;
+  /* helyi adat van, helyi csomag még nincs: csak újabb, tartalommal bíró vagy kifejezett törlés */
+  return remoteHas||!!remote.deleted;
+ }
+ if(remote.updatedAt<=local.updatedAt)return false;
+ if(!remoteHas&&!remote.deleted&&localHas)return false; /* üres / alapállapotú távoli nem töröl */
+ return true;
+}
+function shouldPush(remote,local,localDev){
+ if(!local)return false;
+ const localHas=hasContent(localDev)||!!local.deleted;
+ if(!localHas)return false;
+ if(!remote)return true;
+ if(local.updatedAt>remote.updatedAt&&local.hash!==remote.hash)return true;
+ if(local.updatedAt>remote.updatedAt&&local.deleted!==remote.deleted)return true;
+ /* a távoli újabb, de üres alapállapot, a helyi adat megmarad → a helyit küldjük fel */
+ if(remote.updatedAt>local.updatedAt&&!hasContent(remote.devJson)&&!remote.deleted&&hasContent(localDev))return true;
+ return false;
+}
+
+async function pullNow(){
+ if(S.pulling)return status();
+ if(!srvReady()){renderStatus();return status()}
+ S.pulling=true;S.pulls++;
+ try{
+  scanLocal('pull');
+  const g=await srvJ(syncUrl(),{headers:srvHdr()},10000);
+  if(g.s!==200||!g.j)throw new Error('HTTP '+g.s);
+  if(g.j.now)try{SRV.off=g.j.now-Date.now()}catch(_){}
+  const data=g.j.data||{};
+  const remote=parseRemote(data[KEY]);
+  let local=readEnv();
+  const localDev=exportDev();
+  if(shouldApply(remote,local,localDev)){applyRemote(remote);local=readEnv();S.dirtyPush=false}
+  else if(shouldPush(remote,local,localDev)||(S.dirtyPush&&local&&(hasContent(local.devJson)||local.deleted))){
+   const p=await putEnv(local);
+   if(p.retry){schedulePush()}else{S.dirtyPush=false;markSynced(local.updatedAt)}
+  }else S.dirtyPush=false;
+  S.lastOk=Date.now();S.state='ok';S.err='';S.lastPull=Date.now();
+ }catch(e){S.state='err';S.err=String(e&&e.message||e).slice(0,60)}
+ finally{S.pulling=false;renderStatus()}
+ return status();
+}
+async function pushNow(){
+ scanLocal('push');
+ if(!srvReady()){S.dirtyPush=true;clearTimeout(S.pushT);S.pushT=setTimeout(()=>{pushNow().catch(()=>{})},2000);renderStatus();return status()}
+ const local=readEnv();
+ if(!local){return pullNow()}
+ if(!hasContent(local.devJson)&&!local.deleted){return status()}
+ S.state='wait';renderStatus();
+ try{
+  /* küldés előtt megnézzük, nincs-e újabb távoli */
+  const g=await srvJ(syncUrl(),{headers:srvHdr()},10000);
+  if(g.s!==200||!g.j)throw new Error('HTTP '+g.s);
+  const remote=parseRemote((g.j.data||{})[KEY]);
+  const localDev=exportDev();
+  if(shouldApply(remote,readEnv(),localDev)){applyRemote(remote);S.dirtyPush=false}
+  else{
+   const cur=readEnv();
+   if(cur&&shouldPush(remote,cur,localDev)){const p=await putEnv(cur);if(p.retry){schedulePush();return status()}markSynced(cur.updatedAt)}
+   S.dirtyPush=false;
+  }
+  S.lastOk=Date.now();S.state='ok';S.err='';
+ }catch(e){S.state='err';S.err=String(e&&e.message||e).slice(0,60)}
+ renderStatus();
+ return status();
+}
+function status(){
+ const env=readEnv();
+ return {enabled:syncEnabled(),ready:srvReady(),state:S.state,text:statusText(),updatedAt:env?env.updatedAt:null,hash:env?env.hash:null,deleted:env?!!env.deleted:false,
+  pushes:S.pushes,pulls:S.pulls,applies:S.applies,err:S.err,key:KEY};
+}
+function snapshot(){scanLocal('force');const env=readEnv();return env?JSON.parse(JSON.stringify(env)):null}
+
+/* ---------- bekötés a meglévő eszközszinkronba ---------- */
+function wireSync(){
+ try{if(typeof SYNC_KEYS!=='undefined'&&Array.isArray(SYNC_KEYS)&&!SYNC_KEYS.includes(KEY))SYNC_KEYS.push(KEY)}catch(_){}
+ try{if(typeof SYN_JSON!=='undefined'&&Array.isArray(SYN_JSON)&&!SYN_JSON.includes(KEY))SYN_JSON.push(KEY)}catch(_){}
+ try{
+  if(typeof synValid==='function'&&!synValid._k334ds){
+   const o=synValid;
+   const f=function(k,v){if(k===KEY){try{if(typeof v!=='string'||v.length>1000000)return false;if(v==='')return true;const j=JSON.parse(v);return !!(j&&typeof j==='object')}catch(_){return false}}return o.apply(this,arguments)};
+   f._k334ds=1;synValid=f;
+  }
+ }catch(_){}
+ try{
+  if(typeof synApply==='function'&&!synApply._k334ds){
+   const o=synApply;
+   const f=function(D,St){
+    let remote=null;
+    try{
+     if(D&&typeof D==='object'&&D[KEY]){
+      remote=parseRemote(D[KEY]);
+      D=Object.assign({},D);delete D[KEY];arguments[0]=D; /* ne írja felül és ne töltse újra az oldalt */
+     }
+    }catch(_){}
+    const r=o.apply(this,arguments);
+    try{
+     if(remote){
+      scanLocal('syn');
+      const local=readEnv(),localDev=exportDev();
+      if(shouldApply(remote,local,localDev)){applyRemote(remote);S.lastOk=Date.now();S.state='ok';renderStatus()}
+      else if(shouldPush(remote,local,localDev)){S.dirtyPush=true;schedulePush()}
+     }
+    }catch(_){}
+    return r;
+   };
+   f._k334ds=1;synApply=f;
+  }
+ }catch(_){}
+ try{
+  const b=document.getElementById('syncNow');
+  if(b&&!b._k334ds){b._k334ds=1;b.addEventListener('click',()=>setTimeout(()=>{pullNow().catch(()=>{})},50))}
+  const c=document.getElementById('syncOn');
+  if(c&&!c._k334ds){c._k334ds=1;c.addEventListener('change',()=>setTimeout(()=>{renderStatus();if(syncEnabled())pullNow().catch(()=>{})},300))}
+ }catch(_){}
+}
+
+/* kézi import után azonnali csomagfrissítés */
+function wireImport(){
+ try{
+  const K=window.__k310;
+  if(K&&typeof K.applyImport==='function'&&!K.applyImport._k334ds){
+   const o=K.applyImport;
+   const f=function(){const r=o.apply(this,arguments);if(!S.applying)setTimeout(()=>{try{scanLocal('import')}catch(_){}},0);return r};
+   f._k334ds=1;K.applyImport=f;
+  }
+ }catch(_){}
+}
+
+function boot(){
+ if(!window.__k310||typeof window.__k310.buildExport!=='function')return;
+ wireSync();wireImport();
+ if(!S.booted){
+  S.booted=true;
+  S.sig=watchSig();
+  const dev=exportDev(),env=readEnv();
+  if(dev){
+   const h=contentHash(dev);
+   if(env&&env.hash!==h){
+    const has=hasContent(dev);
+    writeEnv(makeEnv(dev,!has&&(hasContent(env.devJson)||env.deleted)));
+    S.dirtyPush=true;
+   }else if(!env&&hasContent(dev)){
+    writeEnv(makeEnv(dev,false));
+    S.dirtyPush=true;
+   }else S.env=env;
+  }
+ }
+ renderStatus();
+}
+boot();
+[400,1200,2600,4500].forEach(d=>setTimeout(()=>{try{boot();if(srvReady())pullNow()}catch(_){}},d));
+setInterval(()=>{try{boot();scanLocal('tick')}catch(_){}},POLL);
+setInterval(()=>{try{renderStatus();if(document.hidden||!srvReady())return;if(S.dirtyPush){pushNow();return}if(Date.now()-S.lastPull>=PULL)pullNow()}catch(_){}},4000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){try{scanLocal('vis');pullNow()}catch(_){}}});
+window.addEventListener('focus',()=>{try{pullNow()}catch(_){}});
+window.addEventListener('online',()=>{try{pullNow()}catch(_){}});
+window.addEventListener('storage',e=>{if(e&&e.key&&WATCH.some(k=>e.key==='kt_'+k))setTimeout(()=>{try{scanLocal('storage')}catch(_){}},0)});
+
+window.K334DEVSYNC={key:KEY,snapshot,pushNow,pullNow,applyRemote,status,scan:()=>scanLocal('api'),hasContent};
+})();
+</script>
