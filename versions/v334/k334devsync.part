@@ -7,7 +7,7 @@
 'use strict';
 if(window.K334DEVSYNC)return;
 const KEY='k310dev_sync_v1', VER=1, DEB=900, POLL=700, PULL=4000;
-const WATCH=['k310_mavbusz_edits_v1','k278mb','k313via','k313ban','k313turn','k320rt','k320nt','k334stop_moves_v1','k334_manual_routes_v1','k334_stop_headings_v1','k334_mpotlo_stops_v1','pfx_line','pfx_asp','pfx_y','pfx_k','pfx_ka','pfx_kb'];
+const WATCH=['k310_mavbusz_edits_v1','k278mb','k313via','k313ban','k313turn','k320rt','k320nt','k334stop_moves_v1','k334_manual_routes_v1','k334_stop_headings_v1','k334_mpotlo_stops_v1','k334_manual_depots_v1','pfx_line','pfx_asp','pfx_y','pfx_k','pfx_ka','pfx_kb'];
 function lsGet(k){try{return typeof LS!=='undefined'?LS.get(k):localStorage.getItem('kt_'+k)}catch(_){return null}}
 function lsSet(k,v){try{if(typeof LS!=='undefined')LS.set(k,v);else localStorage.setItem('kt_'+k,v)}catch(_){}}
 const now=()=>{try{return typeof srvNow==='function'?srvNow():Date.now()}catch(_){return Date.now()}};
@@ -40,6 +40,7 @@ function hasContent(dev){
  if(arrN(dev.manualRoutes))return true;/*k334manualroute: a törölt (síremlék) kézi útvonal is tartalom, hogy a törlés átmenjen*/
  if(arrN(dev.stopHeadings))return true;/*k334stopheading: a törölt (síremlék) megálló-irány is tartalom, hogy a törlés átmenjen*/
   {const mp=dev.metroPotlo;if(mp&&typeof mp==='object'&&(objN(mp.ov)||arrN(mp.man)))return true}/*k33421mpotlo*/
+  {const md=dev.manualDepots;if(md&&typeof md==='object'&&Array.isArray(md.man))return true}/*k33426depot: az üres lista is tartalom, hogy az utolsó kézi telephely törlése átmenjen*/
  try{if(['pfx_line','pfx_asp','pfx_y','pfx_k','pfx_ka','pfx_kb'].some(k=>{const v=lsGet(k);return v!=null&&String(v).trim()!==''}))return true}catch(_){}
  return false;
 }

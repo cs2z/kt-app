@@ -1,0 +1,9 @@
+<!-- k33426bpu (v3.34.26): Volán BPU a BMH kapcsolótól függetlenül -->
+<!--K33426BPU_PATCH
+[
+ {
+  "old": "    volTermOn=k75Eff('v',k75St('vt'))!=='r';",
+  "new": "    volTermOn=k75Eff('v',k75St('vt'))!=='r';\n    if(!volTermOn)volTermOn=(typeof k272Bpu==='function'&&k272Bpu());/*k33426bpu: a BPU a BMH-tól független*/"
+ }
+]
+K33426BPU_PATCH-->

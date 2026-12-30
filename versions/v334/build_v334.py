@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Determinisztikus build a KT v3.34 kiadáshoz (forrás: v3.33, érintetlen marad)."""
 import hashlib
+import json as _json
 from pathlib import Path
 
 ROOT = Path('/workspace/kt-app')
@@ -76,6 +77,7 @@ BEO = (VD / 'k33422beo.part').read_text(encoding='utf-8')
 WB23 = (VD / 'k33423workbus.part').read_text(encoding='utf-8')
 F24 = (VD / 'k33424focus.part').read_text(encoding='utf-8')  # k33424focus: Megállók ideiglenes fókusz + kék útvonal  # k33423workbus: jóváhagyott rendszám -> munkabusz
 F25 = (VD / 'k33425icons.part').read_text(encoding='utf-8')  # k33425icons: jegyzet és kézi metrópótló ikonok
+F26 = (VD / 'k33426depot.part').read_text(encoding='utf-8')  # k33426depot: kézi telephely a Kijelölt pont ablakból
 NOTE = (VD / 'k33422note.part').read_text(encoding='utf-8')  # k33422note: térképi jegyzet csepp ikon, címke nélkül  # k33422beo: havi beosztás PDF import + fotó OCR  # k33421mpotlo: metrópótló megálló szerkesztő + kézi metrópótló / villamospótló megálló
 OCRTILE = (VD / 'k33415ocrtile.part').read_text(encoding='utf-8')  # k33415ocrtile: APK – csempe a felismert rendszámból
 FIX20 = """<script id="k20sjs">/*k20s (v3.34, 2026-12-24): 20 mp-es frissítés – újrarajzolás után a k334 kinézet azonnali visszaállítása*/
@@ -193,15 +195,17 @@ def make(kind, tag):
     t = raw.decode('utf-8')
     a = f"APP_VER='v3.33 · 2026-12-23 · Fejlesztői ({tag})'"
     assert t.count(a) == 1
-    t = t.replace(a, a.replace('v3.33', 'v3.34.25'), 1)
-    for old, new, n in EDITS:
+    t = t.replace(a, a.replace('v3.33', 'v3.34.26'), 1)
+    f26b = (VD / 'k33426bpu.part').read_text(encoding='utf-8')
+    bpu_edits = [(_p['old'], _p['new'], 1) for _p in _json.loads(f26b.split('<!--K33426BPU_PATCH', 1)[1].split('K33426BPU_PATCH-->', 1)[0])]
+    for old, new, n in EDITS + bpu_edits:
         assert t.count(old) == n, f'{src}: {t.count(old)} db: {old[:70]}'
         t = t.replace(old, new)
     i = t.index('<style>')
     assert '<script' not in t[:i]
     t = t[:i] + HEADP + t[i:]
     assert t.endswith(TAIL) and PART.endswith(TAIL)
-    return (t[:-len(TAIL)] + PART[:-len(TAIL)] + TAILP + FIX20 + MLP + OFFP + PROFP + RTRC + K320F + BFP + DSP + SUP + SMP + GLP + VUP + MBR + BLP + MRP + SHP + SCP + PSP + BWOUT + FDA + BTRAIL + FDDIR + FDSR + TSMOOTH + DEPSND + XTR + POTLO + SACC + RTRVIS + AAARROW + ZOOMSTEP + POCR + STOPLEAD + ROUTEBOX + (FAMILY_A if kind == 'asztali' else FAMILY) + TURNPOS + NAVROW + NAVHUD + HEVPOT + HEVVIS + MAVAUTO + TRAM + METRO + TROLI + CAPSULE_REORG + MAPSTYLE + VOLANHT + MENUFIX + HOUSEFIX + STOPX + NAVALIGN + METROTL + TILEX + ALLTL + PROFIMP + OCRTILE + TLDRAG + MPOTLO + BEO + NOTE + WB23 + F24 + F25 + TAIL).encode('utf-8')
+    return (t[:-len(TAIL)] + PART[:-len(TAIL)] + TAILP + FIX20 + MLP + OFFP + PROFP + RTRC + K320F + BFP + DSP + SUP + SMP + GLP + VUP + MBR + BLP + MRP + SHP + SCP + PSP + BWOUT + FDA + BTRAIL + FDDIR + FDSR + TSMOOTH + DEPSND + XTR + POTLO + SACC + RTRVIS + AAARROW + ZOOMSTEP + POCR + STOPLEAD + ROUTEBOX + (FAMILY_A if kind == 'asztali' else FAMILY) + TURNPOS + NAVROW + NAVHUD + HEVPOT + HEVVIS + MAVAUTO + TRAM + METRO + TROLI + CAPSULE_REORG + MAPSTYLE + VOLANHT + MENUFIX + HOUSEFIX + STOPX + NAVALIGN + METROTL + TILEX + ALLTL + PROFIMP + OCRTILE + TLDRAG + MPOTLO + BEO + NOTE + WB23 + F24 + F25 + F26 + TAIL).encode('utf-8')
 
 if __name__ == '__main__':
     same = True
