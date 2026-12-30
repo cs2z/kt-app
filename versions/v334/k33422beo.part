@@ -1,0 +1,415 @@
+<script id="k33422beo">/*k33422beo (v3.34.22, 2026-12-30): Havi beosztás – PDF import és fotó OCR a Beosztás/Napi munka ablakban.
+ A jóváhagyott munkanapok a meglévő Beosztás/Napi munka bejegyzésekbe kerülnek: rendszám nélkül kt_k232ro, rendszámmal kt_sbuslog.
+ PDF: saját szövegkinyerő (FlateDecode + ToUnicode), nincs külső könyvtár.
+ Fotó: tesseract.js a CDN-ről, csak a fotó gomb megnyomásakor; a rácsvonalakat a böngésző eltávolítja. */
+(function(){
+'use strict';
+if(window.__k33422beo)return;
+const MON={JANUÁR:1,FEBRUÁR:2,MÁRCIUS:3,ÁPRILIS:4,MÁJUS:5,JÚNIUS:6,JÚLIUS:7,AUGUSZTUS:8,SZEPTEMBER:9,OKTÓBER:10,NOVEMBER:11,DECEMBER:12};
+const MONN=['','január','február','március','április','május','június','július','augusztus','szeptember','október','november','december'];
+const WD=['Vas','Hfő','Ked','Sze','Cst','Pén','Szo'];
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+/* ---------- PDF ---------- */
+function latin1(u8){let s='';const n=u8.length;for(let i=0;i<n;i+=8192)s+=String.fromCharCode.apply(null,u8.subarray(i,Math.min(n,i+8192)));return s}
+async function inflate(u8){
+ if(typeof DecompressionStream!=='function')throw new Error('A böngésző nem tudja kibontani a PDF-et (DecompressionStream hiányzik).');
+ const ds=new DecompressionStream('deflate');
+ const w=ds.writable.getWriter();w.write(u8);w.close();
+ const buf=await new Response(ds.readable).arrayBuffer();
+ return new Uint8Array(buf)}
+function streamBytes(txt,objStart){
+ const sm=txt.indexOf('stream',objStart);if(sm<0)return null;
+ let p=sm+6;if(txt.charCodeAt(p)===13)p++;if(txt.charCodeAt(p)===10)p++;
+ const end=txt.indexOf('endstream',p);if(end<0)return null;
+ let e=end;if(txt.charCodeAt(e-1)===10)e--;if(txt.charCodeAt(e-1)===13)e--;
+ const out=new Uint8Array(e-p);for(let i=p;i<e;i++)out[i-p]=txt.charCodeAt(i)&255;
+ return {head:txt.slice(objStart,sm),bytes:out}}
+async function pdfStreams(buf){
+ const u8=new Uint8Array(buf);const txt=latin1(u8);const out=[];
+ const re=/(\d+)\s+(\d+)\s+obj/g;let m;
+ while((m=re.exec(txt))){
+  const st=streamBytes(txt,m.index);if(!st)continue;
+  let data=st.bytes;
+  if(/\/Filter\s*\/FlateDecode/.test(st.head)||/\/Filter\s*\[\s*\/FlateDecode/.test(st.head)){
+   try{data=await inflate(st.bytes)}catch(e){continue}
+  }else if(/\/Filter/.test(st.head))continue;
+  out.push(latin1(data))}
+ return out}
+function parseCMap(s){const map={};
+ const bf=/beginbfrange([\s\S]*?)endbfrange/g;let m;
+ while((m=bf.exec(s))){const body=m[1];const rr=/<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>/g;let r;
+  while((r=rr.exec(body))){const a=parseInt(r[1],16),b=parseInt(r[2],16),c=parseInt(r[3],16);for(let k=a;k<=b&&k-a<256;k++)map[k]=String.fromCharCode(c+(k-a))}}
+ const bc=/beginbfchar([\s\S]*?)endbfchar/g;
+ while((m=bc.exec(s))){const rr=/<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>/g;let r;
+  while((r=rr.exec(m[1])))map[parseInt(r[1],16)]=String.fromCharCode(parseInt(r[2],16))}
+ return map}
+function decStr(raw,map){let o='';
+ for(let i=0;i<raw.length;i++){let c=raw.charCodeAt(i)&255;
+  if(raw[i]==='\\'){const n=raw[i+1];
+   if(n==='n'){o+='\n';i++;continue} if(n==='r'){o+='\r';i++;continue} if(n==='t'){o+='\t';i++;continue}
+   if(n==='('||n===')'||n==='\\'){o+=n;i++;continue}
+   if(/[0-7]/.test(n||'')){let oct=n;i++;if(/[0-7]/.test(raw[i+1]||'')){oct+=raw[++i]}if(/[0-7]/.test(raw[i+1]||'')){oct+=raw[++i]}c=parseInt(oct,8);o+=map[c]!=null?map[c]:String.fromCharCode(c);continue}
+   i++;continue}
+  o+=map[c]!=null?map[c]:String.fromCharCode(c)}
+ return o}
+function textItems(content,map){const items=[];let x=0,y=0;
+ const re=/(-?\d*\.?\d+)\s+(-?\d*\.?\d+)\s+(-?\d*\.?\d+)\s+(-?\d*\.?\d+)\s+(-?\d*\.?\d+)\s+(-?\d*\.?\d+)\s+Tm|(-?\d*\.?\d+)\s+(-?\d*\.?\d+)\s+Td|\(((?:\\.|[^\\)])*)\)\s*Tj|<([0-9A-Fa-f\s]+)>\s*Tj/g;let m;
+ while((m=re.exec(content))){
+  if(m[5]!=null&&m[0].indexOf('Tm')>=0){x=parseFloat(m[5]);y=parseFloat(m[6]);continue}
+  if(m[7]!=null){x+=parseFloat(m[7]);y+=parseFloat(m[8]);continue}
+  let raw=null;
+  if(m[9]!=null)raw=m[9];
+  else if(m[10]!=null){const h=m[10].replace(/\s+/g,'');let s='';for(let i=0;i+1<h.length;i+=2)s+=String.fromCharCode(parseInt(h.slice(i,i+2),16));raw=s}
+  if(raw==null)continue;
+  const t=decStr(raw,map).replace(/\s+/g,' ').trim();
+  if(t)items.push({x,y,t})}
+ return items}
+function groupRows(items){const rows=[];
+ items.slice().sort((a,b)=>b.y-a.y||a.x-b.x).forEach(it=>{
+  let r=rows.find(z=>Math.abs(z.y-it.y)<1.6);
+  if(!r){r={y:it.y,it:[]};rows.push(r)}
+  r.it.push(it)});
+ rows.forEach(r=>r.it.sort((a,b)=>a.x-b.x));
+ return rows}
+function monthOf(items){const all=items.map(i=>i.t).join(' ');
+ const m=all.toUpperCase().match(/(20\d{2})\s*\.?\s*(JANUÁR|FEBRUÁR|MÁRCIUS|ÁPRILIS|MÁJUS|JÚNIUS|JÚLIUS|AUGUSZTUS|SZEPTEMBER|OKTÓBER|NOVEMBER|DECEMBER)\s+HAVI\s+BEOSZT/);
+ if(!m)return null;return {y:+m[1],m:MON[m[2]]}}
+function colBounds(rows){
+ const h=rows.find(r=>r.it.some(i=>i.t==='Beosztás')&&r.it.some(i=>/Forda/.test(i.t)));
+ const b={beo:36,forda:68,plate:115,st:160,sp:185,et:255,ep:285,rend:370,vez:398,munka:418,kert:440,megj:458};
+ if(!h)return b;
+ const X=lab=>{const it=h.it.find(i=>i.t===lab||i.t.indexOf(lab)===0);return it?it.x:null};
+ const beo=X('Beosztás'),forda=X('Forda'),plate=X('Rendszám');
+ if(beo!=null)b.beo=beo-7;
+ if(forda!=null)b.forda=forda-3;
+ if(plate!=null)b.plate=plate-8;
+ const kez=rows.find(r=>r.it.some(i=>i.t==='Kezdés'));
+ if(kez){const k=kez.it.find(i=>i.t==='Kezdés');const v=kez.it.find(i=>i.t==='Végzés');const rd=kez.it.find(i=>/^Rend/.test(i.t));const vz=kez.it.find(i=>/^Vezet/.test(i.t));const mu=kez.it.find(i=>/^Munka/.test(i.t));const ke=kez.it.find(i=>/^Saját/.test(i.t));
+  if(k)b.st=k.st||k.x-12; if(v)b.et=v.x-12; if(rd)b.rend=rd.x-8; if(vz)b.vez=vz.x-4; if(mu)b.munka=mu.x-4; if(ke)b.kert=ke.x-6}
+ const mg=rows.find(r=>r.it.some(i=>/^Megjegyz/.test(i.t)));
+ if(mg){const it=mg.it.find(i=>/^Megjegyz/.test(i.t));b.megj=it.x-4}
+ if(plate!=null)b.sp=plate+60;
+ return b}
+function pick(row,a,b){return row.it.filter(i=>i.x>=a&&i.x<b).map(i=>i.t).join(' ').replace(/\s+/g,' ').trim()}
+function rowsFromItems(items){
+ const mon=monthOf(items);const rows=groupRows(items);const b=colBounds(rows);const out=[];
+ rows.forEach(r=>{
+  const dayIt=r.it.find(i=>i.x<20&&/^\d{1,2}$/.test(i.t));
+  if(!dayIt)return;
+  const day=+dayIt.t;if(day<1||day>31)return;
+  const wd=pick(r,20,b.beo);
+  const beo0=pick(r,b.beo,b.forda);
+  const forda=pick(r,b.forda,b.plate);
+  const plate=pick(r,b.plate,b.st);
+  const stT=pick(r,b.st,b.sp), stH=pick(r,b.sp,b.et);
+  const enT=pick(r,b.et,b.ep), enH=pick(r,b.ep,b.rend);
+  const rend=pick(r,b.rend,b.vez);
+  const vez=pick(r,b.vez,b.munka);
+  const munka=pick(r,b.munka,b.kert);
+  const kert=pick(r,b.kert,b.megj);
+  const megj=pick(r,b.megj,9999);
+  const beo=beo0;
+  const start=[stT,stH].filter(Boolean).join(' ');
+  const end=[enT,enH].filter(Boolean).join(' ');
+  let date='';
+  if(mon)date=mon.y+'-'+String(mon.m).padStart(2,'0')+'-'+String(day).padStart(2,'0');
+  out.push({day,date,wd,beo,forda,plate,startT:stT,startH:stH,endT:enT,endH:enH,start,end,rend,vez,munka,kert,megj,unc:{}})});
+ out.sort((a,c)=>a.day-c.day);
+ return {mon,rows:out}}
+async function parsePdf(buf){
+ const streams=await pdfStreams(buf);
+ let map={};streams.forEach(s=>{if(s.indexOf('begincmap')>=0)map=Object.assign(map,parseCMap(s))});
+ const content=streams.filter(s=>/\bTj\b/.test(s)&&/\bBT\b/.test(s)).join('\n');
+ if(!content)throw new Error('A PDF-ben nincs kiolvasható szöveg. Fotóhoz a „Fotó a beosztásról” gombot használd.');
+ const items=textItems(content,map);
+ const res=rowsFromItems(items);
+ if(!res.rows.length)throw new Error('Nem találtam napi sorokat a PDF-ben.');
+ if(!res.mon)throw new Error('Nem találtam a hónap címét (pl. „2027. JANUÁR HAVI BEOSZTÁS”).');
+ return res}
+
+/* ---------- OCR ---------- */
+const TJS='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+function loadScript(src){return new Promise((ok,bad)=>{if(window.Tesseract)return ok();const s=document.createElement('script');s.src=src;s.onload=()=>ok();s.onerror=()=>bad(new Error('A szövegfelismerő nem tölthető le (nincs hálózat?).'));document.head.appendChild(s)})}
+function loadImg(file){return new Promise((ok,bad)=>{const u=URL.createObjectURL(file);const im=new Image();im.onload=()=>{URL.revokeObjectURL(u);ok(im)};im.onerror=()=>{URL.revokeObjectURL(u);bad(new Error('A kép nem nyitható meg.'))};im.src=u})}
+function grayOf(img){
+ let w=img.naturalWidth||img.width,h=img.naturalHeight||img.height;
+ const max=2600;const sc=w>max?max/w:1;w=Math.round(w*sc);h=Math.round(h*sc);
+ const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d',{willReadFrequently:true});
+ g.drawImage(img,0,0,w,h);const d=g.getImageData(0,0,w,h).data;const a=new Uint8Array(w*h);
+ for(let i=0,p=0;i<a.length;i++,p+=4)a[i]=(d[p]*0.299+d[p+1]*0.587+d[p+2]*0.114)|0;
+ return {a,w,h}}
+function rotGray(src,ang){
+ if(Math.abs(ang)<0.05)return src;
+ const {a,w,h}=src;const rad=ang*Math.PI/180,cs=Math.cos(rad),sn=Math.sin(rad);
+ const out=new Uint8Array(w*h);out.fill(255);
+ const cx=w/2,cy=h/2;
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  const dx=x-cx,dy=y-cy;const sx=cx+dx*cs-dy*sn,sy=cy+dx*sn+dy*cs;
+  const x0=Math.floor(sx),y0=Math.floor(sy);
+  if(x0<0||y0<0||x0>=w-1||y0>=h-1)continue;
+  const fx=sx-x0,fy=sy-y0;const i=y0*w+x0;
+  out[y*w+x]=(a[i]*(1-fx)*(1-fy)+a[i+1]*fx*(1-fy)+a[i+w]*(1-fx)*fy+a[i+w+1]*fx*fy)|0}
+ return {a:out,w,h}}
+function deskew(src){let best=0,bestS=-1;
+ for(let ang=-4;ang<=4.001;ang+=0.4){const r=rotGray(src,ang);const {a,w,h}=r;let s=0;let prev=0;
+  for(let y=0;y<h;y++){let n=0;const off=y*w;for(let x=0;x<w;x+=2)if(a[off+x]<140)n++;
+   s+=n*n}
+  if(s>bestS){bestS=s;best=ang}}
+ return {img:rotGray(src,best),ang:best}}
+function lineMasks(src){
+ const {a,w,h}=src;const dark=new Uint8Array(w*h);for(let i=0;i<a.length;i++)dark[i]=a[i]<150?1:0;
+ const hm=new Uint8Array(w*h),vm=new Uint8Array(w*h);
+ const minH=Math.round(w*0.28),minV=Math.round(h*0.06);
+ for(let y=0;y<h;y++){let j=0;while(j<w){if(dark[y*w+j]){let k=j;while(k<w&&dark[y*w+k])k++;if(k-j>=minH)for(let x=j;x<k;x++)hm[y*w+x]=1;j=k}else j++}}
+ for(let x=0;x<w;x++){let j=0;while(j<h){if(dark[j*w+x]){let k=j;while(k<h&&dark[k*w+x])k++;if(k-j>=minV)for(let y=j;y<k;y++)vm[y*w+x]=1;j=k}else j++}}
+ const dil=(m)=>{const d=new Uint8Array(m);for(let y=0;y<h;y++)for(let x=0;x<w;x++){if(!m[y*w+x])continue;if(y)d[(y-1)*w+x]=1;if(y<h-1)d[(y+1)*w+x]=1;if(x)d[y*w+x-1]=1;if(x<w-1)d[y*w+x+1]=1}return d};
+ return {h:dil(hm),v:dil(vm),hm,vm}}
+function cleanCanvas(src,masks){
+ const {a,w,h}=src;const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');
+ const im=g.createImageData(w,h);
+ for(let i=0;i<a.length;i++){const v=(masks.h[i]||masks.v[i])?255:a[i];im.data[i*4]=im.data[i*4+1]=im.data[i*4+2]=v;im.data[i*4+3]=255}
+ g.putImageData(im,0,0);return c}
+function peaks(mask,w,h,axis){
+ const n=axis==='h'?h:w;const cnt=new Array(n).fill(0);
+ if(axis==='h'){for(let y=0;y<h;y++){let c=0;for(let x=0;x<w;x++)if(mask[y*w+x])c++;cnt[y]=c}}
+ else{for(let x=0;x<w;x++){let c=0;for(let y=0;y<h;y++)if(mask[y*w+x])c++;cnt[x]=c}}
+ const lim=(axis==='h'?w:h)*0.25;const ps=[];
+ for(let i=0;i<n;i++){if(cnt[i]<lim)continue;let j=i;while(j<n&&cnt[j]>=lim)j++;ps.push(Math.round((i+j-1)/2));i=j}
+ return ps}
+function parseTsv(tsv){const words=[];String(tsv||'').split(/\n/).forEach((ln,ix)=>{if(!ix)return;const p=ln.split('\t');if(p.length<12)return;if(+p[0]!==5)return;const t=(p[11]||'').trim();if(!t)return;
+  const conf=+p[10];words.push({x:+p[6],y:+p[7],w:+p[8],h:+p[9],conf:isFinite(conf)?conf:0,t})});
+ return words}
+function bandOf(v,lines){for(let i=0;i<lines.length-1;i++)if(v>=lines[i]&&v<lines[i+1])return i;return -1}
+function fixPih(s){const u=s.toUpperCase().replace(/[^A-Z0-9]/g,'');if(/^(PIH|PILH|P1H|PLH|PLIH|PIIH)$/.test(u))return 'PIH';return s}
+function ocrRows(words,hl,vl,monGuess){
+ const rows=[];
+ if(hl.length>=3&&vl.length>=6){
+  for(let i=0;i<hl.length-1;i++){
+   const y0=hl[i],y1=hl[i+1];if(y1-y0<8)continue;
+   const ws=words.filter(w=>{const cy=w.y+w.h/2;return cy>=y0&&cy<y1});
+   if(!ws.length)continue;
+   const cells=vl.slice(0,-1).map((x0,ci)=>{const x1=vl[ci+1];const cw=ws.filter(w=>{const cx=w.x+w.w/2;return cx>=x0&&cx<x1}).sort((a,b)=>a.x-b.x);
+    const t=cw.map(w=>w.t).join(' ').replace(/\s+/g,' ').trim();
+    const conf=cw.length?Math.min.apply(null,cw.map(w=>w.conf)):100;
+    return {t,conf,n:cw.length}});
+   rows.push({cells,y0,y1})}
+ }
+ const out=[];
+ rows.forEach(r=>{
+  const c=r.cells;if(c.length<4)return;
+  const left=(c[0].t||'').trim();
+  const m=left.match(/^(\d{1,2})\s*(.*)$/);
+  if(!m)return;
+  const day=+m[1];if(day<1||day>31)return;
+  let wd=(m[2]||'').trim();
+  let beoRaw=(c[1]&&c[1].t)||'';
+  let forda=(c[2]&&c[2].t)||'';
+  const plate=(c[3]&&c[3].t)||'';
+  const start=(c[4]&&c[4].t)||'';
+  const end=(c[5]&&c[5].t)||'';
+  const rend=(c[6]&&c[6].t)||'';
+  const vez=(c[7]&&c[7].t)||'';
+  const munka=(c[8]&&c[8].t)||'';
+  const kert=(c[9]&&c[9].t)||'';
+  const megj=(c[10]&&c[10].t)||'';
+  beoRaw=fixPih(beoRaw);
+  const unc={};
+  const low=(cell,name)=>{if(cell&&cell.n&&cell.conf<72)unc[name]=1};
+  low(c[0],'wd');low(c[1],'beo');low(c[2],'forda');low(c[3],'plate');low(c[4],'start');low(c[5],'end');low(c[6],'rend');low(c[7],'vez');low(c[8],'munka');low(c[9],'kert');low(c[10],'megj');
+  if(!beoRaw)unc.beo=1;
+  if(/-$/.test(beoRaw))unc.beo=1;
+  if(wd&&!WD.includes(wd))unc.wd=1;
+  let beo=beoRaw;
+  if(beo==='PIH'&&(start||end||vez||munka))unc.beo=1;
+  out.push({day,date:'',wd,beo,forda,plate,start,end,rend,vez,munka,kert,megj,unc})});
+ out.sort((a,b)=>a.day-b.day);
+ return out}
+function finishOcrRows(rows,mon){
+ const by={};
+ rows.forEach(r=>{
+  const prev=by[r.day];
+  const score=x=>['beo','forda','start','end','wd'].filter(k=>x[k]).length;
+  if(!prev||score(r)>score(prev))by[r.day]=r;
+ });
+ const dim=mon?new Date(Date.UTC(mon.y,mon.m,0)).getUTCDate():31;
+ const out=[];
+ for(let d=1;d<=dim;d++){
+  let r=by[d];
+  if(!r)r={day:d,date:'',wd:'',beo:'',forda:'',plate:'',start:'',end:'',rend:'',vez:'',munka:'',kert:'',megj:'',unc:{beo:1,wd:1,start:1,end:1}};
+  if(mon)r.date=mon.y+'-'+String(mon.m).padStart(2,'0')+'-'+String(d).padStart(2,'0');
+  out.push(r)}
+ return out}
+async function ocrImage(file,status){
+ status('Kép előkészítése…');
+ const img=await loadImg(file);
+ let g0=grayOf(img);
+ if(g0.w<1800){const sc=1800/g0.w;const w=Math.round(g0.w*sc),h=Math.round(g0.h*sc);const out=new Uint8Array(w*h);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const sx=x/sc,sy=y/sc;const x0=Math.min(g0.w-1,Math.floor(sx)),y0=Math.min(g0.h-1,Math.floor(sy));out[y*w+x]=g0.a[y0*g0.w+x0]}
+  g0={a:out,w,h}}
+ const ds=deskew(g0);
+ const masks=lineMasks(ds.img);
+ const hl=peaks(masks.hm,ds.img.w,ds.img.h,'h');
+ const vl=peaks(masks.vm,ds.img.w,ds.img.h,'v');
+ const canvas=cleanCanvas(ds.img,masks);
+ status('Szövegfelismerő betöltése…');
+ await loadScript(TJS);
+ status('Felismerés folyamatban…');
+ const worker=await Tesseract.createWorker('hun',1,{
+  workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js',
+  corePath:'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1/tesseract-core-simd.wasm.js',
+  langPath:'https://cdn.jsdelivr.net/npm/@tesseract.js-data/hun/4.0.0_best_int',
+  logger:m=>{if(m&&m.status==='recognizing text'&&m.progress)status('Felismerés: '+Math.round(m.progress*100)+' %')}
+ });
+ let tsv='';
+ try{
+  await worker.setParameters({tessedit_pageseg_mode:'6'});
+  const r=await worker.recognize(canvas,{}, {text:true,tsv:true});
+  tsv=(r&&r.data&&r.data.tsv)||'';
+ }finally{try{await worker.terminate()}catch(e){}}
+ const words=parseTsv(tsv);
+ const text=words.map(w=>w.t).join(' ');
+ let mon=monthOf(words.map(w=>({t:w.t,x:w.x,y:w.y})));
+ if(!mon){const mm=text.toUpperCase().match(/(20\d{2})\s*\.?\s*(JANUÁR|FEBRUÁR|MÁRCIUS|ÁPRILIS|MÁJUS|JÚNIUS|JÚLIUS|AUGUSZTUS|SZEPTEMBER|OKTÓBER|NOVEMBER|DECEMBER)/);if(mm)mon={y:+mm[1],m:MON[mm[2]]}}
+ let rows=ocrRows(words,hl,vl,mon);
+ rows=finishOcrRows(rows,mon);
+ return {mon,rows,debug:{hl:hl.length,vl:vl.length,words:words.length,ang:ds.ang}}}
+
+/* ---------- UI ---------- */
+let review=null;
+function barHtml(){
+ return '<div class="k334beo" id="k334beoBar"><div class="k334beoBtns">'+
+  '<button type="button" class="k334beoB" id="k334beoPdf">PDF beosztás</button>'+
+  '<button type="button" class="k334beoB" id="k334beoFoto">Fotó a beosztásról</button></div>'+
+  '<input id="k334beoPdfF" type="file" accept="application/pdf,.pdf" hidden>'+
+  '<input id="k334beoFotoF" type="file" accept="image/*" capture="environment" hidden>'+
+  '<div class="k334beoMsg" id="k334beoMsg"></div></div>'}
+function paint(){
+ const box=document.getElementById('sblBox');if(!box)return;
+ let bar=document.getElementById('k334beoBar');
+ const html=barHtml();
+ if(bar){if(!bar.isConnected)paint();return}
+ const tmp=document.createElement('div');tmp.innerHTML=html;const n=tmp.firstElementChild;n._h=html;box.insertBefore(n,box.firstChild)}
+function css(){if(document.getElementById('k334beoCss'))return;const s=document.createElement('style');s.id='k334beoCss';
+ s.textContent='#k334beoBar{margin:0 0 8px;padding:6px 8px;border:1px solid rgba(92,225,255,.35);border-radius:10px}'+
+ '#k334beoBar .k334beoBtns{display:flex;gap:8px;flex-wrap:wrap}'+
+ '#k334beoBar .k334beoB,#k334beoRev .k334beoB{min-height:40px;padding:0 12px;border-radius:10px;border:1px solid rgba(92,225,255,.6);background:#062033;color:#e8fbff;font:800 13px/1 var(--mono);cursor:pointer}'+
+ '#k334beoBar .k334beoMsg{margin-top:6px;color:#ffd27a;font:700 12px/1.35 var(--mono)}'+'#k334beoBar .k334beoMsg:empty{display:none}'+
+ '#k334beoRev{position:fixed;inset:0;z-index:12000;background:rgba(0,0,0,.62);display:flex;align-items:flex-start;justify-content:center;padding:8px;overflow:auto}'+
+ '#k334beoRev .k334beoCard{background:#071522;color:#e8fbff;border:1px solid rgba(92,225,255,.5);border-radius:12px;padding:10px;max-width:980px;width:100%;box-sizing:border-box}'+
+ '#k334beoRev h3{margin:0 0 6px;font:900 16px/1.3 var(--mono)}'+
+ '#k334beoRev .k334beoMsg{color:#ffd27a;font:700 12px/1.35 var(--mono);margin-bottom:8px}'+
+ '.k334beoDay{border:1px solid rgba(92,225,255,.28);border-radius:10px;padding:6px 8px;margin:0 0 6px}'+
+ '.k334beoDay.pih{opacity:.92}'+
+ '.k334beoDh{font:800 13px/1.3 var(--mono);margin-bottom:4px}'+
+ '.k334beoGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}'+
+ '.k334beoGrid label{display:flex;flex-direction:column;gap:2px;font:700 11px/1.2 var(--mono);color:#b9d7e6;min-width:0}'+
+ '.k334beoGrid label.wide{grid-column:span 2}'+
+ '.k334beoGrid input{width:100%;box-sizing:border-box;background:#041018;color:#e8fbff;border:1px solid rgba(92,225,255,.35);border-radius:6px;font:700 13px/1.3 var(--mono);padding:6px 7px}'+
+ '.k334beoGrid input.unc{background:#5a3b00;outline:2px solid #ffb020}'+
+ '#k334beoRev .k334beoAct{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;position:sticky;bottom:0;background:#071522;padding-top:6px}'+
+ '#k334beoRev .ok{border-color:#3ee6a4;color:#d9ffe9}'+
+ '@media (max-width:700px){.k334beoGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.k334beoGrid label.wide{grid-column:span 2}}';
+ document.head.appendChild(s)}
+function msg(t){const m=document.getElementById('k334beoMsg');if(m)m.textContent=t||''}
+function splitTP(s){s=String(s||'').trim();const m=s.match(/^(\d{1,2}:\d{2})\s*(.*)$/);if(m)return {t:m[1].padStart(5,'0'),h:m[2].trim()};return {t:'',h:s}}
+function normRow(r){
+ if(r.startT==null){const a=splitTP(r.start);r.startT=a.t;r.startH=a.h}
+ if(r.endT==null){const a=splitTP(r.end);r.endT=a.t;r.endH=a.h}
+ return r}
+function fld(r,f,label,wide){const u=r.unc&&r.unc[f]?' unc':'';return '<label class="'+(wide?'wide':'')+'">'+label+'<input data-f="'+f+'" class="'+u.trim()+'" value="'+esc(r[f]||'')+'"></label>'}
+function showReview(res,src){
+ review=res;res.rows.forEach(normRow);
+ let el=document.getElementById('k334beoRev');if(el)el.remove();
+ el=document.createElement('div');el.id='k334beoRev';
+ const title=(res.mon?res.mon.y+'. '+MONN[res.mon.m]:'Ismeretlen hónap')+' – ellenőrzés';
+ let h='<div class="k334beoCard"><h3>'+esc(title)+'</h3><div class="k334beoMsg">'+esc(src)+' · '+res.rows.length+' nap. A sárga mező bizonytalan, javítható. A PIH napokból nem készül bejegyzés. Mentés csak jóváhagyás után.</div>';
+ res.rows.forEach((r,i)=>{
+  const pih=/^PIH$/i.test(String(r.beo||'').trim())||(!r.startT&&!r.endT&&!r.startH);
+  h+='<div class="k334beoDay'+(pih?' pih':'')+'" data-i="'+i+'"><div class="k334beoDh">'+r.day+'. '+esc(r.wd||'')+'</div><div class="k334beoGrid">'+
+   fld(r,'beo','Beosztás')+fld(r,'forda','Forda neve')+fld(r,'plate','Rendszám')+fld(r,'wd','Nap')+
+   fld(r,'startT','Kezdés ideje')+fld(r,'startH','Kezdés helye',true)+
+   fld(r,'endT','Végzés ideje')+fld(r,'endH','Végzés helye',true)+
+   '</div></div>'});
+ h+='<div class="k334beoAct"><button type="button" class="k334beoB ok" id="k334beoOk">Jóváhagyás és mentés</button><button type="button" class="k334beoB" id="k334beoNo">Mégse</button></div></div>';
+ el.innerHTML=h;document.body.appendChild(el)}
+function nextDay(d){const [y,m,dd]=d.split('-').map(Number);const x=new Date(Date.UTC(y,m-1,dd+1));const p=n=>String(n).padStart(2,'0');return x.getUTCFullYear()+'-'+p(x.getUTCMonth()+1)+'-'+p(x.getUTCDate())}
+function existingDates(){const s=new Set();
+ try{const o=k232RoGet();Object.values(o.e||{}).forEach(e=>{if(!e||e.del)return;const d=(e.bk&&e.bk.d)||(e.m&&e.m.d)||'';if(d)s.add(d)})}catch(e){}
+ try{const o=sblGet();Object.values(o.b||{}).forEach(B=>{const mf=B&&B.mf;if(!mf)return;const d=(mf.bk&&mf.bk.d)||(mf.m&&mf.m.d)||'';if(d)s.add(d)})}catch(e){}
+ return s}
+function plateOk(p){try{return typeof SBL_PL!=='undefined'&&SBL_PL.test(p)}catch(e){return false}}
+function approve(){
+ if(!review)return;
+ const el=document.getElementById('k334beoRev');
+ const have=existingDates();
+ const R=k232RoGet();
+ let added=0,skipped=0,pih=0,plateSaved=0,plateFallback=0;
+ const now=Date.now();let i=0;
+ el.querySelectorAll('.k334beoDay').forEach(box=>{
+  const r=review.rows[+box.dataset.i];if(!r)return;
+  const y={};box.querySelectorAll('input').forEach(inp=>{y[inp.dataset.f]=inp.value.trim()});
+  const beo=y.beo||'';
+  const working=!!(y.startT||y.endT) && !/^PIH$/i.test(beo);
+  if(!working){pih++;return}
+  if(!r.date){return}
+  if(have.has(r.date)){skipped++;return}
+  const fd=String((y.forda||beo||'')).toUpperCase().slice(0,20);
+  const endD=(y.endT&&y.startT&&y.endT<y.startT)?nextDay(r.date):r.date;
+  const plate=(y.plate||'').toUpperCase().replace(/\s+/g,'');
+  if(plate&&plateOk(plate)){
+   const o=sblGet();const B=o.b[plate];
+   const busy=B&&B.mf&&((B.mf.bk&&B.mf.bk.d)||(B.mf.m&&B.mf.m.d));
+   if(!busy){
+    const bus=sblBus(o,plate);const t=now;
+    if(!bus.first)bus.first=t;bus.last=Math.max(bus.last||0,t);
+    bus.mf={u:t,bk:{d:r.date,t:y.startT||'',h:(y.startH||'').slice(0,60)},bv:{d:y.endT?endD:'',t:y.endT||'',h:(y.endH||'').slice(0,60)},m:{d:'',h:'',m:''},fd};
+    sblPut(o);plateSaved++;added++;have.add(r.date);return}
+   plateFallback++;
+  }
+  let id=('beo'+r.date.replace(/-/g,'')).slice(0,24);
+  if(R.e[id]&&!R.e[id].del){skipped++;return}
+  R.e[id]={id,u:now,c:now+i,del:0,bk:{d:r.date,t:y.startT||'',h:(y.startH||'').slice(0,60)},bv:{d:y.endT?endD:'',t:y.endT||'',h:(y.endH||'').slice(0,60)},m:{d:'',h:'',m:''},fd,km0:'',km1:'',note:'',ph:[]};
+  i++;added++;have.add(r.date)});
+ k232RoPut(R);
+ try{k232AlBuild()}catch(e){}
+ try{SBL.force=true;sblRender()}catch(e){}
+ if(el)el.remove();review=null;paint();
+ let s='Mentve: '+added+' munkanap.';
+ if(skipped)s+=' Kihagyva, mert már van bejegyzés erre a napra: '+skipped+'.';
+ if(pih)s+=' PIH / idő nélküli nap, nem került bejegyzés: '+pih+'.';
+ if(plateSaved)s+=' Rendszámos naplóba: '+plateSaved+'.';
+ if(plateFallback)s+=' Rendszámos nap, de a busz naplójában már van másik beosztás, ezért rendszám nélkül került be: '+plateFallback+'.';
+ msg(s)}
+document.addEventListener('click',e=>{
+ const t=e.target.closest&&e.target.closest('button');if(!t)return;
+ if(t.id==='k334beoPdf'){const f=document.getElementById('k334beoPdfF');if(f)f.click()}
+ if(t.id==='k334beoFoto'){const f=document.getElementById('k334beoFotoF');if(f)f.click()}
+ if(t.id==='k334beoOk')approve();
+ if(t.id==='k334beoNo'){const el=document.getElementById('k334beoRev');if(el)el.remove();review=null}
+},true);
+document.addEventListener('change',async e=>{
+ const f=e.target;if(!f||!f.files||!f.files[0])return;
+ if(f.id==='k334beoPdfF'){
+  msg('PDF olvasása…');
+  try{const buf=await f.files[0].arrayBuffer();const res=await parsePdf(buf);msg('');showReview(res,'PDF')}
+  catch(err){msg(err&&err.message?err.message:String(err))}
+  f.value='';
+ }
+ if(f.id==='k334beoFotoF'){
+  try{const res=await ocrImage(f.files[0],msg);msg('');
+   if(!res.rows.length){msg('Nem találtam napi sorokat a fotón. Próbáld egyenesebben, jobb fénnyel.');return}
+   if(!res.mon){msg('A hónap címe nem olvasható biztosan. A sorok dátum nélkül nem menthetők.');}
+   showReview(res,'Fotó')}
+  catch(err){msg(err&&err.message?err.message:String(err))}
+  f.value='';
+ }
+}, true);
+function boot(){css();paint();
+ const mo=new MutationObserver(()=>{const b=document.getElementById('sblBox');if(b&&!document.getElementById('k334beoBar'))paint()});
+ mo.observe(document.documentElement,{childList:true,subtree:true});
+ setInterval(()=>{const b=document.getElementById('sblBox');if(b&&!document.getElementById('k334beoBar'))paint()},1500);
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
+window.__k33422beo={parsePdf,ocrImage,rowsFromItems,approve};
+})();
+</script>
