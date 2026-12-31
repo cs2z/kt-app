@@ -670,6 +670,7 @@
     <button id="btnHevVa" class="pill-btn on" type="button" aria-pressed="true"><span id="swHevVa" class="pill-swatch va-ring" style="background:#3ee6a4"></span><span>HÉV VÁ</span></button>
     <button id="btnHevMh" class="pill-btn on" type="button" aria-pressed="true"><span id="swHevMh" class="pill-swatch solid" style="background:#3ee6a4"></span><span>HÉV Mh</span></button>
     <button id="btnLive" class="pill-btn on" type="button" aria-pressed="true"><span class="pill-swatch live-dot"></span><span>Élő</span><span id="liveCnt" class="pill-cnt"></span></button>
+    <button id="btnPlanned" class="pill-btn on" type="button" aria-pressed="true" title="Menetrend szerinti, tervezett Volán-buszok"><span class="pill-swatch solid" style="background:#ffd400;opacity:.62"></span><span>Tervezett</span><span id="plannedCnt" class="pill-cnt"></span></button>
   </div>
   <div id="fleetBar" class="hud-bar" role="group" aria-label="Élő jármű szűrő">
     <button class="pill-btn on px-chip" type="button" data-px="STZ" aria-pressed="true">STZ</button>
@@ -1094,6 +1095,7 @@ const state = {
   showHevVa: true,
   showHevMh: true,
   showLive: true,
+  showPlanned: true,
   fleetOff: readFleetOff(),
   fleetOnline: readFleetOnline(),
   myPlate: readMyPlate(),
@@ -1530,6 +1532,12 @@ function registerIcons() {
     const id = 'veh-arrow-' + cat;
     if (!map.hasImage(id)) map.addImage(id, makeVehicleIcon(arrowSpecs[cat]), { pixelRatio: 2 });
   });
+  if (!map.hasImage('veh-arrow-planned')) {
+    const img = makeVehicleIcon(KT_VEH_COLORS.kt_volan);
+    const d = img.data;
+    for (let i = 0; i < d.length; i += 4) d[i + 3] = Math.round(d[i + 3] * 0.55);
+    map.addImage('veh-arrow-planned', img, { pixelRatio: 2 });
+  }
   if (!map.hasImage('own-gps-puck')) {
     map.addImage('own-gps-puck', makeNavPuckIcon(), { pixelRatio: 2 });
   }
@@ -2226,6 +2234,48 @@ function ensureAllLayers() {
     }
   });
 
+  // --- v0.1.17: menetrend szerinti, tervezett Volán-buszok ---
+  if (!map.getSource('planned-vehicles')) {
+    map.addSource('planned-vehicles', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+  }
+  if (!map.getLayer('planned-vehicles-icon')) {
+    map.addLayer({
+      id: 'planned-vehicles-icon', type: 'symbol', source: 'planned-vehicles',
+      layout: {
+        'icon-image': 'veh-arrow-planned',
+        'icon-size': ['interpolate', ['linear'], ['zoom'], 9, 0.48, 13, 0.78, 16, 1.05],
+        'icon-rotate': ['get', 'bearing'],
+        'icon-rotation-alignment': 'map',
+        'icon-pitch-alignment': 'map',
+        'icon-allow-overlap': true,
+        'icon-ignore-placement': true
+      },
+      paint: { 'icon-opacity': 0.9 }
+    });
+  }
+  if (!map.getLayer('planned-vehicles-label')) {
+    map.addLayer({
+      id: 'planned-vehicles-label', type: 'symbol', source: 'planned-vehicles', minzoom: 12,
+      layout: {
+        'text-field': ['concat', 'T ', ['get', 'route']],
+        'text-font': ['Noto Sans Bold'],
+        'text-size': ['interpolate', ['linear'], ['zoom'], 12, 10, 16, 12],
+        'text-anchor': 'bottom',
+        'text-offset': [0, -1.1],
+        'text-pitch-alignment': 'viewport',
+        'text-rotation-alignment': 'viewport',
+        'text-padding': 2,
+        'text-allow-overlap': false
+      },
+      paint: {
+        'text-color': '#ffd400',
+        'text-opacity': 0.85,
+        'text-halo-color': isNight ? 'rgba(5, 11, 24, 0.96)' : 'rgba(255, 255, 255, 0.96)',
+        'text-halo-width': 2.2
+      }
+    });
+  }
+
   // --- 6. Own-GPS 3D navigation puck layer ---
   if (!map.getSource('own-gps')) {
     map.addSource('own-gps', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
@@ -2317,6 +2367,7 @@ function applyLayerVisibility() {
     setVis([p + '-mh-halo', p + '-mh-dot', p + '-mh-flatglow', p + '-mh-flat', p + '-mh-label'], state[m.mhState]);
   });
   setVis(['live-vehicles-mine-ring', 'live-vehicles-glow', 'live-vehicles-icon', 'live-vehicles-label'], state.showLive);
+  setVis(['planned-vehicles-icon', 'planned-vehicles-label'], state.showPlanned);
   if (typeof scheduleVaTowers === 'function') scheduleVaTowers();
   if (typeof scheduleMhKiosks === 'function') scheduleMhKiosks();
 
@@ -2327,7 +2378,7 @@ function applyLayerVisibility() {
 
   const pairs = [
     ['btnPu', state.showPu], ['btnMh', state.showMh], ['btnMb', state.showMb],
-    ['btnVpu', state.showVpu], ['btnVmh', state.showVmh], ['btnLive', state.showLive]
+    ['btnVpu', state.showVpu], ['btnVmh', state.showVmh], ['btnLive', state.showLive], ['btnPlanned', state.showPlanned]
   ];
   BKK_MODES.forEach(m => {
     pairs.push([m.vaBtn, state[m.vaState]]);
@@ -2752,6 +2803,7 @@ document.addEventListener('visibilitychange', function() {
 function updateLiveData(feats, meta) {
   prepareVehicleMotion(feats);
   allLiveFeatures = feats;
+  if (typeof refreshPlannedVehicles === 'function') refreshPlannedVehicles();
   if (typeof ktSearch !== 'undefined') ktSearch.update();
   liveLastMeta = Object.assign({ at: Date.now(), total: feats.length, shown: 0 }, meta || {});
   const before = selectedTrip;
@@ -2765,6 +2817,240 @@ function updateLiveData(feats, meta) {
       refreshSelectedTrip(0);
     }
   }
+}
+
+// === v0.1.17: tervezett Volán-buszok a menetrendből (nem élő GPS) ===
+const PLANNED_URL = VPS + '/maps/kt3d-planned-volan.json';
+let plannedData = null;
+let plannedFeatures = [];
+let plannedFetching = false;
+let plannedTimer = 0;
+
+function plannedDecodeShape(str) {
+  return decodeSelectedTripPoly(str || '');
+}
+
+function plannedLiveKeys() {
+  const keys = new Set();
+  for (let i = 0; i < allLiveFeatures.length; i++) {
+    const tid = String(allLiveFeatures[i].properties.tripId || '');
+    const m = /^volan_([0-9A-Za-z]+)_(\d+)_(\d{8})(?:_|$)/.exec(tid);
+    if (m) keys.add(m[1] + '_' + m[2] + '_' + m[3]);
+  }
+  return keys;
+}
+
+function plannedPointAt(path, cum, s) {
+  if (!path.length) return null;
+  if (s <= 0) return path[0].slice();
+  const total = cum[cum.length - 1];
+  if (s >= total) return path[path.length - 1].slice();
+  let i = 0;
+  while (i < cum.length - 2 && cum[i + 1] < s) i++;
+  const span = cum[i + 1] - cum[i];
+  const t = span > 0 ? (s - cum[i]) / span : 0;
+  return [
+    path[i][0] + (path[i + 1][0] - path[i][0]) * t,
+    path[i][1] + (path[i + 1][1] - path[i][1]) * t
+  ];
+}
+
+function plannedCum(path) {
+  const cum = [0];
+  for (let i = 1; i < path.length; i++) cum.push(cum[i - 1] + vehDistM(path[i - 1], path[i]));
+  return cum;
+}
+
+function plannedProjectStops(path, cum, coords) {
+  const out = [];
+  let prev = 0;
+  const total = cum.length ? cum[cum.length - 1] : 0;
+  for (let i = 0; i < coords.length; i++) {
+    const pr = selectedTripProject(path, cum, coords[i], Math.max(0, prev - 30), total);
+    const s = pr ? Math.max(prev, pr.s) : prev;
+    out.push(s);
+    prev = s;
+  }
+  return out;
+}
+
+function plannedLocate(trip, now) {
+  const stops = trip.stops || [];
+  if (stops.length < 2) return null;
+  const coords = [];
+  for (let i = 0; i < stops.length; i++) {
+    const st = plannedData.stops[stops[i][0]];
+    if (!st || !Number.isFinite(+st[1]) || !Number.isFinite(+st[2])) return null;
+    coords.push([+st[1], +st[2]]);
+  }
+  const firstDep = +stops[0][2];
+  const lastArr = +stops[stops.length - 1][1];
+  if (!(now >= firstDep && now <= lastArr)) return null;
+
+  let shape = plannedDecodeShape(trip.shape && plannedData.shapes ? plannedData.shapes[trip.shape] : '');
+  if (shape.length < 2) shape = coords.slice();
+  const cum = plannedCum(shape);
+  const prog = plannedProjectStops(shape, cum, coords);
+
+  let idx = 0;
+  let pos = coords[0].slice();
+  let bearing = 0;
+  for (let i = 0; i < stops.length; i++) {
+    const arr = +stops[i][1];
+    const dep = +stops[i][2];
+    if (now <= dep && now >= arr) {
+      idx = i;
+      pos = coords[i].slice();
+      const nxt = coords[Math.min(i + 1, coords.length - 1)];
+      bearing = calcBearing(pos[1], pos[0], nxt[1], nxt[0]);
+      break;
+    }
+    if (i < stops.length - 1 && now > dep && now < +stops[i + 1][1]) {
+      idx = i;
+      const span = Math.max(1, +stops[i + 1][1] - dep);
+      const f = Math.max(0, Math.min(1, (now - dep) / span));
+      const s = prog[i] + (prog[i + 1] - prog[i]) * f;
+      pos = plannedPointAt(shape, cum, s) || coords[i].slice();
+      const ahead = plannedPointAt(shape, cum, Math.min(cum[cum.length - 1], s + 25)) || coords[i + 1];
+      bearing = calcBearing(pos[1], pos[0], ahead[1], ahead[0]);
+      break;
+    }
+    if (i === stops.length - 1) {
+      idx = i;
+      pos = coords[i].slice();
+    }
+  }
+  return { pos: pos, bearing: bearing, idx: idx, coords: coords, shape: shape, cum: cum, prog: prog };
+}
+
+function plannedLineColor(trip) {
+  const ln = String(trip.ln || '');
+  const vv = { routeId: 'volan_' + String(trip.route || ''), tripId: 'volan_' + String(trip.id || '') };
+  if (k304IsLiveVolan(vv, ln, { agencyId: 'volan' })) return '#ffd400';
+  return '#3d8bff';
+}
+
+function refreshPlannedVehicles() {
+  if (!plannedData || !map.getSource('planned-vehicles')) return;
+  const now = Date.now() / 1000;
+  const live = plannedLiveKeys();
+  const feats = [];
+  const trips = plannedData.trips || [];
+  for (let i = 0; i < trips.length; i++) {
+    const trip = trips[i];
+    if (trip.match && live.has(trip.match)) continue;
+    const loc = plannedLocate(trip, now);
+    if (!loc) continue;
+    const key = 'PLAN:' + trip.id + '@' + trip.date;
+    feats.push({
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates: loc.pos },
+      properties: {
+        key: key,
+        planned: 1,
+        route: String(trip.ln || ''),
+        headsign: String(trip.hs || ''),
+        tripId: String(trip.id || ''),
+        serviceDate: String(trip.date || ''),
+        match: String(trip.match || ''),
+        bearing: loc.bearing,
+        lineColor: plannedLineColor(trip),
+        color: '#ffd400',
+        busColor: '#ffd400',
+        plate: '',
+        vid: String(trip.id || ''),
+        isMine: 0,
+        nextIdx: loc.idx,
+        stopSequence: loc.idx
+      }
+    });
+  }
+  plannedFeatures = feats;
+  map.getSource('planned-vehicles').setData({ type: 'FeatureCollection', features: state.showPlanned ? feats : [] });
+  const cnt = document.getElementById('plannedCnt');
+  if (cnt) cnt.textContent = feats.length ? (' ' + feats.length) : '';
+  if (state.selectedVehKey && String(state.selectedVehKey).indexOf('PLAN:') === 0) {
+    const sel = plannedFeatures.find(f => f.properties.key === state.selectedVehKey);
+    if (!sel || !state.showPlanned) closeBuszAblak();
+    else {
+      renderBuszAblak(sel, false);
+      if (state.followVehKey === sel.properties.key && !state.navMode) map.jumpTo({ center: sel.geometry.coordinates });
+    }
+  }
+}
+
+async function loadPlannedVehicles() {
+  if (plannedFetching) return;
+  plannedFetching = true;
+  try {
+    const r = await fetch(PLANNED_URL, { cache: 'no-cache' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const j = await r.json();
+    if (!j || !Array.isArray(j.trips) || !j.stops) throw new Error('planned data');
+    plannedData = j;
+    refreshPlannedVehicles();
+  } catch (e) {
+    console.warn('Tervezett Volán menetrend betöltési hiba:', e && e.message || e);
+  } finally {
+    plannedFetching = false;
+  }
+}
+
+function startPlannedPolling() {
+  loadPlannedVehicles();
+  if (plannedTimer) clearInterval(plannedTimer);
+  plannedTimer = setInterval(() => {
+    if (document.hidden) return;
+    loadPlannedVehicles();
+  }, LIVE_POLL_MS);
+}
+
+function drawPlannedTrip(feat) {
+  const p = feat.properties;
+  const trip = (plannedData && plannedData.trips || []).find(t => t.id === p.tripId && t.date === p.serviceDate);
+  const el = document.getElementById('baNextStops');
+  if (!trip) {
+    putSelectedTripLine([]);
+    if (el) { el.replaceChildren(); el.hidden = true; }
+    return;
+  }
+  const loc = plannedLocate(trip, Date.now() / 1000);
+  if (!loc) return;
+  const path = loc.shape;
+  const pos = feat.geometry.coordinates.slice();
+  let line = [];
+  if (path.length >= 2) {
+    const proj = selectedTripProject(path, loc.cum, pos, 0, loc.cum[loc.cum.length - 1]);
+    if (proj) {
+      line = [pos, proj.point].concat(path.slice(proj.i + 1));
+      line = line.filter((c, i, a) => i === 0 || c[0] !== a[i - 1][0] || c[1] !== a[i - 1][1]);
+    }
+  }
+  if (line.length < 2) line = [pos].concat(loc.coords.slice(loc.idx));
+  selectedTrip = { key: p.key, tripId: p.tripId, feat: feat, data: null, line: line, color: p.lineColor || '#ffd400', planned: true };
+  putSelectedTripLine(line, p.lineColor || '#ffd400');
+
+  if (!el) return;
+  el.replaceChildren();
+  const stops = trip.stops || [];
+  let start = loc.idx;
+  if (start < stops.length && Date.now() / 1000 > +stops[start][2] && start < stops.length - 1) start += 1;
+  stops.slice(start, start + 3).forEach(st => {
+    const info = plannedData.stops[st[0]] || ['', 0, 0];
+    const row = document.createElement('div');
+    row.className = 'ba-next-row';
+    const time = document.createElement('span');
+    time.className = 'ba-next-time';
+    const t = +st[1] || +st[2];
+    time.textContent = t ? selectedTripClock.format(new Date(t * 1000)) : '';
+    const name = document.createElement('span');
+    name.className = 'ba-next-name';
+    name.textContent = info[0] || String(st[0] || '');
+    name.title = name.textContent;
+    row.append(time, name);
+    el.appendChild(row);
+  });
+  el.hidden = el.childElementCount === 0;
 }
 
 async function fetchLiveVehicles() {
@@ -3137,6 +3423,30 @@ function renderBuszAblak(feat, triggerDelayFetch) {
   const box = document.getElementById('buszAblak');
   if (!box || !feat) return;
   const p = feat.properties;
+  if (p.planned) {
+    state.selectedVehKey = p.key;
+    const rEl = document.getElementById('baRoute');
+    const pEl = document.getElementById('baPlate');
+    const mEl = document.getElementById('baMine');
+    const dEl = document.getElementById('baDest');
+    const dlEl = document.getElementById('baDelay');
+    const fEl = document.getElementById('baFollow');
+    rEl.textContent = p.route || '—';
+    rEl.style.background = p.lineColor || '#ffd400';
+    rEl.style.color = '';
+    pEl.textContent = 'Tervezett (menetrend)';
+    pEl.style.color = '#ffd400';
+    mEl.style.display = 'none';
+    dEl.textContent = p.headsign ? ('→ ' + p.headsign) : '';
+    setDelayBadge(dlEl, null);
+    const following = (state.followVehKey === p.key);
+    fEl.classList.toggle('on', following);
+    fEl.setAttribute('aria-pressed', String(following));
+    fEl.textContent = following ? '◉ Követés aktív' : '◎ Követés';
+    box.classList.add('open');
+    drawPlannedTrip(feat);
+    return;
+  }
   state.selectedVehKey = p.key;
 
   const rEl = document.getElementById('baRoute');
@@ -3189,7 +3499,7 @@ document.getElementById('baFollow').addEventListener('click', function() {
   } else {
     if (state.navMode) stopNavMode();
     state.followVehKey = state.selectedVehKey;
-    const sel = allLiveFeatures.find(f => f.properties.key === state.selectedVehKey);
+    const sel = allLiveFeatures.find(f => f.properties.key === state.selectedVehKey) || plannedFeatures.find(f => f.properties.key === state.selectedVehKey);
     if (sel) map.easeTo({ center: sel.geometry.coordinates, zoom: Math.max(map.getZoom(), 15.5), duration: 550 });
   }
   const sel = allLiveFeatures.find(f => f.properties.key === state.selectedVehKey);
@@ -3506,6 +3816,7 @@ map.on('style.load', function() {
 map.once('load', function() {
   loadVolanStops();
   startLivePolling();
+  startPlannedPolling();
 });
 
 // === Click handling: vehicles -> Busz ablak; stops -> Name-only popup ===
@@ -3518,6 +3829,7 @@ const CLICK_LAYERS = [
   'starbase-hungary-label', 'starbase-hungary-3d',
   'bkk-va-tower', 'bkk-mh-kiosk', 'bkk-mh-kiosk-panel',
   'live-vehicles-icon', 'live-vehicles-label', 'live-vehicles-glow', 'live-vehicles-mine-ring',
+  'planned-vehicles-icon', 'planned-vehicles-label',
   'mav-pu-outer', 'mav-pu-inner', 'mav-pu-label',
   'mav-mh-high-outer', 'mav-mh-high-inner', 'mav-mh-low-outer', 'mav-mh-label',
   'mavbusz-dot', 'mavbusz-label',
@@ -3543,6 +3855,12 @@ map.on('click', function(e) {
     if (activePopup) { activePopup.remove(); activePopup = null; }
     const fullFeat = allLiveFeatures.find(x => x.properties.key === p.key) || f;
     renderBuszAblak(fullFeat, true);
+    return;
+  }
+  if (lid.indexOf('planned-vehicles-') === 0) {
+    if (activePopup) { activePopup.remove(); activePopup = null; }
+    const fullFeat = plannedFeatures.find(x => x.properties.key === p.key) || f;
+    renderBuszAblak(fullFeat, false);
     return;
   }
 
@@ -3619,6 +3937,12 @@ document.getElementById('btnVmh').addEventListener('click', () => { state.showVm
 BKK_MODES.forEach(m => {
   document.getElementById(m.vaBtn).addEventListener('click', () => { state[m.vaState] = !state[m.vaState]; applyLayerVisibility(); });
   document.getElementById(m.mhBtn).addEventListener('click', () => { state[m.mhState] = !state[m.mhState]; applyLayerVisibility(); });
+});
+document.getElementById('btnPlanned').addEventListener('click', () => {
+  state.showPlanned = !state.showPlanned;
+  applyLayerVisibility();
+  if (!state.showPlanned && selectedTrip && selectedTrip.planned) closeBuszAblak();
+  else if (state.showPlanned) refreshPlannedVehicles();
 });
 document.getElementById('btnLive').addEventListener('click', () => {
   state.showLive = !state.showLive;
