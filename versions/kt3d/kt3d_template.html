@@ -1546,17 +1546,32 @@ function buildMhKioskGeoJson() {
       const panelTop = 10.5 * scale;
       const ringT = 0.28 * scale;
       pushTowerPart(features, octPoly(lon, lat, poleR, rot), Object.assign({ part: 'pole', h: poleTop, b: 0, color: '#0a3340' }, meta));
-      pushTowerPart(features, octAnnulus(lon, lat, bodyR + 0.22 * scale, bodyR - 0.02 * scale, rot), Object.assign({ part: 'baseRing', h: poleTop + ringT, b: poleTop - ringT, color: '#2ce6ff' }, meta));
-      pushTowerPart(features, octPoly(lon, lat, bodyR, rot), Object.assign({ part: 'panels', h: panelTop, b: poleTop, color: '#123844' }, meta));
-      // 8 sarokél: vékony cián oszlop a nyolcszög csúcsain
+      // v0.1.8: fordított csonka nyolcszög gúla – felül szélesebb, alul keskenyebb,
+      // a 8 kijelzőlap kb. 20°-ban lefelé, az utca felé néz.
+      const topR = bodyR;
+      const panelH = panelTop - poleTop;
+      const tilt = 20 * Math.PI / 180;
+      const botR = Math.max(poleR * 1.6, topR - panelH * Math.tan(tilt));
+      const slices = zoom >= 17.6 ? 8 : (zoom >= 16.8 ? 6 : 5);
+      pushTowerPart(features, octAnnulus(lon, lat, botR + 0.22 * scale, Math.max(poleR, botR - 0.02 * scale), rot), Object.assign({ part: 'baseRing', h: poleTop + ringT, b: poleTop - ringT, color: '#2ce6ff' }, meta));
       const edgeR = 0.11 * scale;
       const mLat = 111320;
       const mLon = 111320 * Math.cos(lat * Math.PI / 180);
-      for (let k = 0; k < 8; k++) {
-        const a = rot + k * Math.PI / 4;
-        const elon = lon + (bodyR * Math.cos(a)) / mLon;
-        const elat = lat + (bodyR * Math.sin(a)) / mLat;
-        pushTowerPart(features, octPoly(elon, elat, edgeR, rot), Object.assign({ part: 'edge', h: panelTop, b: poleTop, color: '#38f2ff' }, meta));
+      for (let s = 0; s < slices; s++) {
+        const u0 = s / slices;
+        const u1 = (s + 1) / slices;
+        const um = (u0 + u1) / 2;
+        const r = botR + (topR - botR) * um;
+        const z0 = poleTop + panelH * u0;
+        const z1 = poleTop + panelH * u1;
+        const face = (s % 2 === 0) ? '#143e4c' : '#123844';
+        pushTowerPart(features, octPoly(lon, lat, r, rot), Object.assign({ part: 'panels', h: z1, b: z0, color: face }, meta));
+        for (let k = 0; k < 8; k++) {
+          const a = rot + k * Math.PI / 4;
+          const elon = lon + (r * Math.cos(a)) / mLon;
+          const elat = lat + (r * Math.sin(a)) / mLat;
+          pushTowerPart(features, octPoly(elon, elat, edgeR, rot), Object.assign({ part: 'edge', h: z1, b: z0, color: '#38f2ff' }, meta));
+        }
       }
       pushTowerPart(features, octAnnulus(lon, lat, bodyR + 0.28 * scale, bodyR - 0.04 * scale, rot), Object.assign({ part: 'capRing', h: panelTop + ringT, b: panelTop - ringT * 0.35, color: '#2ce6ff' }, meta));
       pushTowerPart(features, octPoly(lon, lat, bodyR * 0.62, rot), Object.assign({ part: 'cap', h: panelTop + 0.85 * scale, b: panelTop + ringT * 0.4, color: '#1a5564' }, meta));
