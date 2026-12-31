@@ -2,11 +2,11 @@
 <html lang="hu">
 <head>
 <meta charset="utf-8">
-<meta name="kt-version" content="KT 3D v0.1.19">
+<meta name="kt-version" content="KT 3D v0.1.20">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#050b18">
-<title>KT 3D v0.1.19</title>
+<title>KT 3D v0.1.20</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="https://185-208-226-186.sslip.io/maps/lib/maplibre-gl.css">
 <style>
@@ -628,6 +628,489 @@
   .kt3d-stop-lines { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; pointer-events: none; width: max-content; }
   .kt3d-stop-lines > span { display: flex; align-items: center; justify-content: center; width: 100%; min-width: 30px; height: 16px; padding: 0 4px; border: 1px solid rgba(6,16,30,.8); border-radius: 3px; box-shadow: 0 1px 2px rgba(0,0,0,.45); font: 800 11px/1 ui-monospace, Menlo, Consolas, monospace; white-space: nowrap; }
   .kt3d-stop-lines > .kt3d-lines-more { background: #172033; color: #fff; border-color: #e2e8f0; }
+
+  /* === Batch 1: Kapcsolat/BKK-kulcs beállítások + szerverállapot === */
+  #btnSettings {
+    position: relative;
+    pointer-events: auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    align-self: stretch;
+    width: 34px;
+    padding: 0;
+    border-radius: 999px;
+    background: var(--glass-strong);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow);
+    backdrop-filter: blur(14px) saturate(150%);
+    -webkit-backdrop-filter: blur(14px) saturate(150%);
+    color: #e0f2fe;
+    cursor: pointer;
+    font-size: 16px;
+    line-height: 1;
+  }
+  #btnSettings[aria-expanded="true"] {
+    border-color: var(--border-active);
+    color: #38bdf8;
+    box-shadow: var(--shadow), 0 0 12px var(--accent-glow);
+  }
+  #btnSettings:focus-visible { outline: 2px solid #38bdf8; outline-offset: 2px; }
+  .srv-dot {
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    border: 1.5px solid #07101f;
+    background: #94a3b8;
+    box-shadow: 0 0 6px rgba(148,163,184,0.6);
+  }
+  .srv-dot.srv-ok { background: #4ade80; box-shadow: 0 0 8px rgba(74,222,128,0.85); }
+  .srv-dot.srv-warn { background: #fbbf24; box-shadow: 0 0 8px rgba(251,191,36,0.85); }
+  .srv-dot.srv-err { background: #f87171; box-shadow: 0 0 8px rgba(248,113,113,0.85); }
+  .srv-dot.srv-off { background: #94a3b8; box-shadow: none; }
+  #hudTopLeft:has(#ktSettingsPanel:not([hidden])) { z-index: 29; }
+  #ktSettingsPanel {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    width: 344px;
+    max-width: calc(100vw - 24px);
+    max-height: calc(100dvh - 80px);
+    overflow-y: auto;
+    box-sizing: border-box;
+    padding: 11px 12px;
+    border-radius: 14px;
+    background: rgba(10, 20, 40, 0.95);
+    border: 1px solid rgba(56, 189, 248, 0.72);
+    box-shadow: 0 12px 32px rgba(0,0,0,0.58), 0 0 14px rgba(56,189,248,0.24);
+    backdrop-filter: blur(14px) saturate(150%);
+    -webkit-backdrop-filter: blur(14px) saturate(150%);
+    color: #e2e8f0;
+    pointer-events: auto;
+    z-index: 26;
+    font: 600 12.5px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  #ktSettingsPanel[hidden] { display: none; }
+  .ks-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--border);
+  }
+  .ks-title { font-weight: 800; font-size: 13px; color: #f8fafc; }
+  .ks-close {
+    width: 26px; height: 26px; padding: 0; border-radius: 8px;
+    border: 1px solid var(--border); background: transparent;
+    color: #cbd5e1; font-size: 16px; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  .ks-close:hover { background: rgba(148,163,184,0.16); color: #fff; }
+  .ks-status {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 7px 9px; border-radius: 10px;
+    background: rgba(2, 10, 24, 0.65); border: 1px solid rgba(125,211,252,0.22);
+    font-size: 11.5px;
+  }
+  .ks-status-txt { display: flex; align-items: center; gap: 7px; min-width: 0; flex: 1 1 auto; }
+  .ks-status-dot { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto; background: #94a3b8; }
+  .ks-status-dot.srv-ok { background: #4ade80; box-shadow: 0 0 7px rgba(74,222,128,0.8); }
+  .ks-status-dot.srv-warn { background: #fbbf24; box-shadow: 0 0 7px rgba(251,191,36,0.8); }
+  .ks-status-dot.srv-err { background: #f87171; box-shadow: 0 0 7px rgba(248,113,113,0.8); }
+  .ks-field { display: flex; flex-direction: column; gap: 4px; }
+  .ks-label {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    font-size: 11px; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.04em;
+  }
+  .ks-tag {
+    font-size: 10.5px; font-weight: 700; text-transform: none; letter-spacing: 0;
+    padding: 1px 6px; border-radius: 6px; background: rgba(148,163,184,0.16); color: #cbd5e1;
+  }
+  .ks-tag.ok { background: rgba(34,197,94,0.18); color: #86efac; }
+  .ks-tag.warn { background: rgba(245,158,11,0.18); color: #fde68a; }
+  .ks-row { display: flex; align-items: center; gap: 5px; }
+  .ks-in {
+    flex: 1 1 auto; min-width: 0; height: 32px; padding: 0 9px;
+    border-radius: 8px; border: 1px solid rgba(125,211,252,0.28);
+    background: rgba(2, 10, 24, 0.72); color: #f8fafc;
+    font: 600 12.5px/1.2 ui-monospace, Menlo, Consolas, monospace;
+    outline: none;
+  }
+  .ks-in:focus { border-color: #38bdf8; box-shadow: 0 0 7px rgba(56,189,248,0.3); }
+  .ks-btn {
+    flex: 0 0 auto; height: 32px; padding: 0 9px; border-radius: 8px;
+    border: 1px solid rgba(56,189,248,0.4); background: rgba(14,165,233,0.18);
+    color: #e0f2fe; font: 700 11.5px/1 system-ui, sans-serif; cursor: pointer;
+  }
+  .ks-btn:hover { background: rgba(14,165,233,0.3); }
+  .ks-btn.muted { border-color: rgba(148,163,184,0.3); background: rgba(15,23,42,0.7); color: #cbd5e1; }
+  .ks-btn.danger { border-color: rgba(248,113,113,0.4); background: rgba(239,68,68,0.16); color: #fecaca; }
+  .ks-check {
+    display: flex; align-items: center; gap: 7px; cursor: pointer;
+    font-size: 12px; color: #e2e8f0; user-select: none;
+  }
+  .ks-check input { accent-color: #38bdf8; width: 15px; height: 15px; cursor: pointer; }
+  .ks-note { font-size: 11px; color: #94a3b8; line-height: 1.3; }
+
+  /* === Batch 1: Több lebegő ablak (desktop drag + phone stack) === */
+  #ktWinDock {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 22;
+  }
+  .kt-fw {
+    position: fixed;
+    pointer-events: auto;
+    width: 360px;
+    max-width: calc(100vw - 20px);
+    max-height: calc(100dvh - 86px);
+    display: flex;
+    flex-direction: column;
+    border-radius: 16px;
+    background: var(--glass-strong);
+    border: 1px solid var(--border-active);
+    box-shadow: 0 14px 36px rgba(0,0,0,0.62), 0 0 20px rgba(56,189,248,0.18);
+    backdrop-filter: blur(16px) saturate(160%);
+    -webkit-backdrop-filter: blur(16px) saturate(160%);
+    color: #f1f5f9;
+    font: 600 12.5px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    overflow: hidden;
+  }
+  .kt-fw.kt-fw-volan {
+    border-color: rgba(245, 158, 11, 0.72);
+    box-shadow: 0 14px 36px rgba(0,0,0,0.62), 0 0 20px rgba(245,158,11,0.18);
+  }
+  .kt-fw-head {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 9px 11px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(15, 23, 42, 0.55);
+    cursor: grab;
+    user-select: none;
+    touch-action: none;
+    flex: 0 0 auto;
+  }
+  .kt-fw-head.dragging { cursor: grabbing; }
+  .kt-fw-title {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-weight: 800;
+    font-size: 13.5px;
+    color: #f8fafc;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .kt-fw-kind {
+    flex: 0 0 auto;
+    font-size: 10px;
+    font-weight: 800;
+    padding: 2px 6px;
+    border-radius: 6px;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    background: rgba(56,189,248,0.18);
+    color: #7dd3fc;
+    border: 1px solid rgba(56,189,248,0.35);
+  }
+  .kt-fw-kind.vol {
+    background: rgba(245,158,11,0.2);
+    color: #fde68a;
+    border-color: rgba(245,158,11,0.45);
+  }
+  .kt-fw-plat {
+    flex: 0 0 auto;
+    font: 800 11px/1 ui-monospace, Menlo, Consolas, monospace;
+    padding: 3px 6px;
+    border-radius: 6px;
+    background: rgba(148,163,184,0.2);
+    color: #f8fafc;
+    border: 1px solid rgba(226,232,240,0.3);
+  }
+  .kt-fw-icbtn {
+    flex: 0 0 auto;
+    width: 26px; height: 26px; padding: 0;
+    border-radius: 8px;
+    border: 1px solid rgba(148,163,184,0.26);
+    background: rgba(15,23,42,0.55);
+    color: #cbd5e1;
+    font-size: 15px; line-height: 1;
+    cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  .kt-fw-icbtn:hover { background: rgba(56,189,248,0.22); color: #fff; border-color: rgba(56,189,248,0.5); }
+  .kt-fw-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+    padding: 7px 10px;
+    border-bottom: 1px solid rgba(125,211,252,0.14);
+    background: rgba(7, 16, 31, 0.55);
+    flex: 0 0 auto;
+  }
+  .kt-seg {
+    display: inline-flex;
+    border-radius: 8px;
+    overflow: hidden;
+    border: 1px solid rgba(125,211,252,0.28);
+    background: rgba(2,10,24,0.65);
+  }
+  .kt-seg button {
+    border: 0;
+    background: transparent;
+    color: #94a3b8;
+    font: 700 11px/1 system-ui, sans-serif;
+    padding: 5px 8px;
+    cursor: pointer;
+  }
+  .kt-seg button.on {
+    background: rgba(14,165,233,0.3);
+    color: #f0f9ff;
+  }
+  .kt-fw-volan .kt-seg button.on {
+    background: rgba(245,158,11,0.32);
+    color: #fef3c7;
+  }
+  .kt-fw-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 6px 10px;
+    border-bottom: 1px solid rgba(125,211,252,0.12);
+    max-height: 76px;
+    overflow-y: auto;
+    flex: 0 0 auto;
+  }
+  .kt-lchip {
+    border: 1px solid rgba(255,255,255,0.22);
+    border-radius: 6px;
+    padding: 2px 6px;
+    font: 800 11px/1.25 ui-monospace, Menlo, Consolas, monospace;
+    cursor: pointer;
+    opacity: 0.72;
+    transition: opacity 0.12s ease, transform 0.12s ease;
+  }
+  .kt-lchip.on {
+    opacity: 1;
+    box-shadow: 0 0 0 1.5px #f8fafc, 0 0 8px rgba(56,189,248,0.45);
+  }
+  .kt-lchip.all {
+    background: rgba(30,41,59,0.85);
+    color: #e2e8f0;
+  }
+  .kt-pchip {
+    border: 1px solid rgba(125,211,252,0.28);
+    border-radius: 7px;
+    padding: 3px 7px;
+    background: rgba(15,23,42,0.7);
+    color: #cbd5e1;
+    font: 700 11px/1.2 system-ui, sans-serif;
+    cursor: pointer;
+  }
+  .kt-pchip.on {
+    border-color: #38bdf8;
+    background: rgba(14,165,233,0.28);
+    color: #f0f9ff;
+  }
+  .kt-fw-body {
+    flex: 1 1 auto;
+    min-height: 60px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 4px 0;
+  }
+  .kt-dep-msg {
+    padding: 14px 12px;
+    text-align: center;
+    color: #94a3b8;
+    font-size: 12px;
+  }
+  .kt-dep-msg.err { color: #fca5a5; }
+  .kt-dep-row {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 10px;
+    border-bottom: 1px solid rgba(148,163,184,0.1);
+    font-size: 12px;
+  }
+  .kt-dep-row:last-child { border-bottom: 0; }
+  .kt-dep-row.past { opacity: 0.48; }
+  .kt-dep-row.clickable { cursor: pointer; }
+  .kt-dep-row.clickable:hover { background: rgba(56,189,248,0.14); }
+  .kt-fw-volan .kt-dep-row.clickable:hover { background: rgba(245,158,11,0.14); }
+  .kt-dep-ln {
+    flex: 0 0 auto;
+    min-width: 34px;
+    text-align: center;
+    padding: 2px 5px;
+    border-radius: 5px;
+    font: 800 11.5px/1.2 ui-monospace, Menlo, Consolas, monospace;
+    border: 1px solid rgba(6,16,30,0.65);
+  }
+  .kt-dep-pl {
+    flex: 0 0 auto;
+    min-width: 20px;
+    text-align: center;
+    padding: 1px 4px;
+    border-radius: 4px;
+    background: rgba(148,163,184,0.2);
+    color: #e2e8f0;
+    font: 800 10.5px/1.2 ui-monospace, Menlo, Consolas, monospace;
+  }
+  .kt-dep-hs {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: #f1f5f9;
+  }
+  .kt-dep-plate {
+    flex: 0 0 auto;
+    font: 700 10px/1.1 ui-monospace, Menlo, Consolas, monospace;
+    padding: 2px 5px;
+    border-radius: 4px;
+    background: rgba(56,189,248,0.2);
+    color: #bae6fd;
+    border: 1px solid rgba(56,189,248,0.35);
+  }
+  .kt-dep-tm {
+    flex: 0 0 auto;
+    font: 800 12px/1.1 ui-monospace, Menlo, Consolas, monospace;
+    color: #f8fafc;
+  }
+  .kt-dep-dl {
+    flex: 0 0 auto;
+    min-width: 38px;
+    text-align: right;
+    font: 700 10.5px/1.1 ui-monospace, Menlo, Consolas, monospace;
+  }
+  .kt-dep-dl.late { color: #f87171; }
+  .kt-dep-dl.early { color: #38bdf8; }
+  .kt-dep-dl.ontime { color: #4ade80; }
+  .kt-dep-dl.sched { color: #64748b; }
+  .kt-dep-cd {
+    flex: 0 0 auto;
+    min-width: 34px;
+    text-align: right;
+    font: 800 11px/1.1 ui-monospace, Menlo, Consolas, monospace;
+    color: #7dd3fc;
+  }
+  .kt-fw-volan .kt-dep-cd { color: #fcd34d; }
+  .kt-vol-plbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    padding: 6px 10px;
+    border-bottom: 1px solid rgba(245,158,11,0.18);
+    background: rgba(245,158,11,0.06);
+    max-height: 68px;
+    overflow-y: auto;
+    flex: 0 0 auto;
+  }
+  .kt-vol-pg {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 2px 5px;
+    border-radius: 6px;
+    background: rgba(15,23,42,0.75);
+    border: 1px solid rgba(245,158,11,0.28);
+    font-size: 10.5px;
+  }
+  .kt-vol-pg b {
+    color: #fde68a;
+    font-family: ui-monospace, Menlo, Consolas, monospace;
+    margin-right: 2px;
+  }
+  .kt-trip-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 7px 10px;
+    background: rgba(245,158,11,0.14);
+    border-bottom: 1px solid rgba(245,158,11,0.3);
+  }
+  .kt-trip-stop {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 10px;
+    border-bottom: 1px solid rgba(148,163,184,0.1);
+    font-size: 12px;
+  }
+  .kt-trip-stop:last-child { border-bottom: 0; }
+  .kt-trip-stop.cur { background: rgba(245,158,11,0.16); font-weight: 800; }
+  .kt-trip-dot {
+    width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto;
+    border: 2px solid #f59e0b; background: #07101f;
+  }
+  .kt-trip-stop.end .kt-trip-dot { background: #f59e0b; }
+  .kt-fw-foot {
+    padding: 5px 10px;
+    border-top: 1px solid rgba(148,163,184,0.12);
+    font-size: 10.5px;
+    color: #94a3b8;
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    flex: 0 0 auto;
+  }
+
+  #buszAblak.open { pointer-events: auto; }
+  /* #buszAblak desktop drag handle */
+  #buszAblak .ba-head { cursor: grab; user-select: none; touch-action: none; }
+  #buszAblak .ba-head.dragging { cursor: grabbing; }
+
+  /* Phone stacking (<= 700px, tested at 412x915) */
+  @media (max-width: 700px) {
+    #ktWinDock {
+      inset: auto 8px max(44px, calc(env(safe-area-inset-bottom) + 36px)) 8px;
+      max-height: 56dvh;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      z-index: 24;
+    }
+    #ktWinDock .kt-fw,
+    #ktWinDock #buszAblak.open {
+      position: relative !important;
+      left: auto !important;
+      top: auto !important;
+      right: auto !important;
+      bottom: auto !important;
+      transform: none !important;
+      width: 100% !important;
+      max-width: 100% !important;
+      min-width: 0 !important;
+      box-sizing: border-box;
+      max-height: none;
+    }
+    #ktWinDock .kt-fw-body {
+      max-height: 30dvh;
+    }
+    .kt-fw-head, #buszAblak .ba-head { cursor: default; }
+  }
+
+  @media (max-width: 700px) {
+    #ktWinDock { pointer-events: none; }
+    #ktWinDock .kt-fw, #ktWinDock #buszAblak.open { flex: 0 0 auto; }
+  }
 </style>
 </head>
 <body class="theme-night">
@@ -635,7 +1118,7 @@
 
 <div id="hudTopLeft">
   <div id="hudHeader">
-    <div id="verBadge"><span class="ver-dot"></span><span>KT 3D v0.1.19</span></div>
+    <div id="verBadge"><span class="ver-dot"></span><span>KT 3D v0.1.20</span></div>
     <button id="btnLayerDrawer" type="button" aria-controls="layerDrawer" aria-expanded="true" aria-label="Rétegek és járműszűrők" title="Rétegek és járműszűrők megnyitása / bezárása">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
         <path d="m12 2 10 5-10 5L2 7l10-5Z"/>
@@ -648,6 +1131,49 @@
         <circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>
       </svg>
     </button>
+    <button id="btnSettings" type="button" aria-controls="ktSettingsPanel" aria-expanded="false" aria-label="Kapcsolat és BKK-kulcs beállítások" title="Kapcsolat, BKK-kulcs és szerverállapot">
+      <span aria-hidden="true">⚙</span>
+      <span id="srvDot" class="srv-dot srv-off" title="Szerverállapot"></span>
+    </button>
+    <div id="ktSettingsPanel" role="dialog" aria-label="Kapcsolat és BKK-kulcs beállítások" hidden>
+      <div class="ks-head">
+        <span class="ks-title">Kapcsolat és BKK-kulcs</span>
+        <button id="ksClose" class="ks-close" type="button" aria-label="Bezárás">×</button>
+      </div>
+      <div class="ks-status">
+        <span class="ks-status-txt"><span id="ksStatusDot" class="ks-status-dot"></span><span id="ksStatusText">Szerver ellenőrzése…</span></span>
+        <button id="ksRefresh" class="ks-btn muted" type="button" title="Szerverállapot frissítése">↻</button>
+      </div>
+      <label class="ks-check">
+        <input id="ksSrvOn" type="checkbox" checked>
+        <span>KT szerver használata (ajánlott)</span>
+      </label>
+      <div class="ks-field">
+        <div class="ks-label"><span>KT szerver URL</span><span id="ksUrlState" class="ks-tag"></span></div>
+        <div class="ks-row">
+          <input id="ksUrlIn" class="ks-in" type="url" autocomplete="off" spellcheck="false" placeholder="https://185-208-226-186.sslip.io">
+          <button id="ksUrlSave" class="ks-btn" type="button">Mentés</button>
+          <button id="ksUrlDef" class="ks-btn muted" type="button" title="Alapértelmezett szerver">Alap</button>
+        </div>
+      </div>
+      <div class="ks-field">
+        <div class="ks-label"><span>KT szerver token</span><span id="ksTokState" class="ks-tag"></span></div>
+        <div class="ks-row">
+          <input id="ksTokIn" class="ks-in" type="password" autocomplete="off" spellcheck="false" placeholder="X-KT-Token beállítása…">
+          <button id="ksTokSave" class="ks-btn" type="button">Mentés</button>
+          <button id="ksTokDel" class="ks-btn danger" type="button">Törlés</button>
+        </div>
+      </div>
+      <div class="ks-field">
+        <div class="ks-label"><span>Saját BKK API kulcs</span><span id="ksKeyState" class="ks-tag"></span></div>
+        <div class="ks-row">
+          <input id="ksKeyIn" class="ks-in" type="password" autocomplete="off" spellcheck="false" placeholder="BKK FUTÁR API-kulcs…">
+          <button id="ksKeySave" class="ks-btn" type="button">Mentés</button>
+          <button id="ksKeyDel" class="ks-btn danger" type="button">Törlés</button>
+        </div>
+      </div>
+      <div class="ks-note">A beállítások a KT-val közös tárolóban (kt_server_url, kt_server_token, kt_server_on, kt_bkk_key) mentődnek.</div>
+    </div>
     <div id="ktSearchPanel" role="search" hidden>
       <div class="kt-search-bar">
         <input id="ktSearchInput" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="Megálló, rendszám vagy viszonylat…" aria-label="Megálló, rendszám vagy viszonylat keresése">
@@ -757,6 +1283,7 @@
   <div id="navBanner"></div>
 </div>
 
+<div id="ktWinDock" aria-label="Lebegő ablakok">
 <div id="buszAblak" role="dialog" aria-label="Busz ablak">
   <div class="ba-head">
     <span id="baRoute" class="ba-route"></span>
@@ -770,6 +1297,7 @@
     <span id="baDelay" class="ba-delay"></span>
     <button id="baFollow" class="ba-follow" type="button" aria-pressed="false">◎ Követés</button>
   </div>
+</div>
 </div>
 
 <div id="bootStatus">KT 3D térkép betöltése…</div>
@@ -830,6 +1358,9 @@ function lsGet(k) {
 }
 function lsSet(k, v) {
   try { localStorage.setItem('kt_' + k, v); } catch (_) {}
+}
+function lsDel(k) {
+  try { localStorage.removeItem('kt_' + k); } catch (_) {}
 }
 function distM(lat1, lon1, lat2, lon2) {
   const x = (lat2 - lat1) * 111320;
@@ -1636,8 +2167,8 @@ function buildVaTowerGeoJson() {
       const lon = c[0], lat = c[1];
       if (lon < west || lon > east || lat < south || lat > north) continue;
       const name = String(f.properties.name || '');
-      const base = { name: name, mode: m.key, kind: 'base' };
-      const nameMode = { name: name, mode: m.key };
+      const base = { name: name, mode: m.key, kind: 'base', stopLon: lon, stopLat: lat };
+      const nameMode = { name: name, mode: m.key, stopLon: lon, stopLat: lat };
       // v0.1.6: Camlica-sziluett: kis szeles talp, karcsu szar, ives orsotest, hosszu antenna
       const zoom = map.getZoom();
       const slices = zoom >= 17.2 ? 22 : (zoom >= 16.2 ? 16 : 11);
@@ -1795,7 +2326,7 @@ function buildMhKioskGeoJson() {
       const lon = c[0], lat = c[1];
       if (lon < west || lon > east || lat < south || lat > north) continue;
       const name = String(f.properties.name || '');
-      const meta = { name: name, mode: m.key, role: 'mh' };
+      const meta = { name: name, mode: m.key, role: 'mh', stopLon: lon, stopLat: lat };
       const poleR = 0.28 * scale;
       const bodyR = 2.35 * scale;
       const poleTop = 6.3 * scale;
@@ -3470,6 +4001,8 @@ function renderBuszAblak(feat, triggerDelayFetch) {
   const box = document.getElementById('buszAblak');
   if (!box || !feat) return;
   const p = feat.properties;
+  const wasOpen = box.classList.contains('open');
+  const prevKey = state.selectedVehKey;
   if (p.planned) {
     state.selectedVehKey = p.key;
     const rEl = document.getElementById('baRoute');
@@ -3491,6 +4024,7 @@ function renderBuszAblak(feat, triggerDelayFetch) {
     fEl.setAttribute('aria-pressed', String(following));
     fEl.textContent = following ? '◉ Követés aktív' : '◎ Követés';
     box.classList.add('open');
+  if (typeof ktWin !== 'undefined' && (!wasOpen || prevKey !== p.key || triggerDelayFetch)) ktWin.focus(box);
     drawPlannedTrip(feat);
     return;
   }
@@ -3854,6 +4388,7 @@ map.on('style.load', function() {
   ensureMhKioskLayer();
   ensureStarbaseLayer();
   if (selectedTrip && selectedTrip.line) putSelectedTripLine(selectedTrip.line, selectedTrip.color);
+  if (typeof ktVolanTrip !== 'undefined') ktVolanTrip.reapply();
   applyLayerVisibility();
   syncFleetBarUi();
   const boot = document.getElementById('bootStatus');
@@ -3886,6 +4421,14 @@ const CLICK_LAYERS = [
 
 map.on('click', function(e) {
   if (!layersReady) return;
+  if (map.getZoom() >= 17 && typeof stopLineBadges !== 'undefined' && stopLineBadges) {
+    const badgeStop = stopLineBadges.hit(e.point);
+    if (badgeStop) {
+      if (activePopup) { activePopup.remove(); activePopup = null; }
+      openBkkStopWindow(badgeStop);
+      return;
+    }
+  }
   const activeLayers = CLICK_LAYERS.filter(id => map.getLayer(id) && mhLayerClickable(id));
   if (!activeLayers.length) return;
   const hits = map.queryRenderedFeatures(e.point, { layers: activeLayers });
@@ -3911,9 +4454,27 @@ map.on('click', function(e) {
     return;
   }
 
-  // Stop tap -> Name-only popup
+  // Stop tap -> BKK / Volán departure windows; other layers -> Name-only popup
   const coords = (f.geometry && f.geometry.type === 'Point' && f.geometry.coordinates) ? f.geometry.coordinates.slice() : [e.lngLat.lng, e.lngLat.lat];
-  if (activePopup) activePopup.remove();
+  if (activePopup) { activePopup.remove(); activePopup = null; }
+
+  if (lid.indexOf('bkk-') === 0 && typeof openBkkStopWindow === 'function') {
+    const parts = lid.split('-');
+    const mhKiosk = (lid === 'bkk-mh-kiosk' || lid === 'bkk-mh-kiosk-panel');
+    const mk = (lid === 'bkk-va-tower' || mhKiosk) ? (p.mode || 'busz') : parts[1];
+    const isTerm = (lid === 'bkk-va-tower') || (!mhKiosk && parts[2] === 'va');
+    let stopLon = coords[0], stopLat = coords[1];
+    if (p.stopLon != null && p.stopLat != null) {
+      stopLon = +p.stopLon;
+      stopLat = +p.stopLat;
+    }
+    openBkkStopWindow({ name: p.name || '', lat: stopLat, lon: stopLon, mode: mk, isTerm: isTerm });
+    return;
+  }
+  if ((lid.indexOf('volan-pu-') === 0 || lid.indexOf('volan-mh-') === 0) && typeof openVolanStopWindow === 'function') {
+    openVolanStopWindow({ name: p.name || '', lat: coords[1], lon: coords[0], isPu: lid.indexOf('volan-pu-') === 0 });
+    return;
+  }
 
   const eff = loadMapStyle();
   let sw = '';
@@ -4064,6 +4625,7 @@ window.addEventListener('storage', function(ev) {
   if (ev.key === 'kt_fleetonline') { state.fleetOnline = readFleetOnline(); applyVehicleFilter(); }
   if (ev.key === 'kt_myplate') { state.myPlate = readMyPlate(); applyVehicleFilter(); }
   if (ev.key === 'kt_server_token' || ev.key === 'kt_server_url' || ev.key === 'kt_bkk_key' || ev.key === 'kt_server_on') {
+    if (typeof ktConn !== 'undefined') { ktConn.renderUi(); ktConn.checkHealth(); }
     if (state.showLive) fetchLiveVehicles();
   }
 });
@@ -4369,16 +4931,30 @@ var stopLineBadges = (function() {
       }
     }
   }
+  function hit(point) {
+    let found = null;
+    active.forEach(e => {
+      if (!state[e.va ? e.m.vaState : e.m.mhState]) return;
+      const r = e.el.getBoundingClientRect();
+      const c = map.getCanvas().getBoundingClientRect();
+      const x = point.x + c.left, y = point.y + c.top;
+      if (r.width && r.height && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) {
+        const ll = new maplibregl.MercatorCoordinate(e.mx, e.my).toLngLat();
+        found = { name: e.name, lat: ll.lat, lon: ll.lng, mode: e.m.key, isTerm: e.va };
+      }
+    });
+    return found;
+  }
   map.on('render', update);
   map.on('styledata', update);
   map.on('moveend', update);
-  return { update: update };
+  return { update: update, hit: hit };
 })();
 
 // Diagnostics & test hooks
 
 window.__kt3d = {
-  version: 'KT 3D v0.1.19',
+  version: 'KT 3D v0.1.20',
   map: map,
   state: state,
   get profile() { return state.activeProfile; },
@@ -4411,6 +4987,1198 @@ window.__kt3d = {
   },
   stopNav: stopNavMode
 };
+
+// =========================================================================
+// === Batch 1: Kapcsolat/BKK-kulcs + Több lebegő ablak + BKK & Volán ablak
+// =========================================================================
+
+// --- 1. Kapcsolat, BKK-kulcs beállítások és szerverállapot (/health) ---
+// Ported from KT v3.34.32: srvUrl, srvTok, srvCfg, bkkKey, srvCheck (/health + /auth), renderKeyState
+const ktConn = (function() {
+  const btn = document.getElementById('btnSettings');
+  const panel = document.getElementById('ktSettingsPanel');
+  const closeBtn = document.getElementById('ksClose');
+  const srvDot = document.getElementById('srvDot');
+  const stDot = document.getElementById('ksStatusDot');
+  const stText = document.getElementById('ksStatusText');
+  const refBtn = document.getElementById('ksRefresh');
+  const srvOnChk = document.getElementById('ksSrvOn');
+  const urlIn = document.getElementById('ksUrlIn');
+  const urlState = document.getElementById('ksUrlState');
+  const tokIn = document.getElementById('ksTokIn');
+  const tokState = document.getElementById('ksTokState');
+  const keyIn = document.getElementById('ksKeyIn');
+  const keyState = document.getElementById('ksKeyState');
+
+  const st = { level: 'off', text: 'Ellenőrzés…', health: null, authOk: null, checking: false };
+
+  function setDotClass(el, cls) {
+    if (!el) return;
+    el.classList.remove('srv-ok', 'srv-warn', 'srv-err', 'srv-off');
+    el.classList.add(cls);
+  }
+
+  function renderStatus() {
+    const cls = st.level === 'ok' ? 'srv-ok' : (st.level === 'warn' ? 'srv-warn' : (st.level === 'err' ? 'srv-err' : 'srv-off'));
+    setDotClass(srvDot, cls);
+    setDotClass(stDot, cls);
+    if (stText) stText.textContent = st.text;
+    if (srvDot) srvDot.title = 'Szerverállapot: ' + st.text;
+  }
+
+  function renderUi() {
+    const on = lsGet('server_on') !== '0';
+    if (srvOnChk) srvOnChk.checked = on;
+    const u = srvUrl();
+    if (urlIn && document.activeElement !== urlIn) urlIn.value = lsGet('server_url') || VPS;
+    if (urlState) {
+      urlState.textContent = u ? (u === VPS ? 'alapértelmezett' : 'egyéni') : 'érvénytelen';
+      urlState.className = 'ks-tag ' + (u ? 'ok' : 'warn');
+    }
+    const tk = srvTok();
+    if (tokState) {
+      tokState.textContent = tk ? ('mentve (' + tk.length + ' kar.)') : 'nincs';
+      tokState.className = 'ks-tag ' + (tk ? 'ok' : '');
+    }
+    const bk = bkkKey();
+    if (keyState) {
+      keyState.textContent = bk ? ('mentve (' + bk.length + ' kar.)') : 'nincs';
+      keyState.className = 'ks-tag ' + (bk ? 'ok' : '');
+    }
+    renderStatus();
+  }
+
+  async function checkHealth() {
+    if (st.checking) return;
+    const on = lsGet('server_on') !== '0';
+    const base = srvUrl();
+    if (!on) {
+      st.level = bkkKey() ? 'warn' : 'off';
+      st.text = bkkKey() ? 'Szerver kikapcsolva · saját BKK-kulcs aktív' : 'Szerver kikapcsolva · nincs BKK-kulcs';
+      renderStatus();
+      return;
+    }
+    if (!base) {
+      st.level = 'err';
+      st.text = 'Érvénytelen szerver URL';
+      renderStatus();
+      return;
+    }
+    st.checking = true;
+    st.level = 'warn';
+    st.text = 'Szerver ellenőrzése…';
+    renderStatus();
+    try {
+      const h = await fetchJsonTimeout(base + '/health', {}, 7000);
+      if (!h || !h.ok) {
+        st.health = null;
+        st.level = bkkKey() ? 'warn' : 'err';
+        st.text = 'Szerver nem elérhető' + (bkkKey() ? ' · tartalék BKK-kulcs' : '');
+        renderStatus();
+        return;
+      }
+      st.health = h;
+      const fleetInfo = (typeof h.fleet_n === 'number') ? (' · flotta: ' + h.fleet_n + ' (' + (h.fleet_age_sec != null ? h.fleet_age_sec + ' mp' : '–') + ')') : '';
+      const tk = srvTok();
+      if (!tk) {
+        st.authOk = false;
+        st.level = bkkKey() ? 'ok' : 'warn';
+        st.text = 'Szerver OK' + fleetInfo + (bkkKey() ? ' · token nincs (BKK-kulcs él)' : ' · token nincs');
+        renderStatus();
+        return;
+      }
+      // Verify token with /auth (exact KT srvCheck behavior)
+      const ac = new AbortController();
+      const tm = setTimeout(() => ac.abort(), 7000);
+      try {
+        const r = await fetch(base + '/auth', { cache: 'no-store', credentials: 'omit', headers: { 'X-KT-Token': tk }, signal: ac.signal });
+        if (r.status === 401 || r.status === 403) {
+          st.authOk = false;
+          st.level = 'err';
+          st.text = 'Szerver él, de a token hibás (HTTP ' + r.status + ')';
+        } else if (r.ok) {
+          st.authOk = true;
+          st.level = 'ok';
+          st.text = 'Szerver OK · hitelesítve' + fleetInfo;
+        } else {
+          st.authOk = false;
+          st.level = 'warn';
+          st.text = 'Szerver OK · auth HTTP ' + r.status;
+        }
+      } catch (_) {
+        st.authOk = false;
+        st.level = 'warn';
+        st.text = 'Szerver OK · auth hiba';
+      } finally {
+        clearTimeout(tm);
+      }
+    } catch (_) {
+      st.level = bkkKey() ? 'warn' : 'err';
+      st.text = 'Szerver nem elérhető';
+    } finally {
+      st.checking = false;
+      renderStatus();
+    }
+  }
+
+  function closePanel() {
+    if (!panel || panel.hidden) return;
+    panel.hidden = true;
+    btn.setAttribute('aria-expanded', 'false');
+  }
+  function openPanel() {
+    if (!panel) return;
+    const sp = document.getElementById('ktSearchPanel');
+    if (sp && !sp.hidden) {
+      sp.hidden = true;
+      const sb = document.getElementById('btnSearch');
+      if (sb) sb.setAttribute('aria-expanded', 'false');
+    }
+    panel.hidden = false;
+    btn.setAttribute('aria-expanded', 'true');
+    renderUi();
+    checkHealth();
+  }
+
+  if (btn) btn.addEventListener('click', () => { if (panel.hidden) openPanel(); else closePanel(); });
+  if (closeBtn) closeBtn.addEventListener('click', closePanel);
+  if (refBtn) refBtn.addEventListener('click', checkHealth);
+  if (srvOnChk) srvOnChk.addEventListener('change', () => {
+    lsSet('server_on', srvOnChk.checked ? '1' : '0');
+    renderUi();
+    checkHealth();
+    if (state.showLive) fetchLiveVehicles();
+  });
+  document.getElementById('ksUrlSave').addEventListener('click', () => {
+    const v = (urlIn.value || '').trim().replace(/\/+$/, '');
+    if (!v) lsDel('server_url');
+    else if (/^https:\/\/[^\s/?#]+$|^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(v)) lsSet('server_url', v);
+    else { st.level = 'err'; st.text = 'Hibás URL (https://… szükséges)'; renderStatus(); return; }
+    renderUi(); checkHealth();
+    if (state.showLive) fetchLiveVehicles();
+  });
+  document.getElementById('ksUrlDef').addEventListener('click', () => {
+    lsDel('server_url');
+    urlIn.value = VPS;
+    renderUi(); checkHealth();
+    if (state.showLive) fetchLiveVehicles();
+  });
+  document.getElementById('ksTokSave').addEventListener('click', () => {
+    const v = (tokIn.value || '').trim();
+    if (v) lsSet('server_token', v);
+    tokIn.value = '';
+    renderUi(); checkHealth();
+    if (state.showLive) fetchLiveVehicles();
+  });
+  document.getElementById('ksTokDel').addEventListener('click', () => {
+    lsDel('server_token');
+    tokIn.value = '';
+    renderUi(); checkHealth();
+    if (state.showLive) fetchLiveVehicles();
+  });
+  document.getElementById('ksKeySave').addEventListener('click', () => {
+    const v = (keyIn.value || '').trim();
+    if (v) lsSet('bkk_key', v);
+    keyIn.value = '';
+    renderUi(); checkHealth();
+    if (state.showLive) fetchLiveVehicles();
+  });
+  document.getElementById('ksKeyDel').addEventListener('click', () => {
+    lsDel('bkk_key');
+    keyIn.value = '';
+    renderUi(); checkHealth();
+    if (state.showLive) fetchLiveVehicles();
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && panel && !panel.hidden) { closePanel(); btn.focus(); }
+  });
+
+  renderUi();
+  checkHealth();
+  setInterval(checkHealth, 30000);
+  return { renderUi, checkHealth, openPanel, closePanel, state: st };
+})();
+
+// --- 2. Több lebegő ablak kezelő (desktop drag + z-index + telefon stack) ---
+const ktWin = (function() {
+  const dock = document.getElementById('ktWinDock');
+  const wins = new Map();
+  let topZ = 30;
+  let cascadeIdx = 0;
+
+  function isMobile() { return window.innerWidth <= 700; }
+
+  function focus(el) {
+    if (!el) return;
+    topZ++;
+    el.style.zIndex = String(topZ);
+  }
+
+  function makeDraggable(el, handle) {
+    if (!el || !handle) return;
+    let dragging = false, sx = 0, sy = 0, ox = 0, oy = 0, pid = null;
+    handle.addEventListener('pointerdown', e => {
+      focus(el);
+      if (isMobile() || e.button !== 0) return;
+      if (e.target && e.target.closest('button,input,select,a')) return;
+      const r = el.getBoundingClientRect();
+      dragging = true;
+      pid = e.pointerId;
+      sx = e.clientX; sy = e.clientY;
+      ox = r.left; oy = r.top;
+      // Clear transform/bottom/right so left/top control exact position
+      el.style.left = r.left + 'px';
+      el.style.top = r.top + 'px';
+      el.style.right = 'auto';
+      el.style.bottom = 'auto';
+      el.style.transform = 'none';
+      handle.classList.add('dragging');
+      try { handle.setPointerCapture(pid); } catch (_) {}
+      e.preventDefault();
+    });
+    handle.addEventListener('pointermove', e => {
+      if (!dragging || e.pointerId !== pid) return;
+      const vw = window.innerWidth, vh = window.innerHeight;
+      const w = el.offsetWidth || 340, h = el.offsetHeight || 160;
+      const nx = Math.max(8, Math.min(vw - Math.min(w, 120) - 8, ox + (e.clientX - sx)));
+      const ny = Math.max(8, Math.min(vh - 54, oy + (e.clientY - sy)));
+      el.style.left = nx + 'px';
+      el.style.top = ny + 'px';
+    });
+    function endDrag(e) {
+      if (!dragging || (pid !== null && e.pointerId !== pid)) return;
+      dragging = false;
+      handle.classList.remove('dragging');
+      try { handle.releasePointerCapture(pid); } catch (_) {}
+      pid = null;
+    }
+    handle.addEventListener('pointerup', endDrag);
+    handle.addEventListener('pointercancel', endDrag);
+    el.addEventListener('pointerdown', () => focus(el));
+  }
+
+  // Make existing #buszAblak draggable on desktop & participate in focus ordering
+  const baEl = document.getElementById('buszAblak');
+  if (baEl) makeDraggable(baEl, baEl.querySelector('.ba-head'));
+
+  function placeDesktop(el) {
+    if (isMobile()) return;
+    const vw = window.innerWidth, vh = window.innerHeight;
+    const w = 360;
+    const step = (cascadeIdx % 6);
+    cascadeIdx++;
+    const left = Math.max(12, Math.min(vw - w - 68, vw - w - 76 - step * 28));
+    const top = Math.max(58, Math.min(vh - 260, 66 + step * 30));
+    el.style.left = left + 'px';
+    el.style.top = top + 'px';
+  }
+
+  function open(id, opts) {
+    if (wins.has(id)) {
+      const existing = wins.get(id);
+      focus(existing.el);
+      return existing;
+    }
+    const el = document.createElement('div');
+    el.className = 'kt-fw' + (opts && opts.className ? ' ' + opts.className : '');
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-label', (opts && opts.ariaLabel) || 'Ablak');
+    el.dataset.winId = id;
+    dock.appendChild(el);
+    placeDesktop(el);
+    focus(el);
+    const rec = { id, el, onClose: opts && opts.onClose };
+    wins.set(id, rec);
+    if (isMobile()) {
+      setTimeout(() => { try { el.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (_) {} }, 30);
+    }
+    return rec;
+  }
+
+  function bindHead(id, headEl) {
+    const rec = wins.get(id);
+    if (rec && headEl) makeDraggable(rec.el, headEl);
+  }
+
+  function close(id) {
+    const rec = wins.get(id);
+    if (!rec) return;
+    wins.delete(id);
+    if (rec.onClose) { try { rec.onClose(); } catch (_) {} }
+    rec.el.remove();
+  }
+
+  return { open, close, focus, bindHead, has: id => wins.has(id), get: id => wins.get(id) };
+})();
+
+// --- Közös segédfüggvények (KT k77Ymd, színkódok, időformázás, FUTÁR hívó) ---
+function k77Ymd() {
+  const n = new Date();
+  const d = new Date(n.getTime() - (n.getHours() < 3 ? 86400000 : 0));
+  return d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
+}
+function fmtClockSec(sec) {
+  if (!Number.isFinite(sec)) return '--:--';
+  return selectedTripClock.format(new Date(sec * 1000));
+}
+function fmtCountdownSec(sec) {
+  const d = Math.round(sec - Date.now() / 1000);
+  if (d <= 30) return 'indul';
+  const m = Math.floor(d / 60);
+  if (m < 60) return m + '′';
+  const h = Math.floor(m / 60), rm = m % 60;
+  return h + 'ó' + String(rm).padStart(2, '0');
+}
+function natSortHu(a, b) {
+  return String(a).localeCompare(String(b), 'hu', { numeric: true });
+}
+function ktLineBadgeColors(ln, routeType, isVolan, routeId) {
+  const rid = String(routeId || '');
+  const key = isVolan && !rid ? 'kt_volan' : ktVehicleColorKey(
+    { routeId: rid, vehicleRouteType: routeType || '' }, rid,
+    { shortName: ln, type: routeType || '', agencyId: isVolan ? 'volan' : '' }, ln, 'bkk_bus');
+  const bg = (KT_VEH_COLORS[key] || VEH_CATS[key] || KT_VEH_COLORS.kt_bkk).fill;
+  const n = parseInt(bg.slice(1), 16);
+  const c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(v => {
+    v /= 255; return v <= .04045 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4);
+  });
+  return { bg: bg, fg: (.2126*c[0] + .7152*c[1] + .0722*c[2]) > .179 ? '#06101e' : '#ffffff' };
+}
+function renderLineBadgeHtml(ln, routeType, isVolan, extraCls) {
+  const c = ktLineBadgeColors(ln, routeType, isVolan);
+  return '<span class="' + (extraCls || 'kt-dep-ln') + '" style="background:' + c.bg + ';color:' + c.fg + '">' + esc(ln || '?') + '</span>';
+}
+
+function renderLineBadgeHtmlWithRoute(r) {
+  const c = ktLineBadgeColors(r.ln, r.type, r.ylw, r.routeId);
+  return '<span class="kt-dep-ln" style="background:' + c.bg + ';color:' + c.fg + '">' + esc(r.ln || '?') + '</span>';
+}
+
+async function futarGet(endpoint, params) {
+  const qs = new URLSearchParams(params || {});
+  if (srvCfg()) {
+    const u = srvUrl() + '/api/where/' + endpoint + '?' + qs.toString();
+    const r = await fetchJsonTimeout(u, { 'X-KT-Token': srvTok() }, 12000);
+    if (r && r.status === 'OK') return r;
+  }
+  const bk = bkkKey();
+  if (!bk) {
+    throw new Error(srvCfg() ? 'A KT szerver nem válaszolt (saját BKK-kulcs nincs)' : 'Nincs beállítva KT szerver token vagy BKK API kulcs (⚙)');
+  }
+  qs.set('key', bk);
+  qs.set('version', '4');
+  qs.set('appVersion', 'kt3d');
+  const r2 = await fetchJsonTimeout(FUTAR_API + endpoint + '?' + qs.toString(), {}, 12000);
+  if (!r2 || r2.status !== 'OK') throw new Error('FUTÁR lekérés sikertelen');
+  return r2;
+}
+
+// Ported from KT v3.34.32: k288Send / k77Sched (/api/bkk/stopday + schedule-for-stop fallback)
+const BKK_DAY_CACHE = new Map();
+async function k77StopDay(stopId, force) {
+  const ymd = k77Ymd();
+  const ck = stopId + '|' + ymd;
+  const cached = BKK_DAY_CACHE.get(ck);
+  if (!force && cached && Date.now() - cached.t < 600000) return cached.rows;
+
+  let rows = null;
+  if (srvCfg()) {
+    const u = srvUrl() + '/api/bkk/stopday?q=' + encodeURIComponent(stopId + ':' + ymd);
+    const P = await fetchJsonTimeout(u, { 'X-KT-Token': srvTok() }, 18000);
+    if (P && P.status === 'OK' && Array.isArray(P.stops) && P.stops[0] && !P.stops[0].err) {
+      const S = P.stops[0], RO = P.routes || {}, TR = P.trips || {}, HS = P.hs || [];
+      rows = [];
+      (S.sc || []).forEach(sc => {
+        const rid = sc[0], ro = RO[rid] || {};
+        const ln = ro.shortName || String(rid || '?').replace(/^BKK_/, '');
+        const type = ro.type || '';
+        const ylw = /^volan/i.test(String(ro.agencyId || '')) || /^volan_/i.test(String(rid || ''));
+        (sc[1] || []).forEach(dir => {
+          (dir[1] || []).forEach(st => {
+            const dep = st[0] || st[1];
+            const canceled = st[5] === 1;
+            if (!dep || canceled) return;
+            const tid = st[2] || '';
+            const tr = TR[tid] || {};
+            const hs = (st[3] != null && HS[st[3]] != null) ? HS[st[3]] : (tr.tripHeadsign || '');
+            rows.push({ ln, type, ylw, hs, sch: dep, eff: dep, dl: null, live: false, tripId: tid, routeId: rid, plate: '', veh: null });
+          });
+        });
+      });
+    }
+  }
+  if (!rows) {
+    const j = await futarGet('schedule-for-stop.json', { stopId: stopId, date: ymd, onlyDepartures: 'true', includeReferences: 'routes,trips' });
+    const D = (j && j.data) || {}, e = D.entry || {}, RO = (D.references || {}).routes || {}, TR = (D.references || {}).trips || {};
+    rows = [];
+    (e.schedules || []).forEach(s => {
+      const ro = RO[s.routeId] || {};
+      const ln = ro.shortName || String(s.routeId || '?').replace(/^BKK_/, '');
+      const type = ro.type || '';
+      const ylw = /^volan/i.test(String(ro.agencyId || '')) || /^volan_/i.test(String(s.routeId || ''));
+      (s.directions || []).forEach(d => {
+        (d.stopTimes || []).forEach(st => {
+          const dep = st.departureTime || st.arrivalTime;
+          if (!dep || st.canceled) return;
+          const tr = TR[st.tripId] || {};
+          rows.push({ ln, type, ylw, hs: st.stopHeadsign || tr.tripHeadsign || '', sch: dep, eff: dep, dl: null, live: false, tripId: st.tripId || '', routeId: s.routeId || '', plate: '', veh: null });
+        });
+      });
+    });
+  }
+  rows.sort((a, b) => a.eff - b.eff || natSortHu(a.ln, b.ln));
+  BKK_DAY_CACHE.set(ck, { t: Date.now(), rows });
+  return rows;
+}
+
+function openBuszFromDeparture(dep) {
+  if (!dep) return;
+  const plateNorm = normPlate(dep.plate || '');
+  let feat = null;
+  if (dep.veh && dep.veh.vehicleId) {
+    feat = allLiveFeatures.find(f => f.properties.vid === String(dep.veh.vehicleId));
+  }
+  if (!feat && plateNorm) {
+    feat = allLiveFeatures.find(f => normPlate(f.properties.plate) === plateNorm);
+  }
+  if (!feat && dep.tripId) {
+    feat = allLiveFeatures.find(f => f.properties.tripId === dep.tripId);
+  }
+  if (!feat && dep.veh && dep.veh.location) {
+    const v = Object.assign({}, dep.veh, { routeId: dep.veh.routeId || dep.routeId, kt3dFeedSource: 'futar' });
+    feat = normalizeVehiclesToFeatures([v], {
+      trips: { [dep.tripId]: { routeId: dep.routeId, tripHeadsign: dep.hs } },
+      routes: { [dep.routeId]: { id: dep.routeId, shortName: dep.ln, type: dep.type } }
+    })[0] || null;
+    if (feat && feat.properties.delayMin == null && dep.dl != null) feat.properties.delayMin = Math.round(dep.dl / 60);
+  }
+  if (feat) {
+    renderBuszAblak(feat, true);
+    if (feat.geometry && feat.geometry.coordinates) {
+      map.easeTo({ center: feat.geometry.coordinates, zoom: Math.max(map.getZoom(), 15), duration: 480 });
+    }
+  }
+}
+
+// --- 3. BKK megálló- és végállomásablak indulásokkal (twOpen, tmDep, k77Sched) ---
+async function openBkkStopWindow(info) {
+  const winId = 'bkk:' + foldHu(info.name || '') + ':' + info.lat.toFixed(4) + ',' + info.lon.toFixed(4);
+  if (ktWin.has(winId)) {
+    ktWin.focus(ktWin.get(winId).el);
+    return;
+  }
+  const st = {
+    stops: [],
+    activeStop: null,
+    mode: 'live',      // 'live' | 'day'
+    lineFilter: '',
+    liveRows: null,
+    dayRows: null,
+    loading: true,
+    err: '',
+    timer: null,
+    closed: false
+  };
+
+  const rec = ktWin.open(winId, {
+    ariaLabel: (info.name || 'BKK megálló') + ' indulások',
+    onClose: () => {
+      st.closed = true;
+      if (st.timer) { clearInterval(st.timer); st.timer = null; }
+    }
+  });
+
+  const eff = loadMapStyle();
+  const modeStyle = eff[(info.mode || 'busz') + '_' + (info.isTerm ? 'va' : 'mh')] || { color: '#38bdf8' };
+
+  rec.el.innerHTML =
+    '<div class="kt-fw-head">' +
+      '<span class="pill-swatch ' + (info.isTerm ? 'va-ring' : 'solid') + '" style="background:' + esc(modeStyle.color) + '"></span>' +
+      '<span class="kt-fw-title" title="' + esc(info.name) + '">' + esc(info.name || 'BKK megálló') + '</span>' +
+      '<span class="kt-fw-plat" hidden></span>' +
+      '<span class="kt-fw-kind">' + (info.isTerm ? 'Végállomás' : 'Megálló') + '</span>' +
+      '<button class="kt-fw-icbtn js-ref" type="button" title="Frissítés" aria-label="Frissítés">↻</button>' +
+      '<button class="kt-fw-icbtn js-cls" type="button" title="Bezárás" aria-label="Bezárás">×</button>' +
+    '</div>' +
+    '<div class="kt-fw-bar">' +
+      '<div class="kt-seg" role="tablist">' +
+        '<button type="button" class="js-m-live on">Közelgő (3 óra)</button>' +
+        '<button type="button" class="js-m-day">Egész nap</button>' +
+      '</div>' +
+      '<div class="js-plats" style="display:flex;flex-wrap:wrap;gap:4px;"></div>' +
+    '</div>' +
+    '<div class="kt-fw-chips js-lines" hidden></div>' +
+    '<div class="kt-fw-body js-body"><div class="kt-dep-msg">Megálló azonosítása…</div></div>' +
+    '<div class="kt-fw-foot"><span class="js-src">BKK FUTÁR</span><span class="js-upd"></span></div>';
+
+  ktWin.bindHead(winId, rec.el.querySelector('.kt-fw-head'));
+  const platBadge = rec.el.querySelector('.kt-fw-plat');
+  const platsBox = rec.el.querySelector('.js-plats');
+  const linesBox = rec.el.querySelector('.js-lines');
+  const bodyBox = rec.el.querySelector('.js-body');
+  const srcEl = rec.el.querySelector('.js-src');
+  const updEl = rec.el.querySelector('.js-upd');
+  const btnLive = rec.el.querySelector('.js-m-live');
+  const btnDay = rec.el.querySelector('.js-m-day');
+
+  rec.el.querySelector('.js-cls').addEventListener('click', () => ktWin.close(winId));
+  rec.el.querySelector('.js-ref').addEventListener('click', () => loadDepartures(true));
+  btnLive.addEventListener('click', () => {
+    if (st.mode === 'live') return;
+    st.mode = 'live';
+    btnLive.classList.add('on'); btnDay.classList.remove('on');
+    loadDepartures(false);
+  });
+  btnDay.addEventListener('click', () => {
+    if (st.mode === 'day') return;
+    st.mode = 'day';
+    btnDay.classList.add('on'); btnLive.classList.remove('on');
+    loadDepartures(false);
+  });
+
+  function renderPlatforms() {
+    const cur = st.activeStop;
+    if (cur && cur.platformCode) {
+      platBadge.textContent = 'k. ' + cur.platformCode;
+      platBadge.hidden = false;
+    } else {
+      platBadge.hidden = true;
+    }
+    if (st.stops.length > 1) {
+      platsBox.innerHTML = st.stops.map((s, idx) => {
+        const lbl = s.platformCode ? ('k. ' + s.platformCode) : (s.code || ('#' + (idx + 1)));
+        const on = cur && cur.id === s.id ? ' on' : '';
+        return '<button type="button" class="kt-pchip' + on + '" data-sid="' + esc(s.id) + '" title="' + esc(s.name + (s.direction ? ' (' + s.direction + ')' : '')) + '">' + esc(lbl) + '</button>';
+      }).join('');
+      platsBox.querySelectorAll('button[data-sid]').forEach(b => {
+        b.addEventListener('click', () => {
+          const found = st.stops.find(x => x.id === b.dataset.sid);
+          if (found && (!st.activeStop || st.activeStop.id !== found.id)) {
+            st.activeStop = found;
+            st.liveRows = null; st.dayRows = null; st.lineFilter = '';
+            renderPlatforms();
+            loadDepartures(true);
+          }
+        });
+      });
+    } else {
+      platsBox.innerHTML = '';
+    }
+  }
+
+  function renderLines(rows) {
+    if (!rows || !rows.length) { linesBox.hidden = true; return; }
+    const mapLn = new Map();
+    rows.forEach(r => { if (r.ln && !mapLn.has(r.ln)) mapLn.set(r.ln, r); });
+    const lns = [...mapLn.keys()].sort(natSortHu);
+    if (lns.length <= 1) { linesBox.hidden = true; return; }
+    linesBox.hidden = false;
+    let html = '<button type="button" class="kt-lchip all' + (!st.lineFilter ? ' on' : '') + '" data-ln="">Mind</button>';
+    lns.forEach(ln => {
+      const r = mapLn.get(ln);
+      const c = ktLineBadgeColors(ln, r.type, r.ylw, r.routeId);
+      const on = st.lineFilter === ln ? ' on' : '';
+      html += '<button type="button" class="kt-lchip' + on + '" data-ln="' + esc(ln) + '" style="background:' + c.bg + ';color:' + c.fg + '">' + esc(ln) + '</button>';
+    });
+    linesBox.innerHTML = html;
+    linesBox.querySelectorAll('button[data-ln]').forEach(b => {
+      b.addEventListener('click', () => {
+        st.lineFilter = b.dataset.ln || '';
+        renderBody();
+      });
+    });
+  }
+
+  function renderBody() {
+    if (st.closed) return;
+    if (st.loading && !(st.mode === 'live' ? st.liveRows : st.dayRows)) {
+      bodyBox.innerHTML = '<div class="kt-dep-msg">Indulások betöltése…</div>';
+      return;
+    }
+    if (st.err && !(st.mode === 'live' ? st.liveRows : st.dayRows)) {
+      bodyBox.innerHTML = '<div class="kt-dep-msg err">' + esc(st.err) + '</div>';
+      return;
+    }
+    const allRows = (st.mode === 'live' ? st.liveRows : st.dayRows) || [];
+    renderLines(allRows);
+    const rows = st.lineFilter ? allRows.filter(r => r.ln === st.lineFilter) : allRows;
+    if (!rows.length) {
+      bodyBox.innerHTML = '<div class="kt-dep-msg">' + (st.mode === 'live' ? 'Nincs indulás a következő 3 órában.' : 'Nincs menetrendi indulás a mai napra.') + '</div>';
+      return;
+    }
+    const now = Date.now() / 1000;
+    const plat = (st.activeStop && st.activeStop.platformCode) || '';
+    let firstFutureIdx = -1;
+    const html = rows.map((r, i) => {
+      const past = r.eff < now - 30;
+      if (!past && firstFutureIdx < 0) firstFutureIdx = i;
+      const hasLiveVeh = !!(r.veh || r.plate);
+      let dlHtml = '<span class="kt-dep-dl sched">menetrend</span>';
+      if (r.live && r.dl !== null && !isNaN(r.dl)) {
+        const dm = Math.round(r.dl / 60);
+        if (dm > 0) dlHtml = '<span class="kt-dep-dl late">+' + dm + ' p</span>';
+        else if (dm < 0) dlHtml = '<span class="kt-dep-dl early">' + dm + ' p</span>';
+        else dlHtml = '<span class="kt-dep-dl ontime">● 0 p</span>';
+      } else if (r.live) {
+        dlHtml = '<span class="kt-dep-dl ontime">● élő</span>';
+      }
+      const cdHtml = (st.mode === 'live' || (!past && r.eff - now < 10800)) ? ('<span class="kt-dep-cd">' + fmtCountdownSec(r.eff) + '</span>') : '';
+      const plHtml = plat ? ('<span class="kt-dep-pl" title="Kocsiállás">' + esc(plat) + '</span>') : '';
+      const plateHtml = r.plate ? ('<span class="kt-dep-plate" title="Busz ablak megnyitása">' + esc(r.plate) + '</span>') : '';
+      return '<div class="kt-dep-row' + (past ? ' past' : '') + (hasLiveVeh ? ' clickable' : '') + '" data-idx="' + i + '">' +
+        renderLineBadgeHtmlWithRoute(r) +
+        plHtml +
+        '<span class="kt-dep-hs" title="' + esc(r.hs) + '">' + esc(r.hs || '–') + '</span>' +
+        plateHtml +
+        '<span class="kt-dep-tm">' + fmtClockSec(r.eff) + '</span>' +
+        dlHtml +
+        cdHtml +
+      '</div>';
+    }).join('');
+    bodyBox.innerHTML = html;
+    bodyBox.querySelectorAll('.kt-dep-row.clickable').forEach(rowEl => {
+      rowEl.addEventListener('click', () => {
+        const r = rows[Number(rowEl.dataset.idx)];
+        if (r) openBuszFromDeparture(r);
+      });
+    });
+    if (st.mode === 'day' && firstFutureIdx > 0) {
+      const target = bodyBox.querySelector('.kt-dep-row[data-idx="' + firstFutureIdx + '"]');
+      if (target) setTimeout(() => { try { target.scrollIntoView({ block: 'start' }); } catch (_) {} }, 20);
+    }
+  }
+
+  async function loadDepartures(force) {
+    if (st.closed || !st.activeStop) return;
+    st.loading = true;
+    st.err = '';
+    renderBody();
+    try {
+      if (st.mode === 'live') {
+        const j = await futarGet('arrivals-and-departures-for-stop.json', {
+          stopId: st.activeStop.id,
+          minutesBefore: '0',
+          minutesAfter: '180',
+          limit: '40',
+          includeVehicleFromTrip: 'true',
+          includeReferences: 'trips,routes,stops'
+        });
+        const R = (j.data && j.data.references) || {}, T = R.trips || {}, RO = R.routes || {};
+        const stopRef = (R.stops || {})[st.activeStop.id];
+        if (stopRef && stopRef.platformCode && !st.activeStop.platformCode) {
+          st.activeStop.platformCode = stopRef.platformCode;
+          renderPlatforms();
+        }
+        const rows = (((j.data || {}).entry || {}).stopTimes || [])
+          .filter(s => !s.canceled && (s.departureTime || s.predictedDepartureTime))
+          .map(s => {
+            const t = T[s.tripId] || {}, ro = RO[t.routeId] || {};
+            const sch = s.departureTime || s.predictedDepartureTime;
+            const pr = s.predictedDepartureTime || null;
+            const v = (s.vehicle && s.vehicle.tripId === s.tripId) ? s.vehicle : null;
+            const ylw = /^volan/i.test(String(ro.agencyId || '')) || /^volan_/i.test(String(t.routeId || ''));
+            return {
+              ln: ro.shortName || String(t.routeId || '?').replace(/^BKK_/, ''),
+              type: ro.type || '',
+              ylw: ylw,
+              hs: s.stopHeadsign || t.tripHeadsign || '',
+              sch: sch,
+              eff: pr || sch,
+              dl: (pr && sch) ? (pr - sch) : null,
+              live: !!pr || !!v,
+              tripId: s.tripId || '',
+              routeId: t.routeId || '',
+              plate: v ? normPlate(v.licensePlate || '') : '',
+              veh: v
+            };
+          })
+          .sort((a, b) => a.eff - b.eff);
+        st.liveRows = rows;
+        srcEl.textContent = 'BKK FUTÁR · élő (' + st.activeStop.id + ')';
+      } else {
+        st.dayRows = await k77StopDay(st.activeStop.id, force);
+        srcEl.textContent = (srvCfg() ? '/api/bkk/stopday' : 'FUTÁR menetrend') + ' · ' + k77Ymd();
+      }
+      updEl.textContent = 'Frissítve: ' + fmtClockSec(Date.now() / 1000);
+    } catch (e) {
+      st.err = (e && e.message) || 'Hiba a lekéréskor';
+    } finally {
+      st.loading = false;
+      renderBody();
+    }
+  }
+
+  // Resolve stopId via stops-for-location.json
+  try {
+    const j = await futarGet('stops-for-location.json', {
+      lat: String(info.lat),
+      lon: String(info.lon),
+      radius: info.isTerm ? '150' : '90',
+      includeReferences: 'routes'
+    });
+    if (st.closed) return;
+    const list = ((j.data || {}).list || []).filter(s => s && s.id && s.locationType !== 1);
+    const nf = foldHu(info.name || '');
+    const withDist = list.map(s => ({
+      id: s.id,
+      name: s.name || info.name || '',
+      lat: +s.lat,
+      lon: +s.lon,
+      code: s.code || '',
+      direction: s.direction || '',
+      platformCode: s.platformCode || '',
+      sameName: foldHu(s.name || '') === nf,
+      d: distM(info.lat, info.lon, +s.lat, +s.lon)
+    })).sort((a, b) => (b.sameName - a.sameName) || (a.d - b.d));
+
+    const same = withDist.filter(s => s.sameName);
+    st.stops = (same.length ? same : withDist).slice(0, 8);
+    st.activeStop = st.stops[0] || null;
+    if (!st.activeStop) {
+      st.loading = false;
+      st.err = 'Nem található BKK megálló-azonosító ezen a ponton.';
+      renderBody();
+      return;
+    }
+    renderPlatforms();
+    await loadDepartures(true);
+    st.timer = setInterval(() => { if (!st.closed && st.mode === 'live') loadDepartures(false); }, 30000);
+  } catch (e) {
+    if (st.closed) return;
+    st.loading = false;
+    st.err = (e && e.message) || 'Nem sikerült azonosítani a megállót';
+    renderBody();
+  }
+}
+
+// --- 4. Volán megálló- és pályaudvarablak + menet jármű nélkül (k69Load / k71Trip) ---
+const ktVolanTrip = (function() {
+  let active = null; // { ownerWinId, lineCoords, stopFeats, label }
+
+  function ensureLayers() {
+    if (!map || !layersReady) return false;
+    if (!map.getSource('volan-trip-line')) {
+      map.addSource('volan-trip-line', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+      map.addLayer({
+        id: 'volan-trip-casing',
+        type: 'line',
+        source: 'volan-trip-line',
+        layout: { 'line-join': 'round', 'line-cap': 'round' },
+        paint: { 'line-color': '#0b1622', 'line-width': 9, 'line-opacity': 0.8 }
+      });
+      map.addLayer({
+        id: 'volan-trip-main',
+        type: 'line',
+        source: 'volan-trip-line',
+        layout: { 'line-join': 'round', 'line-cap': 'round' },
+        paint: { 'line-color': '#ffd400', 'line-width': 5, 'line-opacity': 0.95 }
+      });
+    }
+    if (!map.getSource('volan-trip-stops')) {
+      map.addSource('volan-trip-stops', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+      map.addLayer({
+        id: 'volan-trip-stop-dots',
+        type: 'circle',
+        source: 'volan-trip-stops',
+        paint: {
+          'circle-radius': ['case', ['get', 'isEnd'], 6.5, 4.5],
+          'circle-color': ['case', ['get', 'isEnd'], '#f59e0b', '#0b1622'],
+          'circle-stroke-color': '#fde68a',
+          'circle-stroke-width': 2.2
+        }
+      });
+      map.addLayer({
+        id: 'volan-trip-stop-labels',
+        type: 'symbol',
+        source: 'volan-trip-stops',
+        minzoom: 12,
+        layout: {
+          'text-field': ['get', 'lbl'],
+          'text-font': ['Noto Sans Bold'],
+          'text-size': 11,
+          'text-offset': [0, -1.2],
+          'text-anchor': 'bottom',
+          'text-allow-overlap': false
+        },
+        paint: {
+          'text-color': '#fef3c7',
+          'text-halo-color': '#07101f',
+          'text-halo-width': 2
+        }
+      });
+    }
+    return true;
+  }
+
+  function apply() {
+    if (!ensureLayers()) return;
+    const lineSrc = map.getSource('volan-trip-line');
+    const stopSrc = map.getSource('volan-trip-stops');
+    if (!active) {
+      lineSrc.setData({ type: 'FeatureCollection', features: [] });
+      stopSrc.setData({ type: 'FeatureCollection', features: [] });
+      return;
+    }
+    lineSrc.setData({
+      type: 'FeatureCollection',
+      features: active.lineCoords.length >= 2 ? [{
+        type: 'Feature',
+        geometry: { type: 'LineString', coordinates: active.lineCoords },
+        properties: {}
+      }] : []
+    });
+    stopSrc.setData({ type: 'FeatureCollection', features: active.stopFeats });
+  }
+
+  function show(ownerWinId, tripJson) {
+    const stops = (tripJson && tripJson.stops) || [];
+    const validStops = stops.filter(q => q && q[3] != null && q[4] != null);
+    // server.py shape is [[lat, lon], ...]; MapLibre needs [lon, lat]
+    const rawShape = (tripJson && Array.isArray(tripJson.shape) && tripJson.shape.length > 1) ? tripJson.shape : null;
+    const lineCoords = rawShape
+      ? rawShape.map(pt => [+pt[1], +pt[0]])
+      : validStops.map(q => [+q[4], +q[3]]);
+    const stopFeats = validStops.map((q, i) => {
+      const isEnd = (i === 0 || i === validStops.length - 1);
+      const t = (i === validStops.length - 1) ? (q[6] || q[7]) : (q[7] || q[6]);
+      return {
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: [+q[4], +q[3]] },
+        properties: { isEnd: isEnd, lbl: (t ? fmtClockSec(t) + ' ' : '') + (q[2] || '') }
+      };
+    });
+    active = { ownerWinId, lineCoords, stopFeats };
+    apply();
+    if (lineCoords.length >= 2) {
+      let minLon = Infinity, minLat = Infinity, maxLon = -Infinity, maxLat = -Infinity;
+      lineCoords.forEach(c => {
+        if (c[0] < minLon) minLon = c[0];
+        if (c[0] > maxLon) maxLon = c[0];
+        if (c[1] < minLat) minLat = c[1];
+        if (c[1] > maxLat) maxLat = c[1];
+      });
+      if (Number.isFinite(minLon)) {
+        try { map.fitBounds([[minLon, minLat], [maxLon, maxLat]], { padding: 64, maxZoom: 14, duration: 550 }); } catch (_) {}
+      }
+    }
+  }
+
+  function clear(ownerWinId) {
+    if (!active) return;
+    if (ownerWinId && active.ownerWinId !== ownerWinId) return;
+    active = null;
+    apply();
+  }
+
+  return { show, clear, reapply: apply };
+})();
+
+const K69_CACHE = new Map();
+const K71_CACHE = new Map();
+function k71CleanPlat(p) {
+  const s = String(p || '').trim();
+  return (!s || s === '99') ? '' : s;
+}
+// Ported from KT v3.34.32: k69Load (/api/volan/departures)
+async function k69Load(stopId, force) {
+  const ymd = k77Ymd();
+  const ck = stopId + '|' + ymd;
+  const cached = K69_CACHE.get(ck);
+  if (!force && cached && Date.now() - cached.t < 600000) return cached.data;
+  if (!srvCfg()) throw new Error('A Volán indulásokhoz KT szerver token szükséges (⚙)');
+  const u = srvUrl() + '/api/volan/departures?stop=' + encodeURIComponent(stopId) + '&date=' + ymd;
+  const r = await fetchJsonTimeout(u, { 'X-KT-Token': srvTok() }, 14000);
+  if (!r || r.status !== 'OK') throw new Error('Volán indulások lekérése sikertelen');
+  K69_CACHE.set(ck, { t: Date.now(), data: r });
+  return r;
+}
+// Ported from KT v3.34.32: k71Trip (/api/volan/trip)
+async function k71Trip(tripId, sd) {
+  const ck = tripId + '@' + (sd || '');
+  if (K71_CACHE.has(ck)) return K71_CACHE.get(ck);
+  if (!srvCfg()) throw new Error('A Volán menet-útvonalhoz KT szerver token szükséges (⚙)');
+  const u = srvUrl() + '/api/volan/trip?trip=' + encodeURIComponent(tripId) + (sd ? '&date=' + encodeURIComponent(sd) : '');
+  const r = await fetchJsonTimeout(u, { 'X-KT-Token': srvTok() }, 14000);
+  if (!r || r.status !== 'OK') throw new Error('Volán menet lekérése sikertelen');
+  K71_CACHE.set(ck, r);
+  return r;
+}
+
+async function openVolanStopWindow(info) {
+  const winId = 'volan:' + foldHu(info.name || '') + ':' + info.lat.toFixed(4) + ',' + info.lon.toFixed(4);
+  if (ktWin.has(winId)) {
+    ktWin.focus(ktWin.get(winId).el);
+    return;
+  }
+  const st = {
+    stopId: null,
+    stopName: info.name || 'Volán megálló',
+    mode: 'live',     // 'live' (3h) | 'day' (egész nap)
+    lineFilter: '',
+    list: null,
+    selectedTrip: null, // { depRow, tripJson }
+    loading: true,
+    err: '',
+    closed: false
+  };
+
+  const rec = ktWin.open(winId, {
+    className: 'kt-fw-volan',
+    ariaLabel: st.stopName + ' Volán indulások',
+    onClose: () => {
+      st.closed = true;
+      ktVolanTrip.clear(winId);
+    }
+  });
+
+  const eff = loadMapStyle();
+  const swCol = info.isPu ? eff.volan.color : eff.volan_mh.color;
+
+  rec.el.innerHTML =
+    '<div class="kt-fw-head">' +
+      '<span class="pill-swatch solid" style="background:' + esc(swCol) + '"></span>' +
+      '<span class="kt-fw-title" title="' + esc(st.stopName) + '">' + esc(st.stopName) + '</span>' +
+      '<span class="kt-fw-kind vol">' + (info.isPu ? 'Volán pu.' : 'Volán') + '</span>' +
+      '<button class="kt-fw-icbtn js-ref" type="button" title="Frissítés" aria-label="Frissítés">↻</button>' +
+      '<button class="kt-fw-icbtn js-cls" type="button" title="Bezárás" aria-label="Bezárás">×</button>' +
+    '</div>' +
+    '<div class="kt-vol-plbar js-plbar" hidden></div>' +
+    '<div class="kt-fw-bar">' +
+      '<div class="kt-seg" role="tablist">' +
+        '<button type="button" class="js-m-live on">Közelgő (3 óra)</button>' +
+        '<button type="button" class="js-m-day">Egész nap</button>' +
+      '</div>' +
+      '<button type="button" class="ks-btn muted js-clr-trip" hidden style="height:26px;padding:0 7px;font-size:11px;">✕ Útvonal</button>' +
+    '</div>' +
+    '<div class="kt-fw-chips js-lines" hidden></div>' +
+    '<div class="kt-fw-body js-body"><div class="kt-dep-msg">Volán megálló azonosítása…</div></div>' +
+    '<div class="kt-fw-foot"><span class="js-src">Volán GTFS menetrend</span><span class="js-upd"></span></div>';
+
+  ktWin.bindHead(winId, rec.el.querySelector('.kt-fw-head'));
+  const plBar = rec.el.querySelector('.js-plbar');
+  const linesBox = rec.el.querySelector('.js-lines');
+  const bodyBox = rec.el.querySelector('.js-body');
+  const srcEl = rec.el.querySelector('.js-src');
+  const updEl = rec.el.querySelector('.js-upd');
+  const btnLive = rec.el.querySelector('.js-m-live');
+  const btnDay = rec.el.querySelector('.js-m-day');
+  const btnClrTrip = rec.el.querySelector('.js-clr-trip');
+
+  rec.el.querySelector('.js-cls').addEventListener('click', () => ktWin.close(winId));
+  rec.el.querySelector('.js-ref').addEventListener('click', () => loadVolanDeps(true));
+  btnLive.addEventListener('click', () => {
+    st.mode = 'live'; st.selectedTrip = null;
+    btnLive.classList.add('on'); btnDay.classList.remove('on');
+    renderBody();
+  });
+  btnDay.addEventListener('click', () => {
+    st.mode = 'day'; st.selectedTrip = null;
+    btnDay.classList.add('on'); btnLive.classList.remove('on');
+    renderBody();
+  });
+  btnClrTrip.addEventListener('click', () => {
+    st.selectedTrip = null;
+    btnClrTrip.hidden = true;
+    ktVolanTrip.clear(winId);
+    renderBody();
+  });
+
+  // Ported from KT k71PlHtml: kocsiállás -> viszonylatok összefoglaló
+  function renderPlBar(list) {
+    if (!list || !list.length) { plBar.hidden = true; return; }
+    const M = new Map();
+    list.forEach(x => {
+      const p = k71CleanPlat(x[5]);
+      if (!p) return;
+      if (!M.has(p)) M.set(p, new Set());
+      M.get(p).add(String(x[1] || '?'));
+    });
+    if (!M.size) { plBar.hidden = true; return; }
+    const keys = [...M.keys()].sort(natSortHu);
+    plBar.innerHTML = keys.map(p =>
+      '<span class="kt-vol-pg" title="Kocsiállás ' + esc(p) + '"><b>k.' + esc(p) + '</b>' +
+      [...M.get(p)].sort(natSortHu).map(ln => '<span style="color:#fcd34d;font-weight:700">' + esc(ln) + '</span>').join(' ') +
+      '</span>'
+    ).join('');
+    plBar.hidden = false;
+  }
+
+  function renderLines(list) {
+    if (!list || !list.length) { linesBox.hidden = true; return; }
+    const lns = [...new Set(list.map(x => String(x[1] || '?')))].sort(natSortHu);
+    if (lns.length <= 1) { linesBox.hidden = true; return; }
+    linesBox.hidden = false;
+    let html = '<button type="button" class="kt-lchip all' + (!st.lineFilter ? ' on' : '') + '" data-ln="">Mind</button>';
+    lns.forEach(ln => {
+      const on = st.lineFilter === ln ? ' on' : '';
+      html += '<button type="button" class="kt-lchip' + on + '" data-ln="' + esc(ln) + '" style="background:' + KT_VEH_COLORS.kt_volan.fill + ';color:#06101e">' + esc(ln) + '</button>';
+    });
+    linesBox.innerHTML = html;
+    linesBox.querySelectorAll('button[data-ln]').forEach(b => {
+      b.addEventListener('click', () => {
+        st.lineFilter = b.dataset.ln || '';
+        st.selectedTrip = null;
+        renderBody();
+      });
+    });
+  }
+
+  function renderTripDetail() {
+    const sel = st.selectedTrip;
+    if (!sel) return;
+    const j = sel.tripJson, tr = (j && j.trip) || {}, stops = (j && j.stops) || [];
+    const ln = tr.ln || sel.depRow[1] || '?';
+    const dest = tr.dest || sel.depRow[2] || '';
+    let html = '<div class="kt-trip-head">' +
+      '<div style="display:flex;align-items:center;gap:6px;min-width:0;">' +
+        renderLineBadgeHtml(ln, 'BUS', true) +
+        '<span style="font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + esc(dest) + '</span>' +
+      '</div>' +
+      '<button type="button" class="ks-btn muted js-back" style="height:26px;padding:0 8px;font-size:11px;">← Indulások</button>' +
+    '</div>';
+    if (!stops.length) {
+      html += '<div class="kt-dep-msg">Nincs megállósor ehhez a menethez.</div>';
+    } else {
+      html += stops.map((q, i) => {
+        const isFirst = i === 0, isLast = i === stops.length - 1;
+        const t = isLast ? (q[6] || q[7]) : (q[7] || q[6]);
+        const pl = k71CleanPlat(q[5]);
+        const isCur = (q[1] === st.stopId || q[0] === st.stopId);
+        return '<div class="kt-trip-stop' + (isCur ? ' cur' : '') + (isFirst || isLast ? ' end' : '') + '">' +
+          '<span class="kt-trip-dot"></span>' +
+          '<span class="kt-dep-tm">' + fmtClockSec(t) + '</span>' +
+          '<span class="kt-dep-hs" title="' + esc(q[2] || '') + '">' + esc(q[2] || '') + '</span>' +
+          (pl ? '<span class="kt-dep-pl">k.' + esc(pl) + '</span>' : '') +
+        '</div>';
+      }).join('');
+    }
+    bodyBox.innerHTML = html;
+    const backBtn = bodyBox.querySelector('.js-back');
+    if (backBtn) backBtn.addEventListener('click', () => { st.selectedTrip = null; renderBody(); });
+  }
+
+  function renderBody() {
+    if (st.closed) return;
+    if (st.selectedTrip) { renderTripDetail(); return; }
+    if (st.loading && !st.list) {
+      bodyBox.innerHTML = '<div class="kt-dep-msg">Volán indulások betöltése…</div>';
+      return;
+    }
+    if (st.err && !st.list) {
+      bodyBox.innerHTML = '<div class="kt-dep-msg err">' + esc(st.err) + '</div>';
+      return;
+    }
+    const all = st.list || [];
+    renderPlBar(all);
+    renderLines(all);
+    const now = Date.now() / 1000;
+    let rows = st.mode === 'live'
+      ? all.filter(x => x[0] >= now - 60 && x[0] <= now + 10800)
+      : all;
+    if (st.lineFilter) rows = rows.filter(x => String(x[1] || '?') === st.lineFilter);
+    if (!rows.length) {
+      bodyBox.innerHTML = '<div class="kt-dep-msg">' + (st.mode === 'live' ? 'Nincs Volán indulás a következő 3 órában (próbáld az Egész nap nézetet).' : 'Nincs menetrendi indulás.') + '</div>';
+      return;
+    }
+    let firstFutureIdx = -1;
+    bodyBox.innerHTML = rows.map((x, i) => {
+      const past = x[0] < now - 60;
+      if (!past && firstFutureIdx < 0) firstFutureIdx = i;
+      const pl = k71CleanPlat(x[5]);
+      const cd = (!past && x[0] - now < 10800) ? ('<span class="kt-dep-cd">' + fmtCountdownSec(x[0]) + '</span>') : '';
+      return '<div class="kt-dep-row clickable' + (past ? ' past' : '') + '" data-idx="' + i + '" title="Kattintás: menet megállói és útvonala a térképen">' +
+        renderLineBadgeHtml(String(x[1] || '?'), 'BUS', true) +
+        (pl ? '<span class="kt-dep-pl">k.' + esc(pl) + '</span>' : '') +
+        '<span class="kt-dep-hs" title="' + esc(x[2] || '') + '">' + esc(x[2] || '–') + '</span>' +
+        '<span class="kt-dep-tm">' + fmtClockSec(x[0]) + '</span>' +
+        cd +
+      '</div>';
+    }).join('');
+    bodyBox.querySelectorAll('.kt-dep-row.clickable').forEach(rowEl => {
+      rowEl.addEventListener('click', async () => {
+        const x = rows[Number(rowEl.dataset.idx)];
+        if (!x) return;
+        // If live vehicle exists for this trip, open busz ablak
+        const liveMatch = x[3] && allLiveFeatures.find(f => f.properties.tripId === x[3]);
+        if (liveMatch) { renderBuszAblak(liveMatch, true); return; }
+        bodyBox.innerHTML = '<div class="kt-dep-msg">Menet útvonalának betöltése…</div>';
+        try {
+          const tripJson = await k71Trip(x[3], x[6] || '');
+          if (st.closed) return;
+          st.selectedTrip = { depRow: x, tripJson };
+          btnClrTrip.hidden = false;
+          ktVolanTrip.show(winId, tripJson);
+          renderBody();
+        } catch (e) {
+          if (st.closed) return;
+          bodyBox.innerHTML = '<div class="kt-dep-msg err">' + esc((e && e.message) || 'Menet betöltése sikertelen') + '</div>';
+        }
+      });
+    });
+    if (st.mode === 'day' && firstFutureIdx > 0) {
+      const target = bodyBox.querySelector('.kt-dep-row[data-idx="' + firstFutureIdx + '"]');
+      if (target) setTimeout(() => { try { target.scrollIntoView({ block: 'start' }); } catch (_) {} }, 20);
+    }
+  }
+
+  async function loadVolanDeps(force) {
+    if (st.closed || !st.stopId) return;
+    st.loading = true; st.err = '';
+    renderBody();
+    try {
+      const d = await k69Load(st.stopId, force);
+      st.list = d.list || [];
+      srcEl.textContent = '/api/volan/departures · ' + (d.date || k77Ymd());
+      updEl.textContent = st.list.length + ' indulás';
+    } catch (e) {
+      st.err = (e && e.message) || 'Volán indulások lekérése sikertelen';
+    } finally {
+      st.loading = false;
+      renderBody();
+    }
+  }
+
+  // Resolve Volán stop_id via /api/volan/map (fallback /api/volan/stops)
+  try {
+    if (!srvCfg()) throw new Error('A Volán indulásokhoz KT szerver token szükséges (⚙)');
+    const dLon = 0.004, dLat = 0.003;
+    const bb = (info.lon - dLon).toFixed(5) + ',' + (info.lat - dLat).toFixed(5) + ',' + (info.lon + dLon).toFixed(5) + ',' + (info.lat + dLat).toFixed(5);
+    const m = await fetchJsonTimeout(srvUrl() + '/api/volan/map?what=both&limit=120&bbox=' + bb, { 'X-KT-Token': srvTok() }, 12000);
+    if (st.closed) return;
+    const nf = foldHu(info.name || '');
+    const cands = [];
+    if (m && m.status === 'OK') {
+      [].concat(m.terms || [], m.stops || []).forEach(x => {
+        if (!x || !x[0]) return;
+        cands.push({ id: String(x[0]), name: String(x[1] || ''), lat: +x[2], lon: +x[3], sameName: foldHu(x[1] || '') === nf, d: distM(info.lat, info.lon, +x[2], +x[3]) });
+      });
+    }
+    cands.sort((a, b) => (b.sameName - a.sameName) || (a.d - b.d));
+    if (!cands.length) {
+      const s2 = await fetchJsonTimeout(srvUrl() + '/api/volan/stops?limit=100&bbox=' + bb, { 'X-KT-Token': srvTok() }, 12000);
+      if (s2 && s2.status === 'OK' && Array.isArray(s2.list)) {
+        s2.list.forEach(x => {
+          cands.push({ id: String(x.parent || x.id), name: String(x.name || ''), lat: +x.lat, lon: +x.lon, sameName: foldHu(x.name || '') === nf, d: distM(info.lat, info.lon, +x.lat, +x.lon) });
+        });
+        cands.sort((a, b) => (b.sameName - a.sameName) || (a.d - b.d));
+      }
+    }
+    if (!cands.length) {
+      st.loading = false;
+      st.err = 'Nem található Volán megálló-azonosító ezen a ponton.';
+      renderBody();
+      return;
+    }
+    st.stopId = cands[0].id;
+    await loadVolanDeps(true);
+  } catch (e) {
+    if (st.closed) return;
+    st.loading = false;
+    st.err = (e && e.message) || 'Volán megálló azonosítása sikertelen';
+    renderBody();
+  }
+}
+
 })();
 </script>
 </body>
