@@ -5,7 +5,7 @@ import json
 import re
 from pathlib import Path
 
-VERSION = 'KT 3D v0.1.2'
+VERSION = 'KT 3D v0.1.3'
 VD = Path(__file__).resolve().parent
 ROOT = VD.parent.parent
 REL = ROOT / 'release'
@@ -13,6 +13,7 @@ TEMPLATE = VD / 'kt3d_template.html'
 MAV_JSON = VD / 'mav_stations.json'
 MAVBUSZ_JSON = VD / 'mavbusz_stops.json'
 VOLAN_PU_JSON = VD / 'volan_pu_names.json'
+BKK_JSON = VD / 'bkk_stops.json'
 OUT_NAME = 'kt-3d-teszt.html'
 
 
@@ -53,20 +54,31 @@ def load_volan_pu_compact():
     return json.dumps(arr, ensure_ascii=False, separators=(',', ':'))
 
 
+def load_bkk_compact():
+    raw = BKK_JSON.read_text(encoding='utf-8').strip()
+    obj = json.loads(raw)
+    for k in ('busz', 'vill', 'troli', 'metro', 'hev'):
+        assert isinstance(obj.get(k), list) and len(obj[k]) >= 40, f'Unexpected bkk[{k}] count'
+    return json.dumps(obj, ensure_ascii=False, separators=(',', ':'))
+
+
 def build_bytes():
     tpl = TEMPLATE.read_text(encoding='utf-8')
     mav = load_mav_compact()
     mavbusz = load_mavbusz_compact()
     volan_pu = load_volan_pu_compact()
+    bkk = load_bkk_compact()
     assert tpl.count('__KT3D_VER__') >= 2, 'Missing __KT3D_VER__ placeholders'
     assert tpl.count('__KT3D_MAV_DATA__') == 1, 'Missing __KT3D_MAV_DATA__ placeholder'
     assert tpl.count('__KT3D_MAVBUSZ_DATA__') == 1, 'Missing __KT3D_MAVBUSZ_DATA__ placeholder'
     assert tpl.count('__KT3D_VOLAN_PU_NAMES__') == 1, 'Missing __KT3D_VOLAN_PU_NAMES__ placeholder'
+    assert tpl.count('__KT3D_BKK_DATA__') == 1, 'Missing __KT3D_BKK_DATA__ placeholder'
     html = (
         tpl.replace('__KT3D_VER__', VERSION)
         .replace('__KT3D_MAV_DATA__', mav)
         .replace('__KT3D_MAVBUSZ_DATA__', mavbusz)
         .replace('__KT3D_VOLAN_PU_NAMES__', volan_pu)
+        .replace('__KT3D_BKK_DATA__', bkk)
     )
     return html.encode('utf-8')
 

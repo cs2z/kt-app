@@ -12,11 +12,11 @@
 <style>
   :root {
     --bg: #050b18;
-    --glass: rgba(8, 16, 32, 0.76);
-    --glass-strong: rgba(10, 20, 40, 0.90);
+    --glass: rgba(8, 16, 32, 0.78);
+    --glass-strong: rgba(10, 20, 40, 0.92);
     --glass-hover: rgba(24, 42, 74, 0.88);
     --border: rgba(125, 211, 252, 0.26);
-    --border-active: rgba(56, 189, 248, 0.72);
+    --border-active: rgba(56, 189, 248, 0.75);
     --accent: #38bdf8;
     --accent-glow: rgba(56, 189, 248, 0.38);
     --text: #f1f5f9;
@@ -41,17 +41,17 @@
     display: none !important;
   }
 
-  /* === Top-left: Version badge + Layer pills === */
+  /* === Top-left: Version badge + Layer pills + Fleet filter bar === */
   #hudTopLeft {
     position: fixed;
     top: max(12px, env(safe-area-inset-top));
     left: max(12px, env(safe-area-inset-left));
-    right: 72px;
+    right: 70px;
     z-index: 20;
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 8px;
+    gap: 6px;
     pointer-events: none;
   }
   #verBadge {
@@ -59,7 +59,7 @@
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    padding: 7px 13px;
+    padding: 6px 12px;
     border-radius: 999px;
     background: var(--glass-strong);
     border: 1px solid var(--border);
@@ -78,14 +78,14 @@
     flex: 0 0 auto;
   }
 
-  #layerPills {
+  .hud-bar {
     pointer-events: auto;
     display: inline-flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 5px;
+    gap: 4px;
     padding: 4px;
-    border-radius: 18px;
+    border-radius: 16px;
     background: var(--glass);
     border: 1px solid var(--border);
     box-shadow: var(--shadow);
@@ -93,37 +93,56 @@
     -webkit-backdrop-filter: blur(14px) saturate(150%);
     max-width: 100%;
   }
+  .hud-bar.hidden, .pill-btn.hidden { display: none !important; }
+
   .pill-btn {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    height: 30px;
-    padding: 0 10px;
+    gap: 5px;
+    height: 27px;
+    padding: 0 8.5px;
     border-radius: 999px;
     border: 1px solid transparent;
     background: rgba(15, 23, 42, 0.55);
     color: var(--muted);
-    font: 700 11.5px/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font: 700 11px/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     cursor: pointer;
     white-space: nowrap;
-    transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease, transform 0.12s ease, box-shadow 0.16s ease;
+    transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease, transform 0.12s ease, box-shadow 0.16s ease, opacity 0.16s ease;
   }
   .pill-btn:active { transform: scale(0.95); }
   .pill-btn.on {
     background: rgba(14, 165, 233, 0.22);
     border-color: var(--border-active);
     color: #f8fafc;
-    box-shadow: 0 0 14px rgba(56, 189, 248, 0.22);
+    box-shadow: 0 0 12px rgba(56, 189, 248, 0.2);
+  }
+  .pill-btn.dim { opacity: 0.48; }
+  .pill-btn.online-on {
+    background: rgba(34, 211, 238, 0.26);
+    border-color: #22d3ee;
+    color: #ecfeff;
+    box-shadow: 0 0 14px rgba(34, 211, 238, 0.32);
+  }
+  .pill-btn.mine-chip {
+    background: rgba(34, 211, 238, 0.18);
+    border-color: rgba(103, 232, 249, 0.72);
+    color: #cffafe;
+    font-family: ui-monospace, Menlo, Consolas, monospace;
   }
   .pill-swatch {
-    width: 10px; height: 10px;
+    width: 9px; height: 9px;
     border-radius: 50%;
     flex: 0 0 auto;
     box-sizing: border-box;
   }
   .pill-swatch.mav-ring {
-    border: 2.5px solid #ff3d3d;
+    border: 2.2px solid #ff3d3d;
     background: #ffffff;
+  }
+  .pill-swatch.va-ring {
+    border: 2px solid #ffffff;
+    box-shadow: 0 0 0 1px rgba(6, 12, 26, 0.85);
   }
   .pill-swatch.solid {
     border: 1.5px solid rgba(11, 22, 34, 0.9);
@@ -133,7 +152,7 @@
     box-shadow: 0 0 8px #38bdf8;
   }
   .pill-cnt {
-    font: 700 10.5px/1 ui-monospace, Menlo, Consolas, monospace;
+    font: 700 10px/1 ui-monospace, Menlo, Consolas, monospace;
     color: #bae6fd;
     opacity: 0.92;
   }
@@ -185,6 +204,12 @@
     color: #e0f2fe;
     box-shadow: 0 0 14px var(--accent-glow);
   }
+  .ctrl-btn.nav-on {
+    background: rgba(16, 185, 129, 0.28);
+    border-color: #34d399;
+    color: #d1fae5;
+    box-shadow: 0 0 16px rgba(52, 211, 153, 0.45);
+  }
   .ctrl-btn .ic {
     font-size: 16px;
     line-height: 1;
@@ -197,33 +222,170 @@
     color: #bae6fd;
     letter-spacing: 0.02em;
   }
-  .ctrl-btn:not(.on) .sub { color: var(--muted); }
+  .ctrl-btn.nav-on .sub { color: #6ee7b7; }
+  .ctrl-btn:not(.on):not(.nav-on) .sub { color: var(--muted); }
   #compassNeedle {
     width: 22px; height: 22px;
     display: block;
     transition: transform 0.08s linear;
   }
 
-  /* === Bottom-left: Minimal camera telemetry pill === */
-  #camHud {
+  /* === Bottom-left: Camera telemetry + GPS nav status === */
+  #hudBottomLeft {
     position: fixed;
     left: max(12px, env(safe-area-inset-left));
     bottom: max(12px, env(safe-area-inset-bottom));
     z-index: 15;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    pointer-events: none;
+  }
+  #camHud, #navBanner {
     padding: 6px 11px;
     border-radius: 999px;
     background: var(--glass);
-    border: 1px solid rgba(125, 211, 252, 0.2);
+    border: 1px solid rgba(125, 211, 252, 0.22);
     box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
     font: 700 11px/1 ui-monospace, Menlo, Consolas, monospace;
     color: #cbd5e1;
     letter-spacing: 0.03em;
-    pointer-events: none;
+  }
+  #navBanner {
+    display: none;
+    border-color: rgba(52, 211, 153, 0.65);
+    color: #a7f3d0;
+    background: rgba(6, 32, 28, 0.86);
+  }
+  #navBanner.show { display: inline-flex; align-items: center; gap: 6px; }
+  #navBanner.err {
+    border-color: rgba(248, 113, 113, 0.7);
+    color: #fecaca;
+    background: rgba(48, 12, 16, 0.88);
   }
 
-  /* === Tap popup (glassy) === */
+  /* === Task 3: Compact 3D Busz ablak === */
+  #buszAblak {
+    position: fixed;
+    left: 50%;
+    bottom: max(16px, env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    z-index: 25;
+    min-width: 268px;
+    max-width: min(370px, calc(100vw - 24px));
+    padding: 12px 14px;
+    border-radius: 18px;
+    background: var(--glass-strong);
+    border: 1px solid var(--border-active);
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65), 0 0 22px rgba(56, 189, 248, 0.22);
+    backdrop-filter: blur(16px) saturate(165%);
+    -webkit-backdrop-filter: blur(16px) saturate(165%);
+    display: none;
+    flex-direction: column;
+    gap: 8px;
+  }
+  #buszAblak.open { display: flex; }
+  .ba-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .ba-route {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 34px;
+    padding: 3px 9px;
+    border-radius: 9px;
+    font: 800 14px/1.2 ui-monospace, Menlo, Consolas, monospace;
+    color: #06101e;
+    flex: 0 0 auto;
+  }
+  .ba-plate {
+    font: 800 15px/1.2 ui-monospace, Menlo, Consolas, monospace;
+    color: #f8fafc;
+    letter-spacing: 0.04em;
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ba-mine {
+    padding: 2px 6px;
+    border-radius: 6px;
+    background: rgba(34, 211, 238, 0.24);
+    border: 1px solid #22d3ee;
+    color: #a5f3fc;
+    font: 800 10px/1.2 ui-monospace, Menlo, Consolas, monospace;
+    flex: 0 0 auto;
+  }
+  .ba-close {
+    width: 28px; height: 28px;
+    border-radius: 999px;
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    background: rgba(15, 23, 42, 0.55);
+    color: #cbd5e1;
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .ba-close:hover { color: #ffffff; background: rgba(30, 41, 59, 0.85); }
+  .ba-dest {
+    font: 600 13px/1.3 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: #e2e8f0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ba-dest:empty { display: none; }
+  .ba-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .ba-delay {
+    font: 800 12px/1.2 ui-monospace, Menlo, Consolas, monospace;
+    padding: 4px 8px;
+    border-radius: 8px;
+    background: rgba(15, 23, 42, 0.7);
+    border: 1px solid rgba(148, 163, 184, 0.25);
+  }
+  .ba-delay:empty { display: none; }
+  .ba-delay.late { color: #fca5a5; border-color: rgba(248, 113, 113, 0.55); background: rgba(127, 29, 29, 0.35); }
+  .ba-delay.warn { color: #fde68a; border-color: rgba(251, 191, 36, 0.55); background: rgba(120, 53, 15, 0.35); }
+  .ba-delay.ok   { color: #6ee7b7; border-color: rgba(52, 211, 153, 0.5);  background: rgba(6, 78, 59, 0.35); }
+  .ba-delay.early{ color: #7dd3fc; border-color: rgba(56, 189, 248, 0.5);  background: rgba(12, 74, 110, 0.35); }
+  .ba-follow {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 32px;
+    padding: 0 12px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: rgba(15, 23, 42, 0.65);
+    color: #e2e8f0;
+    font: 700 12px/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .ba-follow.on {
+    background: rgba(14, 165, 233, 0.28);
+    border-color: #38bdf8;
+    color: #e0f2fe;
+    box-shadow: 0 0 14px rgba(56, 189, 248, 0.35);
+  }
+
+  /* === Stop tap popup (name only, glassy) === */
   .maplibregl-popup.kt3d-pop .maplibregl-popup-content {
     background: var(--glass-strong);
     color: #f8fafc;
@@ -256,18 +418,6 @@
     gap: 8px;
     white-space: nowrap;
   }
-  .kt3d-veh-route {
-    display: inline-block;
-    padding: 2px 7px;
-    border-radius: 7px;
-    font: 800 12.5px/1.2 ui-monospace, Menlo, Consolas, monospace;
-    color: #06101e;
-  }
-  .kt3d-veh-plate {
-    font: 800 13.5px/1.2 ui-monospace, Menlo, Consolas, monospace;
-    color: #f8fafc;
-    letter-spacing: 0.03em;
-  }
 
   /* === Loading veil === */
   #bootStatus {
@@ -288,11 +438,12 @@
   }
   #bootStatus.done { opacity: 0; pointer-events: none; }
 
-  @media (max-width: 480px) {
-    #hudTopLeft { gap: 6px; right: 64px; }
-    #verBadge { padding: 6px 10px; font-size: 11.5px; }
-    .pill-btn { height: 28px; padding: 0 8px; font-size: 11px; gap: 5px; }
+  @media (max-width: 540px) {
+    #hudTopLeft { gap: 5px; right: 60px; }
+    #verBadge { padding: 5px 10px; font-size: 11px; }
+    .pill-btn { height: 25px; padding: 0 7px; font-size: 10.5px; gap: 4px; }
     .ctrl-btn { width: 40px; min-height: 38px; }
+    #buszAblak { bottom: max(46px, calc(env(safe-area-inset-bottom) + 38px)); min-width: 248px; }
   }
 </style>
 </head>
@@ -301,30 +452,45 @@
 
 <div id="hudTopLeft">
   <div id="verBadge"><span class="ver-dot"></span><span>__KT3D_VER__</span></div>
-  <div id="layerPills" role="group" aria-label="Térképrétegek">
-    <button id="btnPu" class="pill-btn on" type="button" aria-pressed="true" title="MÁV Pályaudvarok (Pu)">
-      <span id="swPu" class="pill-swatch mav-ring"></span><span>MÁV Pu</span>
-    </button>
-    <button id="btnMh" class="pill-btn on" type="button" aria-pressed="true" title="MÁV Megállóhelyek (Mh)">
-      <span id="swMh" class="pill-swatch mav-ring"></span><span>MÁV Mh</span>
-    </button>
-    <button id="btnMb" class="pill-btn on" type="button" aria-pressed="true" title="mávBUSZ megállók">
-      <span id="swMb" class="pill-swatch solid" style="background:#ff5cb8"></span><span>mávBUSZ</span>
-    </button>
-    <button id="btnVpu" class="pill-btn on" type="button" aria-pressed="true" title="Volánbusz pályaudvarok">
-      <span id="swVpu" class="pill-swatch solid" style="background:#ff5a00"></span><span>Volán Pu</span>
-    </button>
-    <button id="btnVmh" class="pill-btn on" type="button" aria-pressed="true" title="Volánbusz megállóhelyek">
-      <span id="swVmh" class="pill-swatch solid" style="background:#ffb547"></span><span>Volán Mh</span>
-    </button>
-    <button id="btnLive" class="pill-btn on" type="button" aria-pressed="true" title="Élő járművek (BKK / Volán / MÁV)">
-      <span class="pill-swatch live-dot"></span><span>Élő</span><span id="liveCnt" class="pill-cnt"></span>
-    </button>
+  <div id="layerPills" class="hud-bar" role="group" aria-label="Térképrétegek">
+    <button id="btnPu" class="pill-btn on" type="button" aria-pressed="true"><span id="swPu" class="pill-swatch mav-ring"></span><span>MÁV Pu</span></button>
+    <button id="btnMh" class="pill-btn on" type="button" aria-pressed="true"><span id="swMh" class="pill-swatch mav-ring"></span><span>MÁV Mh</span></button>
+    <button id="btnMb" class="pill-btn on" type="button" aria-pressed="true"><span id="swMb" class="pill-swatch solid" style="background:#ff5cb8"></span><span>mávBUSZ</span></button>
+    <button id="btnVpu" class="pill-btn on" type="button" aria-pressed="true"><span id="swVpu" class="pill-swatch solid" style="background:#ff5a00"></span><span>Volán Pu</span></button>
+    <button id="btnVmh" class="pill-btn on" type="button" aria-pressed="true"><span id="swVmh" class="pill-swatch solid" style="background:#ffb547"></span><span>Volán Mh</span></button>
+    <button id="btnBuszVa" class="pill-btn on" type="button" aria-pressed="true"><span id="swBuszVa" class="pill-swatch va-ring" style="background:#3d8bff"></span><span>Busz VÁ</span></button>
+    <button id="btnBuszMh" class="pill-btn on" type="button" aria-pressed="true"><span id="swBuszMh" class="pill-swatch solid" style="background:#3d8bff"></span><span>Busz Mh</span></button>
+    <button id="btnVillVa" class="pill-btn on" type="button" aria-pressed="true"><span id="swVillVa" class="pill-swatch va-ring" style="background:#ffd800"></span><span>Vill VÁ</span></button>
+    <button id="btnVillMh" class="pill-btn on" type="button" aria-pressed="true"><span id="swVillMh" class="pill-swatch solid" style="background:#ffd800"></span><span>Vill Mh</span></button>
+    <button id="btnTroliVa" class="pill-btn on" type="button" aria-pressed="true"><span id="swTroliVa" class="pill-swatch va-ring" style="background:#ff3b30"></span><span>Troli VÁ</span></button>
+    <button id="btnTroliMh" class="pill-btn on" type="button" aria-pressed="true"><span id="swTroliMh" class="pill-swatch solid" style="background:#ff3b30"></span><span>Troli Mh</span></button>
+    <button id="btnMetroVa" class="pill-btn on" type="button" aria-pressed="true"><span id="swMetroVa" class="pill-swatch va-ring" style="background:#4ea8ff"></span><span>Metró VÁ</span></button>
+    <button id="btnMetroMh" class="pill-btn on" type="button" aria-pressed="true"><span id="swMetroMh" class="pill-swatch solid" style="background:#4ea8ff"></span><span>Metró Mh</span></button>
+    <button id="btnHevVa" class="pill-btn on" type="button" aria-pressed="true"><span id="swHevVa" class="pill-swatch va-ring" style="background:#3ee6a4"></span><span>HÉV VÁ</span></button>
+    <button id="btnHevMh" class="pill-btn on" type="button" aria-pressed="true"><span id="swHevMh" class="pill-swatch solid" style="background:#3ee6a4"></span><span>HÉV Mh</span></button>
+    <button id="btnLive" class="pill-btn on" type="button" aria-pressed="true"><span class="pill-swatch live-dot"></span><span>Élő</span><span id="liveCnt" class="pill-cnt"></span></button>
+  </div>
+  <div id="fleetBar" class="hud-bar" role="group" aria-label="Élő jármű szűrő">
+    <button class="pill-btn on px-chip" type="button" data-px="STZ" aria-pressed="true">STZ</button>
+    <button class="pill-btn on px-chip" type="button" data-px="AAGL" aria-pressed="true">AAGL</button>
+    <button class="pill-btn on px-chip" type="button" data-px="RVY" aria-pressed="true">RVY</button>
+    <button class="pill-btn on px-chip" type="button" data-px="MOS" aria-pressed="true">MOS</button>
+    <button class="pill-btn on px-chip" type="button" data-px="MRZ" aria-pressed="true">MRZ</button>
+    <button id="btnOnline" class="pill-btn online-on" type="button" aria-pressed="true" title="ONLINE: minden élő GPS jármű">ONLINE</button>
+    <button id="btnMineJump" class="pill-btn mine-chip hidden" type="button" title="Ugrás a saját buszomra"></button>
   </div>
 </div>
 
-<div id="hudRight" aria-label="3D kamera és nézet vezérlők">
+<div id="hudRight" aria-label="3D kamera és navigáció vezérlők">
   <div class="ctrl-group">
+    <button id="btnNav" class="ctrl-btn" type="button" aria-pressed="false" title="3D GPS navigációs mód (menetirány-követés)">
+      <span class="ic">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round">
+          <polygon points="12 2 19 21 12 17 5 21 12 2"/>
+        </svg>
+      </span>
+      <span id="navSub" class="sub">NAV</span>
+    </button>
     <button id="btnPitch" class="ctrl-btn on" type="button" title="3D / 2D dőlésszög váltása">
       <span class="ic">3D</span>
       <span id="pitchSub" class="sub">55°</span>
@@ -356,7 +522,25 @@
   </div>
 </div>
 
-<div id="camHud">Z 12.2 · 55° · 0°</div>
+<div id="hudBottomLeft">
+  <div id="camHud">Z 12.2 · 55° · 0°</div>
+  <div id="navBanner"></div>
+</div>
+
+<div id="buszAblak" role="dialog" aria-label="Busz ablak">
+  <div class="ba-head">
+    <span id="baRoute" class="ba-route"></span>
+    <span id="baPlate" class="ba-plate"></span>
+    <span id="baMine" class="ba-mine" style="display:none">★ SAJÁT</span>
+    <button id="baClose" class="ba-close" type="button" aria-label="Bezárás">×</button>
+  </div>
+  <div id="baDest" class="ba-dest"></div>
+  <div class="ba-foot">
+    <span id="baDelay" class="ba-delay"></span>
+    <button id="baFollow" class="ba-follow" type="button" aria-pressed="false">◎ Követés</button>
+  </div>
+</div>
+
 <div id="bootStatus">KT 3D térkép betöltése…</div>
 
 <script src="https://185-208-226-186.sslip.io/maps/lib/pmtiles.js"></script>
@@ -378,10 +562,11 @@ const LIVE_POLL_MS = 20000;
 const MAP_STYLE_KEY = 'kt_map_style_v1';
 const MAP_PROF_KEY  = 'kt_map_profiles_v1';
 
-// Embedded build-time KT datasets (verified against KT releases at build time)
+// Embedded build-time KT datasets
 const MAV_RAW = __KT3D_MAV_DATA__;
 const MAVBUSZ_RAW = __KT3D_MAVBUSZ_DATA__;
 const VOLAN_PU_REF = __KT3D_VOLAN_PU_NAMES__;
+const BKK_RAW = __KT3D_BKK_DATA__;
 
 // === Helpers ===
 function k88mNm(s) {
@@ -410,8 +595,23 @@ function esc(s) {
 function lsGet(k) {
   try { return localStorage.getItem('kt_' + k); } catch (_) { return null; }
 }
+function lsSet(k, v) {
+  try { localStorage.setItem('kt_' + k, v); } catch (_) {}
+}
+function distM(lat1, lon1, lat2, lon2) {
+  const x = (lat2 - lat1) * 111320;
+  const y = (lon2 - lon1) * 111320 * Math.cos(lat1 * Math.PI / 180);
+  return Math.hypot(x, y);
+}
+function calcBearing(lat1, lon1, lat2, lon2) {
+  const r1 = lat1 * Math.PI / 180, r2 = lat2 * Math.PI / 180;
+  const dL = (lon2 - lon1) * Math.PI / 180;
+  const y = Math.sin(dL) * Math.cos(r2);
+  const x = Math.cos(r1) * Math.sin(r2) - Math.sin(r1) * Math.cos(r2) * Math.cos(dL);
+  return ((Math.atan2(y, x) * 180 / Math.PI) + 360) % 360;
+}
 
-// === Task 3 helper: KT K252.isPu (exact match) ===
+// === Volán K252.isPu ===
 const VOLAN_PU_FOLDED = VOLAN_PU_REF.map(foldHu).filter(Boolean);
 const VOLAN_PU_CACHE = new Map();
 function volanIsPu(name) {
@@ -433,13 +633,32 @@ function volanIsPu(name) {
   return r;
 }
 
-// === kt_map_style_v1 (same defaults & storage format as KT) ===
+// === kt_map_style_v1 (exact KT defaults & legacy group mapping) ===
 const STYLE_DEF = {
-  mav_pu:   { size: 6, color: '#ff3d3d', inner: '#ffffff', zoom: 12 },
-  mav_mh:   { size: 4, color: '#ff3d3d', inner: '#ffffff', zoom: 15 },
-  mavbusz:  { size: 4, color: '#ff5cb8', zoom: 15 },
-  volan:    { size: 6, color: '#ff5a00', zoom: 13 },
-  volan_mh: { size: 4, color: '#ffb547', zoom: 15 }
+  mav_pu:   { size: 6,   color: '#ff3d3d', inner: '#ffffff', zoom: 12 },
+  mav_mh:   { size: 4,   color: '#ff3d3d', inner: '#ffffff', zoom: 15 },
+  mavbusz:  { size: 4,   color: '#ff5cb8', zoom: 15 },
+  volan:    { size: 6,   color: '#ff5a00', zoom: 13 },
+  volan_mh: { size: 4,   color: '#ffb547', zoom: 15 },
+  busz_va:  { size: 6,   color: '#3d8bff', zoom: 13 },
+  busz_mh:  { size: 4.5, color: '#3d8bff', zoom: 16 },
+  vill_va:  { size: 6,   color: '#ffd800', zoom: 13 },
+  vill_mh:  { size: 4,   color: '#ffd800', zoom: 15 },
+  troli_va: { size: 6,   color: '#ff3b30', zoom: 13 },
+  troli_mh: { size: 4.5, color: '#ff3b30', zoom: 15 },
+  metro_va: { size: 6,   color: '#4ea8ff', zoom: 12 },
+  metro_mh: { size: 4.5, color: '#4ea8ff', zoom: 15 },
+  hev_va:   { size: 6,   color: '#3ee6a4', zoom: 13 },
+  hev_mh:   { size: 4,   color: '#3ee6a4', zoom: 15 }
+};
+const STYLE_LEGACY = {
+  mav: ['mav_pu', 'mav_mh'],
+  volan: ['volan'],
+  busz: ['busz_va', 'busz_mh'],
+  vill: ['vill_va', 'vill_mh'],
+  troli: ['troli_va', 'troli_mh'],
+  metro: ['metro_va', 'metro_mh'],
+  hev: ['hev_va', 'hev_mh']
 };
 function cleanNum(v, a, b) {
   if (v === null || v === undefined || v === '') return null;
@@ -461,13 +680,15 @@ function loadMapStyle() {
       if ('inner' in dst && typeof src.inner === 'string' && /^#[0-9a-fA-F]{6}$/.test(src.inner)) dst.inner = src.inner.toLowerCase();
       const zm = cleanNum(src.zoom, 6, 18); if (zm !== null) dst.zoom = Math.round(zm);
     };
-    if (c.mav) { applyFrom(c.mav, eff.mav_pu); applyFrom(c.mav, eff.mav_mh); }
+    Object.keys(STYLE_LEGACY).forEach(lg => {
+      if (c[lg]) STYLE_LEGACY[lg].forEach(k => applyFrom(c[lg], eff[k]));
+    });
     Object.keys(STYLE_DEF).forEach(k => { if (c[k]) applyFrom(c[k], eff[k]); });
   } catch (_) {}
   return eff;
 }
 
-// === Task 2: KT custom map profiles (kt_map_profiles_v1, verbatim derivation) ===
+// === KT custom map profiles (kt_map_profiles_v1) ===
 const PROF_CATS = [
   ['bg','Háttér'],['green','Zöldterület'],['urban','Beépített terület'],['water','Víz'],['building','Épületek'],
   ['motorway','Autópálya'],['trunk','Gyorsforgalmi út'],['primary','Főút'],['secondary','Másodrendű út'],
@@ -611,6 +832,23 @@ function profActiveOf(mode) {
   return Object.assign({}, PROF_FACTORY[mode], { colors: profFactoryColors(mode), factory: true, legacy: null });
 }
 
+// === Task 2: Fleet filter state (synced with KT localStorage keys) ===
+function readFleetOff() {
+  try {
+    const a = JSON.parse(lsGet('fleetoff') || '[]');
+    return Array.isArray(a) ? a.map(x => String(x).toUpperCase()) : [];
+  } catch (_) { return []; }
+}
+function readFleetOnline() {
+  const v = lsGet('fleetonline');
+  if (v === '0') return false;
+  if (v === '1') return true;
+  return true; // default ON when unset so all live vehicles show immediately
+}
+function readMyPlate() {
+  return normPlate(lsGet('myplate') || '');
+}
+
 // === App state ===
 const state = {
   theme: 'night',
@@ -619,10 +857,28 @@ const state = {
   showMb: true,
   showVpu: true,
   showVmh: true,
+  showBuszVa: true,
+  showBuszMh: true,
+  showVillVa: true,
+  showVillMh: true,
+  showTroliVa: true,
+  showTroliMh: true,
+  showMetroVa: true,
+  showMetroMh: true,
+  showHevVa: true,
+  showHevMh: true,
   showLive: true,
+  fleetOff: readFleetOff(),
+  fleetOnline: readFleetOnline(),
+  myPlate: readMyPlate(),
   show3dBldg: true,
   lastPitch: 55,
-  activeProfile: null
+  activeProfile: null,
+  selectedVehKey: null,
+  followVehKey: null,
+  navMode: false,
+  navWatchId: null,
+  navLastFix: null
 };
 
 // === MapLibre + PMTiles bootstrap ===
@@ -649,10 +905,21 @@ let activePopup = null;
 let baseStationFilters = {};
 let volanData = null;
 let volanLoading = false;
-let liveFeatures = [];
+let allLiveFeatures = []; // unfiltered normalized vehicles
+let visibleLiveFeatures = []; // filtered by prefix / ONLINE / kt_myplate
 let liveTimer = null;
 let liveFetching = false;
-let liveLastMeta = { source: 'none', count: 0, at: 0, err: '' };
+let liveLastMeta = { source: 'none', total: 0, shown: 0, at: 0, err: '' };
+const delayCache = new Map(); // tripId -> { t, min }
+
+// === BKK mode metadata ===
+const BKK_MODES = [
+  { key: 'busz',  vaKey: 'busz_va',  mhKey: 'busz_mh',  vaState: 'showBuszVa',  mhState: 'showBuszMh',  vaBtn: 'btnBuszVa',  mhBtn: 'btnBuszMh',  vaSw: 'swBuszVa',  mhSw: 'swBuszMh',  vaMinZ: 10, mhMinZ: 14, dayLbl: '#1448a6', nightLbl: '#8cc4ff' },
+  { key: 'vill',  vaKey: 'vill_va',  mhKey: 'vill_mh',  vaState: 'showVillVa',  mhState: 'showVillMh',  vaBtn: 'btnVillVa',  mhBtn: 'btnVillMh',  vaSw: 'swVillVa',  mhSw: 'swVillMh',  vaMinZ: 10, mhMinZ: 13, dayLbl: '#856400', nightLbl: '#ffe866' },
+  { key: 'troli', vaKey: 'troli_va', mhKey: 'troli_mh', vaState: 'showTroliVa', mhState: 'showTroliMh', vaBtn: 'btnTroliVa', mhBtn: 'btnTroliMh', vaSw: 'swTroliVa', mhSw: 'swTroliMh', vaMinZ: 10, mhMinZ: 13, dayLbl: '#9e1912', nightLbl: '#ff8a84' },
+  { key: 'metro', vaKey: 'metro_va', mhKey: 'metro_mh', vaState: 'showMetroVa', mhState: 'showMetroMh', vaBtn: 'btnMetroVa', mhBtn: 'btnMetroMh', vaSw: 'swMetroVa', mhSw: 'swMetroMh', vaMinZ: 9,  mhMinZ: 12, dayLbl: '#15509e', nightLbl: '#93c5fd' },
+  { key: 'hev',   vaKey: 'hev_va',   mhKey: 'hev_mh',   vaState: 'showHevVa',   mhState: 'showHevMh',   vaBtn: 'btnHevVa',   mhBtn: 'btnHevMh',   vaSw: 'swHevVa',   mhSw: 'swHevMh',   vaMinZ: 9,  mhMinZ: 12, dayLbl: '#0c7a52', nightLbl: '#6ee7b7' }
+];
 
 // === GeoJSON builders ===
 function buildMavGeoJson(eff) {
@@ -691,7 +958,22 @@ function buildMavbuszGeoJson() {
   return { type: 'FeatureCollection', features };
 }
 
-// === Task 1: Hide basemap railway station labels/dots covered by KT MÁV layer ===
+function buildBkkModeGeoJson(modeKey) {
+  const arr = BKK_RAW[modeKey] || [];
+  const features = [];
+  for (let i = 0; i < arr.length; i++) {
+    const x = arr[i];
+    if (!x || !Number.isFinite(+x[1]) || !Number.isFinite(+x[2])) continue;
+    features.push({
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates: [+x[2], +x[1]] },
+      properties: { name: String(x[0] || ''), va: x[3] ? 1 : 0 }
+    });
+  }
+  return { type: 'FeatureCollection', features };
+}
+
+// === Hide basemap railway station labels/dots covered by KT MÁV layer ===
 function buildMavHideNames() {
   const set = new Set();
   for (let i = 0; i < MAV_RAW.length; i++) {
@@ -739,7 +1021,7 @@ function applyBasemapStationFilter() {
   });
 }
 
-// === Sky, Light, 3D Buildings & Task 2 Map Profile ===
+// === Atmosphere, 3D Buildings, Map Profile ===
 function applyAtmosphere() {
   const isNight = (state.theme === 'night');
   try {
@@ -821,28 +1103,26 @@ function applyMapProfile() {
   };
 }
 
-// === Task 4: Futuristic pitch-safe vehicle chevron icons ===
+// === Futuristic vehicle chevron icons + GPS nav puck icon ===
 const VEH_CATS = {
   bkk_bus:  { fill: '#38bdf8', rim: '#e0f2fe', glow: '#38bdf8' },
   bkk_tram: { fill: '#ffd800', rim: '#fffbeb', glow: '#facc15' },
   bkk_trol: { fill: '#ff4d4f', rim: '#fee2e2', glow: '#f87171' },
   volan:    { fill: '#ff9f1c', rim: '#ffedd5', glow: '#fb923c' },
-  mav:      { fill: '#3ee6a4', rim: '#d1fae5', glow: '#34d399' }
+  mav:      { fill: '#3ee6a4', rim: '#d1fae5', glow: '#34d399' },
+  mine:     { fill: '#22d3ee', rim: '#ffffff', glow: '#67e8f9' }
 };
 
-function makeVehicleIcon(cat, spec) {
+function makeVehicleIcon(spec) {
   const S = 56;
   const c = document.createElement('canvas');
   c.width = S; c.height = S;
   const ctx = c.getContext('2d');
   ctx.clearRect(0, 0, S, S);
-
   ctx.save();
   ctx.translate(S / 2, S / 2);
-
   ctx.shadowColor = spec.glow;
   ctx.shadowBlur = 10;
-
   ctx.beginPath();
   ctx.moveTo(0, -21);
   ctx.lineTo(15, 16);
@@ -870,25 +1150,58 @@ function makeVehicleIcon(cat, spec) {
   ctx.arc(0, -3, 3.2, 0, Math.PI * 2);
   ctx.fillStyle = '#ffffff';
   ctx.fill();
-
   ctx.restore();
   return ctx.getImageData(0, 0, S, S);
 }
 
-function registerVehicleIcons() {
-  Object.keys(VEH_CATS).forEach(cat => {
-    const id = 'veh-arrow-' + cat;
-    if (map.hasImage(id)) return;
-    map.addImage(id, makeVehicleIcon(cat, VEH_CATS[cat]), { pixelRatio: 2 });
-  });
+function makeNavPuckIcon() {
+  const S = 72;
+  const c = document.createElement('canvas');
+  c.width = S; c.height = S;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, S, S);
+  ctx.save();
+  ctx.translate(S / 2, S / 2);
+  // Forward heading cone
+  const grad = ctx.createRadialGradient(0, 0, 4, 0, -20, 32);
+  grad.addColorStop(0, 'rgba(52, 211, 153, 0.72)');
+  grad.addColorStop(1, 'rgba(52, 211, 153, 0.0)');
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.arc(0, 0, 34, -Math.PI * 0.72, -Math.PI * 0.28);
+  ctx.closePath();
+  ctx.fillStyle = grad;
+  ctx.fill();
+  // Crisp white + emerald navigation dart
+  ctx.shadowColor = '#34d399';
+  ctx.shadowBlur = 10;
+  ctx.beginPath();
+  ctx.moveTo(0, -16);
+  ctx.lineTo(12, 12);
+  ctx.lineTo(0, 6);
+  ctx.lineTo(-12, 12);
+  ctx.closePath();
+  ctx.fillStyle = '#10b981';
+  ctx.fill();
+  ctx.lineWidth = 2.6;
+  ctx.strokeStyle = '#ffffff';
+  ctx.stroke();
+  ctx.restore();
+  return ctx.getImageData(0, 0, S, S);
 }
 
-// === Native 3D layers: MÁV, MÁVBUSZ, Volán Pu/Mh, Live Vehicles ===
-function ensureAllLayers() {
-  const eff = loadMapStyle();
-  const isNight = (state.theme === 'night');
-  const lblHalo = isNight ? 'rgba(6, 12, 26, 0.94)' : 'rgba(255, 255, 255, 0.94)';
+function registerIcons() {
+  Object.keys(VEH_CATS).forEach(cat => {
+    const id = 'veh-arrow-' + cat;
+    if (!map.hasImage(id)) map.addImage(id, makeVehicleIcon(VEH_CATS[cat]), { pixelRatio: 2 });
+  });
+  if (!map.hasImage('own-gps-puck')) {
+    map.addImage('own-gps-puck', makeNavPuckIcon(), { pixelRatio: 2 });
+  }
+}
 
+// === Ensure all native 3D layers ===
+function updateSwatches(eff) {
   const swPu = document.getElementById('swPu');
   const swMh = document.getElementById('swMh');
   const swMb = document.getElementById('swMb');
@@ -899,265 +1212,178 @@ function ensureAllLayers() {
   if (swMb)  { swMb.style.background = eff.mavbusz.color; }
   if (swVpu) { swVpu.style.background = eff.volan.color; }
   if (swVmh) { swVmh.style.background = eff.volan_mh.color; }
+  BKK_MODES.forEach(m => {
+    const a = document.getElementById(m.vaSw);
+    const b = document.getElementById(m.mhSw);
+    if (a) a.style.background = eff[m.vaKey].color;
+    if (b) b.style.background = eff[m.mhKey].color;
+  });
+}
 
-  registerVehicleIcons();
+function ensureAllLayers() {
+  const eff = loadMapStyle();
+  const isNight = (state.theme === 'night');
+  const lblHalo = isNight ? 'rgba(6, 12, 26, 0.94)' : 'rgba(255, 255, 255, 0.94)';
+
+  updateSwatches(eff);
+  registerIcons();
 
   // --- 1. Volán stops ---
   if (!map.getSource('volan-pu')) {
-    map.addSource('volan-pu', {
-      type: 'geojson',
-      data: { type: 'FeatureCollection', features: volanData ? volanData.pu : [] }
-    });
+    map.addSource('volan-pu', { type: 'geojson', data: { type: 'FeatureCollection', features: volanData ? volanData.pu : [] } });
   }
   if (!map.getSource('volan-mh')) {
-    map.addSource('volan-mh', {
-      type: 'geojson',
-      data: { type: 'FeatureCollection', features: volanData ? volanData.mh : [] }
-    });
+    map.addSource('volan-mh', { type: 'geojson', data: { type: 'FeatureCollection', features: volanData ? volanData.mh : [] } });
   }
-
   map.addLayer({
-    id: 'volan-mh-dot',
-    type: 'circle',
-    source: 'volan-mh',
-    minzoom: 13,
-    paint: {
-      'circle-radius': eff.volan_mh.size,
-      'circle-color': eff.volan_mh.color,
-      'circle-stroke-color': '#0b1622',
-      'circle-stroke-width': 1.5,
-      'circle-pitch-alignment': 'viewport'
-    }
+    id: 'volan-mh-dot', type: 'circle', source: 'volan-mh', minzoom: 13,
+    paint: { 'circle-radius': eff.volan_mh.size, 'circle-color': eff.volan_mh.color, 'circle-stroke-color': '#0b1622', 'circle-stroke-width': 1.5, 'circle-pitch-alignment': 'viewport' }
   });
   map.addLayer({
-    id: 'volan-mh-label',
-    type: 'symbol',
-    source: 'volan-mh',
-    minzoom: eff.volan_mh.zoom,
-    layout: {
-      'text-field': ['get', 'name'],
-      'text-font': ['Noto Sans Medium'],
-      'text-size': 11,
-      'text-anchor': 'left',
-      'text-offset': [0.85, 0],
-      'text-padding': 4,
-      'text-max-width': 16
-    },
-    paint: {
-      'text-color': isNight ? '#ffd28a' : '#8a4b00',
-      'text-halo-color': lblHalo,
-      'text-halo-width': 2,
-      'text-halo-blur': 0.4
-    }
+    id: 'volan-mh-label', type: 'symbol', source: 'volan-mh', minzoom: eff.volan_mh.zoom,
+    layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Medium'], 'text-size': 11, 'text-anchor': 'left', 'text-offset': [0.85, 0], 'text-padding': 4, 'text-max-width': 16 },
+    paint: { 'text-color': isNight ? '#ffd28a' : '#8a4b00', 'text-halo-color': lblHalo, 'text-halo-width': 2, 'text-halo-blur': 0.4 }
+  });
+  map.addLayer({
+    id: 'volan-pu-glow', type: 'circle', source: 'volan-pu', minzoom: 8,
+    paint: { 'circle-radius': eff.volan.size * 1.85, 'circle-color': eff.volan.color, 'circle-opacity': isNight ? 0.24 : 0.16, 'circle-blur': 0.65, 'circle-pitch-alignment': 'viewport' }
+  });
+  map.addLayer({
+    id: 'volan-pu-dot', type: 'circle', source: 'volan-pu', minzoom: 8,
+    paint: { 'circle-radius': eff.volan.size, 'circle-color': eff.volan.color, 'circle-stroke-color': '#0b1622', 'circle-stroke-width': 1.8, 'circle-pitch-alignment': 'viewport' }
+  });
+  map.addLayer({
+    id: 'volan-pu-label', type: 'symbol', source: 'volan-pu', minzoom: eff.volan.zoom,
+    layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Bold'], 'text-size': 12.5, 'text-anchor': 'left', 'text-offset': [0.95, 0], 'text-padding': 5, 'text-max-width': 18 },
+    paint: { 'text-color': isNight ? '#ff9d5c' : '#a83600', 'text-halo-color': lblHalo, 'text-halo-width': 2.2, 'text-halo-blur': 0.45 }
   });
 
-  map.addLayer({
-    id: 'volan-pu-glow',
-    type: 'circle',
-    source: 'volan-pu',
-    minzoom: 8,
-    paint: {
-      'circle-radius': eff.volan.size * 1.85,
-      'circle-color': eff.volan.color,
-      'circle-opacity': isNight ? 0.24 : 0.16,
-      'circle-blur': 0.65,
-      'circle-pitch-alignment': 'viewport'
+  // --- 2. BKK stop & terminus layers (busz, vill, troli, metro, hev) ---
+  BKK_MODES.forEach(m => {
+    const srcId = 'bkk-' + m.key;
+    if (!map.getSource(srcId)) {
+      map.addSource(srcId, { type: 'geojson', data: buildBkkModeGeoJson(m.key) });
     }
-  });
-  map.addLayer({
-    id: 'volan-pu-dot',
-    type: 'circle',
-    source: 'volan-pu',
-    minzoom: 8,
-    paint: {
-      'circle-radius': eff.volan.size,
-      'circle-color': eff.volan.color,
-      'circle-stroke-color': '#0b1622',
-      'circle-stroke-width': 1.8,
-      'circle-pitch-alignment': 'viewport'
-    }
-  });
-  map.addLayer({
-    id: 'volan-pu-label',
-    type: 'symbol',
-    source: 'volan-pu',
-    minzoom: eff.volan.zoom,
-    layout: {
-      'text-field': ['get', 'name'],
-      'text-font': ['Noto Sans Bold'],
-      'text-size': 12.5,
-      'text-anchor': 'left',
-      'text-offset': [0.95, 0],
-      'text-padding': 5,
-      'text-max-width': 18
-    },
-    paint: {
-      'text-color': isNight ? '#ff9d5c' : '#a83600',
-      'text-halo-color': lblHalo,
-      'text-halo-width': 2.2,
-      'text-halo-blur': 0.45
-    }
+    const vaSt = eff[m.vaKey];
+    const mhSt = eff[m.mhKey];
+    const lblCol = isNight ? m.nightLbl : m.dayLbl;
+
+    // MH (stops)
+    map.addLayer({
+      id: srcId + '-mh-dot', type: 'circle', source: srcId, filter: ['==', ['get', 'va'], 0], minzoom: m.mhMinZ,
+      paint: {
+        'circle-radius': mhSt.size,
+        'circle-color': mhSt.color,
+        'circle-stroke-color': '#0b1622',
+        'circle-stroke-width': 1.4,
+        'circle-pitch-alignment': 'viewport'
+      }
+    });
+    map.addLayer({
+      id: srcId + '-mh-label', type: 'symbol', source: srcId, filter: ['==', ['get', 'va'], 0], minzoom: mhSt.zoom,
+      layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Medium'], 'text-size': 11, 'text-anchor': 'left', 'text-offset': [0.85, 0], 'text-padding': 4, 'text-max-width': 16 },
+      paint: { 'text-color': lblCol, 'text-halo-color': lblHalo, 'text-halo-width': 2, 'text-halo-blur': 0.4 }
+    });
+
+    // VÁ (termini - distinct glow + crisp white ring)
+    map.addLayer({
+      id: srcId + '-va-glow', type: 'circle', source: srcId, filter: ['==', ['get', 'va'], 1], minzoom: m.vaMinZ,
+      paint: {
+        'circle-radius': vaSt.size * 1.85,
+        'circle-color': vaSt.color,
+        'circle-opacity': isNight ? 0.26 : 0.16,
+        'circle-blur': 0.65,
+        'circle-pitch-alignment': 'viewport'
+      }
+    });
+    map.addLayer({
+      id: srcId + '-va-dot', type: 'circle', source: srcId, filter: ['==', ['get', 'va'], 1], minzoom: m.vaMinZ,
+      paint: {
+        'circle-radius': vaSt.size,
+        'circle-color': vaSt.color,
+        'circle-stroke-color': '#ffffff',
+        'circle-stroke-width': 2,
+        'circle-pitch-alignment': 'viewport'
+      }
+    });
+    map.addLayer({
+      id: srcId + '-va-label', type: 'symbol', source: srcId, filter: ['==', ['get', 'va'], 1], minzoom: vaSt.zoom,
+      layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Bold'], 'text-size': 12.2, 'text-anchor': 'left', 'text-offset': [0.95, 0], 'text-padding': 5, 'text-max-width': 17 },
+      paint: { 'text-color': lblCol, 'text-halo-color': lblHalo, 'text-halo-width': 2.2, 'text-halo-blur': 0.45 }
+    });
   });
 
-  // --- 2. MÁVBUSZ stops (unified pink schema) ---
+  // --- 3. MÁVBUSZ stops (unified pink schema) ---
   if (!map.getSource('mavbusz-stops')) {
-    map.addSource('mavbusz-stops', {
-      type: 'geojson',
-      data: buildMavbuszGeoJson()
-    });
+    map.addSource('mavbusz-stops', { type: 'geojson', data: buildMavbuszGeoJson() });
   }
   map.addLayer({
-    id: 'mavbusz-glow',
-    type: 'circle',
-    source: 'mavbusz-stops',
-    minzoom: 11,
-    paint: {
-      'circle-radius': eff.mavbusz.size * 1.9,
-      'circle-color': eff.mavbusz.color,
-      'circle-opacity': isNight ? 0.26 : 0.16,
-      'circle-blur': 0.65,
-      'circle-pitch-alignment': 'viewport'
-    }
+    id: 'mavbusz-glow', type: 'circle', source: 'mavbusz-stops', minzoom: 11,
+    paint: { 'circle-radius': eff.mavbusz.size * 1.9, 'circle-color': eff.mavbusz.color, 'circle-opacity': isNight ? 0.26 : 0.16, 'circle-blur': 0.65, 'circle-pitch-alignment': 'viewport' }
   });
   map.addLayer({
-    id: 'mavbusz-dot',
-    type: 'circle',
-    source: 'mavbusz-stops',
-    minzoom: 11,
-    paint: {
-      'circle-radius': eff.mavbusz.size,
-      'circle-color': eff.mavbusz.color,
-      'circle-stroke-color': '#0b1622',
-      'circle-stroke-width': 1.6,
-      'circle-pitch-alignment': 'viewport'
-    }
+    id: 'mavbusz-dot', type: 'circle', source: 'mavbusz-stops', minzoom: 11,
+    paint: { 'circle-radius': eff.mavbusz.size, 'circle-color': eff.mavbusz.color, 'circle-stroke-color': '#0b1622', 'circle-stroke-width': 1.6, 'circle-pitch-alignment': 'viewport' }
   });
   map.addLayer({
-    id: 'mavbusz-label',
-    type: 'symbol',
-    source: 'mavbusz-stops',
-    minzoom: eff.mavbusz.zoom,
-    layout: {
-      'text-field': ['get', 'name'],
-      'text-font': ['Noto Sans Bold'],
-      'text-size': 11.5,
-      'text-anchor': 'left',
-      'text-offset': [0.85, 0],
-      'text-padding': 4,
-      'text-max-width': 16
-    },
-    paint: {
-      'text-color': isNight ? '#ff7cc8' : '#c4146e',
-      'text-halo-color': lblHalo,
-      'text-halo-width': 2.2,
-      'text-halo-blur': 0.4
-    }
+    id: 'mavbusz-label', type: 'symbol', source: 'mavbusz-stops', minzoom: eff.mavbusz.zoom,
+    layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Bold'], 'text-size': 11.5, 'text-anchor': 'left', 'text-offset': [0.85, 0], 'text-padding': 4, 'text-max-width': 16 },
+    paint: { 'text-color': isNight ? '#ff7cc8' : '#c4146e', 'text-halo-color': lblHalo, 'text-halo-width': 2.2, 'text-halo-blur': 0.4 }
   });
 
-  // --- 3. MÁV railway stations (Pu / Mh) ---
+  // --- 4. MÁV railway stations (Pu / Mh) ---
   if (!map.getSource('mav-stations')) {
-    map.addSource('mav-stations', {
-      type: 'geojson',
-      data: buildMavGeoJson(eff)
-    });
+    map.addSource('mav-stations', { type: 'geojson', data: buildMavGeoJson(eff) });
   }
   const mavLblColor = isNight ? '#f8fafc' : '#111827';
   const addMavRingSet = (idPrefix, filter, minzoom, maxzoom, sz) => {
     const base = { source: 'mav-stations', filter: filter, minzoom: minzoom };
     if (maxzoom !== undefined) base.maxzoom = maxzoom;
     map.addLayer(Object.assign({
-      id: idPrefix + '-glow',
-      type: 'circle',
-      paint: {
-        'circle-radius': sz * 1.9,
-        'circle-color': ['get', 'color'],
-        'circle-opacity': isNight ? 0.24 : 0.14,
-        'circle-blur': 0.65,
-        'circle-pitch-alignment': 'viewport'
-      }
+      id: idPrefix + '-glow', type: 'circle',
+      paint: { 'circle-radius': sz * 1.9, 'circle-color': ['get', 'color'], 'circle-opacity': isNight ? 0.24 : 0.14, 'circle-blur': 0.65, 'circle-pitch-alignment': 'viewport' }
     }, base));
     map.addLayer(Object.assign({
-      id: idPrefix + '-outer',
-      type: 'circle',
-      paint: {
-        'circle-radius': sz,
-        'circle-color': ['get', 'color'],
-        'circle-stroke-color': isNight ? 'rgba(6,12,26,0.9)' : 'rgba(255,255,255,0.9)',
-        'circle-stroke-width': 1.2,
-        'circle-pitch-alignment': 'viewport'
-      }
+      id: idPrefix + '-outer', type: 'circle',
+      paint: { 'circle-radius': sz, 'circle-color': ['get', 'color'], 'circle-stroke-color': isNight ? 'rgba(6,12,26,0.9)' : 'rgba(255,255,255,0.9)', 'circle-stroke-width': 1.2, 'circle-pitch-alignment': 'viewport' }
     }, base));
     map.addLayer(Object.assign({
-      id: idPrefix + '-inner',
-      type: 'circle',
-      paint: {
-        'circle-radius': sz * 0.5,
-        'circle-color': ['get', 'inner'],
-        'circle-pitch-alignment': 'viewport'
-      }
+      id: idPrefix + '-inner', type: 'circle',
+      paint: { 'circle-radius': sz * 0.5, 'circle-color': ['get', 'inner'], 'circle-pitch-alignment': 'viewport' }
     }, base));
   };
-
   addMavRingSet('mav-mh-low',  ['all', ['==', ['get', 'pu'], 0], ['==', ['get', 'tier'], 1]], 10, 12, eff.mav_mh.size);
   addMavRingSet('mav-mh-high', ['==', ['get', 'pu'], 0], 12, undefined, eff.mav_mh.size);
   addMavRingSet('mav-pu',      ['==', ['get', 'pu'], 1], 7,  undefined, eff.mav_pu.size);
-
   map.addLayer({
-    id: 'mav-mh-label',
-    type: 'symbol',
-    source: 'mav-stations',
-    filter: ['==', ['get', 'pu'], 0],
-    minzoom: eff.mav_mh.zoom,
-    layout: {
-      'text-field': ['get', 'name'],
-      'text-font': ['Noto Sans Medium'],
-      'text-size': 11.5,
-      'text-anchor': 'left',
-      'text-offset': [0.85, 0],
-      'text-padding': 4,
-      'text-max-width': 16
-    },
-    paint: {
-      'text-color': mavLblColor,
-      'text-halo-color': lblHalo,
-      'text-halo-width': 2.0,
-      'text-halo-blur': 0.4
-    }
+    id: 'mav-mh-label', type: 'symbol', source: 'mav-stations', filter: ['==', ['get', 'pu'], 0], minzoom: eff.mav_mh.zoom,
+    layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Medium'], 'text-size': 11.5, 'text-anchor': 'left', 'text-offset': [0.85, 0], 'text-padding': 4, 'text-max-width': 16 },
+    paint: { 'text-color': mavLblColor, 'text-halo-color': lblHalo, 'text-halo-width': 2.0, 'text-halo-blur': 0.4 }
   });
   map.addLayer({
-    id: 'mav-pu-label',
-    type: 'symbol',
-    source: 'mav-stations',
-    filter: ['==', ['get', 'pu'], 1],
-    minzoom: eff.mav_pu.zoom,
-    layout: {
-      'text-field': ['get', 'name'],
-      'text-font': ['Noto Sans Bold'],
-      'text-size': 13,
-      'text-anchor': 'left',
-      'text-offset': [1.0, 0],
-      'text-padding': 5,
-      'text-max-width': 16
-    },
-    paint: {
-      'text-color': mavLblColor,
-      'text-halo-color': lblHalo,
-      'text-halo-width': 2.2,
-      'text-halo-blur': 0.45
-    }
+    id: 'mav-pu-label', type: 'symbol', source: 'mav-stations', filter: ['==', ['get', 'pu'], 1], minzoom: eff.mav_pu.zoom,
+    layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Bold'], 'text-size': 13, 'text-anchor': 'left', 'text-offset': [1.0, 0], 'text-padding': 5, 'text-max-width': 16 },
+    paint: { 'text-color': mavLblColor, 'text-halo-color': lblHalo, 'text-halo-width': 2.2, 'text-halo-blur': 0.45 }
   });
 
-  // --- 4. Live vehicles in native 3D ---
+  // --- 5. Live vehicles in native 3D + own bus highlight ---
   if (!map.getSource('live-vehicles')) {
-    map.addSource('live-vehicles', {
-      type: 'geojson',
-      data: { type: 'FeatureCollection', features: liveFeatures }
-    });
+    map.addSource('live-vehicles', { type: 'geojson', data: { type: 'FeatureCollection', features: visibleLiveFeatures } });
   }
   map.addLayer({
-    id: 'live-vehicles-glow',
-    type: 'circle',
-    source: 'live-vehicles',
+    id: 'live-vehicles-mine-ring', type: 'circle', source: 'live-vehicles',
+    filter: ['==', ['get', 'isMine'], 1],
+    paint: {
+      'circle-radius': ['interpolate', ['linear'], ['zoom'], 9, 10, 13, 18, 16, 26],
+      'circle-color': '#22d3ee',
+      'circle-opacity': 0.28,
+      'circle-stroke-color': '#ffffff',
+      'circle-stroke-width': 2.5,
+      'circle-pitch-alignment': 'map'
+    }
+  });
+  map.addLayer({
+    id: 'live-vehicles-glow', type: 'circle', source: 'live-vehicles',
     paint: {
       'circle-radius': ['interpolate', ['linear'], ['zoom'], 9, 5, 13, 10, 16, 15],
       'circle-color': ['get', 'color'],
@@ -1167,12 +1393,14 @@ function ensureAllLayers() {
     }
   });
   map.addLayer({
-    id: 'live-vehicles-icon',
-    type: 'symbol',
-    source: 'live-vehicles',
+    id: 'live-vehicles-icon', type: 'symbol', source: 'live-vehicles',
     layout: {
-      'icon-image': ['concat', 'veh-arrow-', ['get', 'cat']],
-      'icon-size': ['interpolate', ['linear'], ['zoom'], 9, 0.48, 13, 0.78, 16, 1.05],
+      'icon-image': ['concat', 'veh-arrow-', ['case', ['==', ['get', 'isMine'], 1], 'mine', ['get', 'cat']]],
+      'icon-size': ['interpolate', ['linear'], ['zoom'],
+        9,  ['case', ['==', ['get', 'isMine'], 1], 0.65, 0.48],
+        13, ['case', ['==', ['get', 'isMine'], 1], 1.0,  0.78],
+        16, ['case', ['==', ['get', 'isMine'], 1], 1.32, 1.05]
+      ],
       'icon-rotate': ['get', 'bearing'],
       'icon-rotation-alignment': 'map',
       'icon-pitch-alignment': 'map',
@@ -1181,26 +1409,50 @@ function ensureAllLayers() {
     }
   });
   map.addLayer({
-    id: 'live-vehicles-label',
-    type: 'symbol',
-    source: 'live-vehicles',
-    minzoom: 13,
+    id: 'live-vehicles-label', type: 'symbol', source: 'live-vehicles', minzoom: 13,
     layout: {
-      'text-field': ['get', 'route'],
+      'text-field': ['case', ['==', ['get', 'isMine'], 1], ['concat', '★ ', ['get', 'route']], ['get', 'route']],
       'text-font': ['Noto Sans Bold'],
-      'text-size': ['interpolate', ['linear'], ['zoom'], 13, 10.5, 16, 12],
+      'text-size': ['interpolate', ['linear'], ['zoom'], 13, 10.5, 16, 12.5],
       'text-anchor': 'bottom',
-      'text-offset': [0, -1.05],
+      'text-offset': [0, -1.1],
       'text-pitch-alignment': 'viewport',
       'text-rotation-alignment': 'viewport',
       'text-padding': 2,
       'text-allow-overlap': false
     },
     paint: {
-      'text-color': ['get', 'color'],
+      'text-color': ['case', ['==', ['get', 'isMine'], 1], '#a5f3fc', ['get', 'color']],
       'text-halo-color': isNight ? 'rgba(5, 11, 24, 0.96)' : 'rgba(255, 255, 255, 0.96)',
       'text-halo-width': 2.2,
       'text-halo-blur': 0.3
+    }
+  });
+
+  // --- 6. Own-GPS 3D navigation puck layer ---
+  if (!map.getSource('own-gps')) {
+    map.addSource('own-gps', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+  }
+  map.addLayer({
+    id: 'own-gps-glow', type: 'circle', source: 'own-gps',
+    paint: {
+      'circle-radius': ['interpolate', ['linear'], ['zoom'], 12, 14, 16, 26],
+      'circle-color': '#10b981',
+      'circle-opacity': 0.28,
+      'circle-blur': 0.65,
+      'circle-pitch-alignment': 'map'
+    }
+  });
+  map.addLayer({
+    id: 'own-gps-icon', type: 'symbol', source: 'own-gps',
+    layout: {
+      'icon-image': 'own-gps-puck',
+      'icon-size': ['interpolate', ['linear'], ['zoom'], 12, 0.75, 16, 1.1],
+      'icon-rotate': ['get', 'heading'],
+      'icon-rotation-alignment': 'map',
+      'icon-pitch-alignment': 'map',
+      'icon-allow-overlap': true,
+      'icon-ignore-placement': true
     }
   });
 
@@ -1211,18 +1463,9 @@ function refreshStopStyles() {
   const eff = loadMapStyle();
   if (!layersReady) return;
   const isNight = (state.theme === 'night');
+  updateSwatches(eff);
 
-  const swPu = document.getElementById('swPu');
-  const swMh = document.getElementById('swMh');
-  const swMb = document.getElementById('swMb');
-  const swVpu = document.getElementById('swVpu');
-  const swVmh = document.getElementById('swVmh');
-  if (swPu)  { swPu.style.borderColor = eff.mav_pu.color; swPu.style.background = eff.mav_pu.inner; }
-  if (swMh)  { swMh.style.borderColor = eff.mav_mh.color; swMh.style.background = eff.mav_mh.inner; }
-  if (swMb)  { swMb.style.background = eff.mavbusz.color; }
-  if (swVpu) { swVpu.style.background = eff.volan.color; }
-  if (swVmh) { swVmh.style.background = eff.volan_mh.color; }
-
+  // MÁV
   if (map.getSource('mav-stations')) map.getSource('mav-stations').setData(buildMavGeoJson(eff));
   [['mav-mh-low', eff.mav_mh.size], ['mav-mh-high', eff.mav_mh.size], ['mav-pu', eff.mav_pu.size]].forEach(([p, sz]) => {
     if (map.getLayer(p + '-glow')) map.setPaintProperty(p + '-glow', 'circle-radius', sz * 1.9);
@@ -1232,34 +1475,28 @@ function refreshStopStyles() {
   if (map.getLayer('mav-pu-label')) map.setLayerZoomRange('mav-pu-label', eff.mav_pu.zoom, 24);
   if (map.getLayer('mav-mh-label')) map.setLayerZoomRange('mav-mh-label', eff.mav_mh.zoom, 24);
 
-  if (map.getLayer('mavbusz-glow')) {
-    map.setPaintProperty('mavbusz-glow', 'circle-radius', eff.mavbusz.size * 1.9);
-    map.setPaintProperty('mavbusz-glow', 'circle-color', eff.mavbusz.color);
-  }
-  if (map.getLayer('mavbusz-dot')) {
-    map.setPaintProperty('mavbusz-dot', 'circle-radius', eff.mavbusz.size);
-    map.setPaintProperty('mavbusz-dot', 'circle-color', eff.mavbusz.color);
-  }
-  if (map.getLayer('mavbusz-label')) {
-    map.setLayerZoomRange('mavbusz-label', eff.mavbusz.zoom, 24);
-    map.setPaintProperty('mavbusz-label', 'text-color', isNight ? eff.mavbusz.color : '#c4146e');
-  }
+  // MÁVBUSZ
+  if (map.getLayer('mavbusz-glow')) { map.setPaintProperty('mavbusz-glow', 'circle-radius', eff.mavbusz.size * 1.9); map.setPaintProperty('mavbusz-glow', 'circle-color', eff.mavbusz.color); }
+  if (map.getLayer('mavbusz-dot'))  { map.setPaintProperty('mavbusz-dot',  'circle-radius', eff.mavbusz.size); map.setPaintProperty('mavbusz-dot', 'circle-color', eff.mavbusz.color); }
+  if (map.getLayer('mavbusz-label')) { map.setLayerZoomRange('mavbusz-label', eff.mavbusz.zoom, 24); map.setPaintProperty('mavbusz-label', 'text-color', isNight ? eff.mavbusz.color : '#c4146e'); }
 
-  if (map.getLayer('volan-pu-glow')) {
-    map.setPaintProperty('volan-pu-glow', 'circle-radius', eff.volan.size * 1.85);
-    map.setPaintProperty('volan-pu-glow', 'circle-color', eff.volan.color);
-  }
-  if (map.getLayer('volan-pu-dot')) {
-    map.setPaintProperty('volan-pu-dot', 'circle-radius', eff.volan.size);
-    map.setPaintProperty('volan-pu-dot', 'circle-color', eff.volan.color);
-  }
+  // Volán
+  if (map.getLayer('volan-pu-glow')) { map.setPaintProperty('volan-pu-glow', 'circle-radius', eff.volan.size * 1.85); map.setPaintProperty('volan-pu-glow', 'circle-color', eff.volan.color); }
+  if (map.getLayer('volan-pu-dot'))  { map.setPaintProperty('volan-pu-dot',  'circle-radius', eff.volan.size); map.setPaintProperty('volan-pu-dot', 'circle-color', eff.volan.color); }
   if (map.getLayer('volan-pu-label')) map.setLayerZoomRange('volan-pu-label', eff.volan.zoom, 24);
-
-  if (map.getLayer('volan-mh-dot')) {
-    map.setPaintProperty('volan-mh-dot', 'circle-radius', eff.volan_mh.size);
-    map.setPaintProperty('volan-mh-dot', 'circle-color', eff.volan_mh.color);
-  }
+  if (map.getLayer('volan-mh-dot'))  { map.setPaintProperty('volan-mh-dot',  'circle-radius', eff.volan_mh.size); map.setPaintProperty('volan-mh-dot', 'circle-color', eff.volan_mh.color); }
   if (map.getLayer('volan-mh-label')) map.setLayerZoomRange('volan-mh-label', eff.volan_mh.zoom, 24);
+
+  // BKK 5 modes (VÁ + MH)
+  BKK_MODES.forEach(m => {
+    const srcId = 'bkk-' + m.key;
+    const vaSt = eff[m.vaKey], mhSt = eff[m.mhKey];
+    if (map.getLayer(srcId + '-va-glow')) { map.setPaintProperty(srcId + '-va-glow', 'circle-radius', vaSt.size * 1.85); map.setPaintProperty(srcId + '-va-glow', 'circle-color', vaSt.color); }
+    if (map.getLayer(srcId + '-va-dot'))  { map.setPaintProperty(srcId + '-va-dot',  'circle-radius', vaSt.size); map.setPaintProperty(srcId + '-va-dot', 'circle-color', vaSt.color); }
+    if (map.getLayer(srcId + '-va-label')) map.setLayerZoomRange(srcId + '-va-label', vaSt.zoom, 24);
+    if (map.getLayer(srcId + '-mh-dot'))  { map.setPaintProperty(srcId + '-mh-dot',  'circle-radius', mhSt.size); map.setPaintProperty(srcId + '-mh-dot', 'circle-color', mhSt.color); }
+    if (map.getLayer(srcId + '-mh-label')) map.setLayerZoomRange(srcId + '-mh-label', mhSt.zoom, 24);
+  });
 }
 
 function setVis(ids, on) {
@@ -1274,21 +1511,33 @@ function applyLayerVisibility() {
   setVis(['mavbusz-glow', 'mavbusz-dot', 'mavbusz-label'], state.showMb);
   setVis(['volan-pu-glow', 'volan-pu-dot', 'volan-pu-label'], state.showVpu);
   setVis(['volan-mh-dot', 'volan-mh-label'], state.showVmh);
-  setVis(['live-vehicles-glow', 'live-vehicles-icon', 'live-vehicles-label'], state.showLive);
+  BKK_MODES.forEach(m => {
+    const p = 'bkk-' + m.key;
+    setVis([p + '-va-glow', p + '-va-dot', p + '-va-label'], state[m.vaState]);
+    setVis([p + '-mh-dot', p + '-mh-label'], state[m.mhState]);
+  });
+  setVis(['live-vehicles-mine-ring', 'live-vehicles-glow', 'live-vehicles-icon', 'live-vehicles-label'], state.showLive);
 
   applyBasemapStationFilter();
+
+  const fb = document.getElementById('fleetBar');
+  if (fb) fb.classList.toggle('hidden', !state.showLive);
 
   const pairs = [
     ['btnPu', state.showPu], ['btnMh', state.showMh], ['btnMb', state.showMb],
     ['btnVpu', state.showVpu], ['btnVmh', state.showVmh], ['btnLive', state.showLive]
   ];
+  BKK_MODES.forEach(m => {
+    pairs.push([m.vaBtn, state[m.vaState]]);
+    pairs.push([m.mhBtn, state[m.mhState]]);
+  });
   pairs.forEach(([id, on]) => {
     const el = document.getElementById(id);
     if (el) { el.classList.toggle('on', on); el.setAttribute('aria-pressed', String(on)); }
   });
 }
 
-// === Load Volán stops asynchronously from KT's VPS GTFS JSON ===
+// === Load Volán stops asynchronously ===
 async function loadVolanStops() {
   if (volanData || volanLoading) return;
   volanLoading = true;
@@ -1302,11 +1551,7 @@ async function loadVolanStops() {
       if (!x || !Number.isFinite(+x[0]) || !Number.isFinite(+x[1])) continue;
       const name = String(x[2] || '').trim();
       if (!name) continue;
-      const feat = {
-        type: 'Feature',
-        geometry: { type: 'Point', coordinates: [+x[0], +x[1]] },
-        properties: { name: name }
-      };
+      const feat = { type: 'Feature', geometry: { type: 'Point', coordinates: [+x[0], +x[1]] }, properties: { name: name } };
       if (volanIsPu(name)) pu.push(feat);
       else mh.push(feat);
     }
@@ -1320,7 +1565,7 @@ async function loadVolanStops() {
   }
 }
 
-// === Task 4: Live vehicles fetcher (KT same sources & 20s cadence, no new API keys) ===
+// === Live vehicles + Task 2 filter + Task 3 busz ablak ===
 function srvUrl() {
   const u = (lsGet('server_url') || VPS).trim().replace(/\/+$/, '');
   return /^https:\/\/[^\s/?#]+$|^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(u) ? u : '';
@@ -1336,11 +1581,8 @@ async function fetchJsonTimeout(url, headers, ms) {
     const r = await fetch(url, { cache: 'no-store', credentials: 'omit', headers: headers || {}, signal: ac.signal });
     if (!r.ok) return null;
     return await r.json();
-  } catch (_) {
-    return null;
-  } finally {
-    clearTimeout(tm);
-  }
+  } catch (_) { return null; }
+  finally { clearTimeout(tm); }
 }
 
 function classifyVehicle(v, routeObj) {
@@ -1349,13 +1591,9 @@ function classifyVehicle(v, routeObj) {
   const vrt = String(v.vehicleRouteType || (routeObj && routeObj.type) || '').toUpperCase();
   const plate = normPlate(v.licensePlate || '');
 
-  if (vrt === 'RAIL' || vrt === 'SUBURBAN_RAILWAY' || vrt === 'HEV' || /HEV|MAV/i.test(rid) || /^MAV_|^HEV_/i.test(vid)) {
-    return 'mav';
-  }
+  if (vrt === 'RAIL' || vrt === 'SUBURBAN_RAILWAY' || vrt === 'HEV' || /HEV|MAV/i.test(rid) || /^MAV_|^HEV_/i.test(vid)) return 'mav';
   if (/^volan_/i.test(rid) || /^volan_/i.test(vid) || v.volanExtra || v.ktVolanExtra ||
-      (plate && LINE_PLATE_PREFIXES.some(px => plate.indexOf(px) === 0))) {
-    return 'volan';
-  }
+      (plate && LINE_PLATE_PREFIXES.some(px => plate.indexOf(px) === 0))) return 'volan';
   if (vrt === 'TRAM') return 'bkk_tram';
   if (vrt === 'TROLLEYBUS') return 'bkk_trol';
   return 'bkk_bus';
@@ -1384,41 +1622,118 @@ function normalizeVehiclesToFeatures(rawList, refs) {
   }
 
   const feats = [];
-  byKey.forEach(v => {
+  byKey.forEach((v, key) => {
     const tr = v.tripId ? trips[v.tripId] : null;
     const rid = v.routeId || (tr && tr.routeId) || '';
     const rt = rid ? routes[rid] : null;
     const routeShort = String((rt && (rt.shortName || rt.iconDisplayText)) || v.label || '').trim();
+    const headsign = String((tr && tr.tripHeadsign) || v.tripHeadsign || '').trim();
     const plate = String(v.licensePlate || '').trim();
+    const plateNorm = normPlate(plate);
     const vid = String(v.vehicleId || '').trim();
     const cat = classifyVehicle(v, rt);
     const spec = VEH_CATS[cat] || VEH_CATS.bkk_bus;
     const bearing = Number.isFinite(+v.bearing) ? ((+v.bearing % 360) + 360) % 360 : 0;
+    const directDelay = Number.isFinite(+v.scheduleDeviation) ? Math.round(+v.scheduleDeviation / 60)
+      : (Number.isFinite(+v.delaySec) ? Math.round(+v.delaySec / 60)
+      : (Number.isFinite(+v.delayMin) ? Math.round(+v.delayMin) : null));
 
     feats.push({
       type: 'Feature',
       geometry: { type: 'Point', coordinates: [+v.location.lon, +v.location.lat] },
       properties: {
+        key: key,
         cat: cat,
         color: spec.fill,
         bearing: bearing,
         route: routeShort,
+        headsign: headsign,
         plate: plate,
-        vid: vid
+        plateNorm: plateNorm,
+        vid: vid,
+        tripId: String(v.tripId || ''),
+        stopId: String(v.stopId || ''),
+        delayMin: directDelay,
+        isMine: 0
       }
     });
   });
   return feats;
 }
 
-function updateLiveSource(feats, meta) {
-  liveFeatures = feats;
-  liveLastMeta = Object.assign({ at: Date.now(), count: feats.length }, meta || {});
-  if (map.getSource('live-vehicles')) {
-    map.getSource('live-vehicles').setData({ type: 'FeatureCollection', features: feats });
+function syncFleetBarUi() {
+  document.querySelectorAll('#fleetBar .px-chip').forEach(btn => {
+    const px = btn.dataset.px;
+    const active = state.fleetOff.indexOf(px) < 0;
+    btn.classList.toggle('on', active);
+    btn.classList.toggle('dim', state.fleetOnline);
+    btn.setAttribute('aria-pressed', String(active));
+  });
+  const ob = document.getElementById('btnOnline');
+  if (ob) {
+    ob.classList.toggle('online-on', state.fleetOnline);
+    ob.setAttribute('aria-pressed', String(state.fleetOnline));
   }
-  const el = document.getElementById('liveCnt');
-  if (el) el.textContent = feats.length > 0 ? (' ' + feats.length) : '';
+  const mb = document.getElementById('btnMineJump');
+  if (mb) {
+    const mineFeat = state.myPlate ? allLiveFeatures.find(f => f.properties.plateNorm === state.myPlate) : null;
+    if (state.myPlate && mineFeat) {
+      mb.textContent = '★ ' + (mineFeat.properties.plate || state.myPlate);
+      mb.classList.remove('hidden');
+    } else if (state.myPlate) {
+      mb.textContent = '★ ' + state.myPlate;
+      mb.classList.remove('hidden');
+    } else {
+      mb.classList.add('hidden');
+    }
+  }
+}
+
+function applyVehicleFilter() {
+  const my = state.myPlate;
+  const activePx = LINE_PLATE_PREFIXES.filter(px => state.fleetOff.indexOf(px) < 0);
+  const out = [];
+
+  for (let i = 0; i < allLiveFeatures.length; i++) {
+    const f = allLiveFeatures[i];
+    const p = f.properties;
+    const isMine = !!(my && p.plateNorm && p.plateNorm === my);
+    p.isMine = isMine ? 1 : 0;
+
+    if (state.fleetOnline || isMine) {
+      out.push(f);
+    } else if (p.plateNorm && activePx.some(px => p.plateNorm.indexOf(px) === 0)) {
+      out.push(f);
+    }
+  }
+
+  visibleLiveFeatures = out;
+  liveLastMeta.total = allLiveFeatures.length;
+  liveLastMeta.shown = out.length;
+
+  if (map.getSource('live-vehicles')) {
+    map.getSource('live-vehicles').setData({ type: 'FeatureCollection', features: out });
+  }
+  const cnt = document.getElementById('liveCnt');
+  if (cnt) cnt.textContent = out.length > 0 ? (' ' + out.length) : '';
+  syncFleetBarUi();
+
+  // Keep open busz ablak & camera-follow synced with fresh position
+  if (state.selectedVehKey) {
+    const sel = allLiveFeatures.find(f => f.properties.key === state.selectedVehKey);
+    if (sel) {
+      renderBuszAblak(sel, false);
+      if (state.followVehKey === sel.properties.key && !state.navMode) {
+        map.easeTo({ center: sel.geometry.coordinates, duration: 600 });
+      }
+    }
+  }
+}
+
+function updateLiveData(feats, meta) {
+  allLiveFeatures = feats;
+  liveLastMeta = Object.assign({ at: Date.now(), total: feats.length, shown: 0 }, meta || {});
+  applyVehicleFilter();
 }
 
 async function fetchLiveVehicles() {
@@ -1434,10 +1749,7 @@ async function fetchLiveVehicles() {
       const R = j.data.references || {};
       Object.assign(refs.trips, R.trips || {});
       Object.assign(refs.routes, R.routes || {});
-      j.data.list.forEach(v => {
-        if (tagExtra && v) v.volanExtra = 1;
-        list.push(v);
-      });
+      j.data.list.forEach(v => { if (tagExtra && v) v.volanExtra = 1; list.push(v); });
       return true;
     };
 
@@ -1449,10 +1761,7 @@ async function fetchLiveVehicles() {
         fetchJsonTimeout(base + '/fleet', hdr, 10000),
         fetchJsonTimeout(base + '/fleet?extra=1', hdr, 10000)
       ]);
-      const ok1 = mergeResp(allJ, false);
-      const ok2 = mergeResp(flJ, false);
-      const ok3 = mergeResp(exJ, true);
-      if (ok1 || ok2 || ok3) source = 'kt-server';
+      if (mergeResp(allJ, false) || mergeResp(flJ, false) || mergeResp(exJ, true)) source = 'kt-server';
     }
 
     if (source === 'none' && bkkKey()) {
@@ -1462,13 +1771,12 @@ async function fetchLiveVehicles() {
     }
 
     if (source !== 'none') {
-      const feats = normalizeVehiclesToFeatures(list, refs);
-      updateLiveSource(feats, { source: source, err: '' });
+      updateLiveData(normalizeVehiclesToFeatures(list, refs), { source: source, err: '' });
     } else {
-      liveLastMeta = { source: 'no-credentials', count: liveFeatures.length, at: Date.now(), err: '' };
+      liveLastMeta = { source: 'no-credentials', total: allLiveFeatures.length, shown: visibleLiveFeatures.length, at: Date.now(), err: '' };
     }
   } catch (e) {
-    liveLastMeta = { source: 'error', count: liveFeatures.length, at: Date.now(), err: String(e && e.message || e) };
+    liveLastMeta = { source: 'error', total: allLiveFeatures.length, shown: visibleLiveFeatures.length, at: Date.now(), err: String(e && e.message || e) };
   } finally {
     liveFetching = false;
   }
@@ -1483,6 +1791,208 @@ function startLivePolling() {
   }, LIVE_POLL_MS);
 }
 
+// === Task 3: Compact 3D „busz ablak” ===
+async function fetchTripDelayMin(tripId, stopId) {
+  if (!tripId) return null;
+  const cached = delayCache.get(tripId);
+  if (cached && Date.now() - cached.t < 25000) return cached.min;
+  let url = '', hdr = null;
+  if (srvCfg()) {
+    url = srvUrl() + '/api/where/trip-details.json?tripId=' + encodeURIComponent(tripId) + '&includeReferences=stops';
+    hdr = { 'X-KT-Token': srvTok() };
+  } else if (bkkKey()) {
+    url = FUTAR_API + 'trip-details.json?tripId=' + encodeURIComponent(tripId) + '&includeReferences=stops&key=' + encodeURIComponent(bkkKey());
+  } else {
+    return null;
+  }
+  const j = await fetchJsonTimeout(url, hdr, 8000);
+  const st = j && j.data && j.data.entry && Array.isArray(j.data.entry.stopTimes) ? j.data.entry.stopTimes : null;
+  if (!st || !st.length) return null;
+  const cur = (stopId && st.find(s => s.stopId === stopId)) || st.find(s => s.predictedDepartureTime || s.predictedArrivalTime);
+  if (!cur) return null;
+  const sch = cur.departureTime || cur.arrivalTime;
+  const pr = cur.predictedDepartureTime || cur.predictedArrivalTime;
+  if (!sch || !pr) return null;
+  const min = Math.round((pr - sch) / 60);
+  delayCache.set(tripId, { t: Date.now(), min: min });
+  return min;
+}
+
+function setDelayBadge(el, delayMin) {
+  if (!el) return;
+  el.className = 'ba-delay';
+  if (delayMin === null || delayMin === undefined || !Number.isFinite(+delayMin)) {
+    el.textContent = '';
+    return;
+  }
+  const m = Math.round(+delayMin);
+  if (m >= 4) { el.textContent = '+' + m + ' perc'; el.classList.add('late'); }
+  else if (m >= 1) { el.textContent = '+' + m + ' perc'; el.classList.add('warn'); }
+  else if (m <= -1) { el.textContent = m + ' perc'; el.classList.add('early'); }
+  else { el.textContent = '0 perc · pontos'; el.classList.add('ok'); }
+}
+
+function renderBuszAblak(feat, triggerDelayFetch) {
+  const box = document.getElementById('buszAblak');
+  if (!box || !feat) return;
+  const p = feat.properties;
+  state.selectedVehKey = p.key;
+
+  const rEl = document.getElementById('baRoute');
+  const pEl = document.getElementById('baPlate');
+  const mEl = document.getElementById('baMine');
+  const dEl = document.getElementById('baDest');
+  const dlEl = document.getElementById('baDelay');
+  const fEl = document.getElementById('baFollow');
+
+  rEl.textContent = p.route || '—';
+  rEl.style.background = p.isMine ? '#22d3ee' : (p.color || '#38bdf8');
+  pEl.textContent = p.plate || p.vid || '—';
+  mEl.style.display = p.isMine ? '' : 'none';
+  dEl.textContent = p.headsign ? ('→ ' + p.headsign) : '';
+
+  const following = (state.followVehKey === p.key);
+  fEl.classList.toggle('on', following);
+  fEl.setAttribute('aria-pressed', String(following));
+  fEl.textContent = following ? '◉ Követés aktív' : '◎ Követés';
+
+  const cached = p.tripId ? delayCache.get(p.tripId) : null;
+  const knownDelay = (p.delayMin !== null && p.delayMin !== undefined) ? p.delayMin : (cached ? cached.min : null);
+  setDelayBadge(dlEl, knownDelay);
+
+  box.classList.add('open');
+
+  if (triggerDelayFetch && knownDelay === null && p.tripId) {
+    const keySnap = p.key;
+    fetchTripDelayMin(p.tripId, p.stopId).then(min => {
+      if (state.selectedVehKey === keySnap && min !== null) setDelayBadge(dlEl, min);
+    }).catch(() => {});
+  }
+}
+
+function closeBuszAblak() {
+  state.selectedVehKey = null;
+  state.followVehKey = null;
+  const box = document.getElementById('buszAblak');
+  if (box) box.classList.remove('open');
+}
+
+document.getElementById('baClose').addEventListener('click', closeBuszAblak);
+document.getElementById('baFollow').addEventListener('click', function() {
+  if (!state.selectedVehKey) return;
+  if (state.followVehKey === state.selectedVehKey) {
+    state.followVehKey = null;
+  } else {
+    if (state.navMode) stopNavMode();
+    state.followVehKey = state.selectedVehKey;
+    const sel = allLiveFeatures.find(f => f.properties.key === state.selectedVehKey);
+    if (sel) map.easeTo({ center: sel.geometry.coordinates, zoom: Math.max(map.getZoom(), 15.5), duration: 550 });
+  }
+  const sel = allLiveFeatures.find(f => f.properties.key === state.selectedVehKey);
+  if (sel) renderBuszAblak(sel, false);
+});
+
+// Cancel vehicle follow on manual drag
+map.on('dragstart', function() {
+  if (state.followVehKey) {
+    state.followVehKey = null;
+    const sel = state.selectedVehKey && allLiveFeatures.find(f => f.properties.key === state.selectedVehKey);
+    if (sel) renderBuszAblak(sel, false);
+  }
+});
+
+// === Task 4: Own-GPS 3D navigation mode (permission ONLY on button press) ===
+function setNavBanner(msg, isErr) {
+  const b = document.getElementById('navBanner');
+  if (!b) return;
+  if (!msg) { b.classList.remove('show', 'err'); b.textContent = ''; return; }
+  b.textContent = msg;
+  b.classList.add('show');
+  b.classList.toggle('err', !!isErr);
+}
+
+function applyGpsFix(lat, lon, headingDeg, accuracyM) {
+  if (!state.navMode) return;
+  let heading = Number.isFinite(+headingDeg) && +headingDeg >= 0 ? ((+headingDeg % 360) + 360) % 360 : null;
+  if (heading === null && state.navLastFix) {
+    const d = distM(state.navLastFix.lat, state.navLastFix.lon, lat, lon);
+    if (d >= 3) heading = calcBearing(state.navLastFix.lat, state.navLastFix.lon, lat, lon);
+    else heading = state.navLastFix.heading;
+  }
+  if (heading === null) heading = map.getBearing();
+  state.navLastFix = { lat, lon, heading, accuracy: accuracyM || 0, at: Date.now() };
+
+  if (map.getSource('own-gps')) {
+    map.getSource('own-gps').setData({
+      type: 'FeatureCollection',
+      features: [{
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: [lon, lat] },
+        properties: { heading: heading }
+      }]
+    });
+  }
+  setNavBanner('NAV · ' + Math.round(heading) + '°' + (accuracyM ? (' · ±' + Math.round(accuracyM) + 'm') : ''), false);
+  map.easeTo({
+    center: [lon, lat],
+    bearing: heading,
+    pitch: 60,
+    zoom: Math.max(map.getZoom(), 16.5),
+    duration: 500
+  });
+}
+
+function startNavMode() {
+  if (state.navMode) return;
+  state.followVehKey = null;
+  if (!('geolocation' in navigator)) {
+    setNavBanner('GPS nem támogatott', true);
+    return;
+  }
+  state.navMode = true;
+  state.navLastFix = null;
+  const btn = document.getElementById('btnNav');
+  if (btn) { btn.classList.add('nav-on'); btn.setAttribute('aria-pressed', 'true'); }
+  setNavBanner('GPS jel keresése…', false);
+
+  state.navWatchId = navigator.geolocation.watchPosition(
+    pos => {
+      const c = pos && pos.coords;
+      if (!c || !Number.isFinite(c.latitude) || !Number.isFinite(c.longitude)) return;
+      applyGpsFix(c.latitude, c.longitude, c.heading, c.accuracy);
+    },
+    err => {
+      const msg = (err && err.code === 1) ? 'GPS engedély megtagadva' : 'GPS jel nem elérhető';
+      stopNavMode(msg);
+    },
+    { enableHighAccuracy: true, maximumAge: 2000, timeout: 15000 }
+  );
+}
+
+function stopNavMode(errMsg) {
+  if (state.navWatchId !== null) {
+    try { navigator.geolocation.clearWatch(state.navWatchId); } catch (_) {}
+    state.navWatchId = null;
+  }
+  state.navMode = false;
+  const btn = document.getElementById('btnNav');
+  if (btn) { btn.classList.remove('nav-on'); btn.setAttribute('aria-pressed', 'false'); }
+  if (map.getSource('own-gps')) {
+    map.getSource('own-gps').setData({ type: 'FeatureCollection', features: [] });
+  }
+  if (errMsg) {
+    setNavBanner(errMsg, true);
+    setTimeout(() => { if (!state.navMode) setNavBanner('', false); }, 4000);
+  } else {
+    setNavBanner('', false);
+  }
+}
+
+document.getElementById('btnNav').addEventListener('click', function() {
+  if (state.navMode) stopNavMode();
+  else startNavMode();
+});
+
 // === Style load hook ===
 map.on('style.load', function() {
   layersReady = false;
@@ -1491,6 +2001,7 @@ map.on('style.load', function() {
   applyMapProfile();
   ensureAllLayers();
   applyLayerVisibility();
+  syncFleetBarUi();
   const boot = document.getElementById('bootStatus');
   if (boot) boot.classList.add('done');
 });
@@ -1500,15 +2011,20 @@ map.once('load', function() {
   startLivePolling();
 });
 
-// === Tap popups: stops -> name only; vehicles -> route + plate/id only ===
+// === Click handling: vehicles -> Busz ablak; stops -> Name-only popup ===
+const BKK_CLICK_LAYERS = [];
+BKK_MODES.forEach(m => {
+  const p = 'bkk-' + m.key;
+  BKK_CLICK_LAYERS.push(p + '-va-dot', p + '-va-label', p + '-mh-dot', p + '-mh-label');
+});
 const CLICK_LAYERS = [
-  'live-vehicles-icon', 'live-vehicles-label', 'live-vehicles-glow',
+  'live-vehicles-icon', 'live-vehicles-label', 'live-vehicles-glow', 'live-vehicles-mine-ring',
   'mav-pu-outer', 'mav-pu-inner', 'mav-pu-label',
   'mav-mh-high-outer', 'mav-mh-high-inner', 'mav-mh-low-outer', 'mav-mh-label',
   'mavbusz-dot', 'mavbusz-label',
   'volan-pu-dot', 'volan-pu-label',
   'volan-mh-dot', 'volan-mh-label'
-];
+].concat(BKK_CLICK_LAYERS);
 
 map.on('click', function(e) {
   if (!layersReady) return;
@@ -1522,32 +2038,34 @@ map.on('click', function(e) {
   const f = hits[0];
   const lid = f.layer && f.layer.id || '';
   const p = f.properties || {};
-  const coords = (f.geometry && f.geometry.coordinates) ? f.geometry.coordinates.slice() : [e.lngLat.lng, e.lngLat.lat];
 
+  // Vehicle tap -> Busz ablak
+  if (lid.indexOf('live-vehicles-') === 0) {
+    if (activePopup) { activePopup.remove(); activePopup = null; }
+    const fullFeat = allLiveFeatures.find(x => x.properties.key === p.key) || f;
+    renderBuszAblak(fullFeat, true);
+    return;
+  }
+
+  // Stop tap -> Name-only popup
+  const coords = (f.geometry && f.geometry.coordinates) ? f.geometry.coordinates.slice() : [e.lngLat.lng, e.lngLat.lat];
   if (activePopup) activePopup.remove();
 
-  let html = '';
-  if (lid.indexOf('live-vehicles-') === 0) {
-    const route = p.route || '—';
-    const ident = p.plate || p.vid || '—';
-    const col = p.color || '#38bdf8';
-    html = '<div class="kt3d-pop-row">' +
-      '<span class="kt3d-veh-route" style="background:' + esc(col) + '">' + esc(route) + '</span>' +
-      '<span class="kt3d-veh-plate">' + esc(ident) + '</span>' +
-      '</div>';
-  } else {
-    const eff = loadMapStyle();
-    let sw = '';
-    if (lid.indexOf('mav-pu') === 0 || lid.indexOf('mav-mh') === 0) {
-      sw = '<span class="pill-swatch mav-ring" style="border-color:' + esc(p.color || eff.mav_pu.color) + ';background:' + esc(p.inner || '#ffffff') + '"></span>';
-    } else if (lid.indexOf('mavbusz-') === 0) {
-      sw = '<span class="pill-swatch solid" style="background:' + esc(eff.mavbusz.color) + '"></span>';
-    } else if (lid.indexOf('volan-pu-') === 0) {
-      sw = '<span class="pill-swatch solid" style="background:' + esc(eff.volan.color) + '"></span>';
-    } else {
-      sw = '<span class="pill-swatch solid" style="background:' + esc(eff.volan_mh.color) + '"></span>';
-    }
-    html = '<div class="kt3d-pop-row">' + sw + '<span>' + esc(p.name || '') + '</span></div>';
+  const eff = loadMapStyle();
+  let sw = '';
+  if (lid.indexOf('mav-pu') === 0 || lid.indexOf('mav-mh') === 0) {
+    sw = '<span class="pill-swatch mav-ring" style="border-color:' + esc(p.color || eff.mav_pu.color) + ';background:' + esc(p.inner || '#ffffff') + '"></span>';
+  } else if (lid.indexOf('mavbusz-') === 0) {
+    sw = '<span class="pill-swatch solid" style="background:' + esc(eff.mavbusz.color) + '"></span>';
+  } else if (lid.indexOf('volan-pu-') === 0) {
+    sw = '<span class="pill-swatch solid" style="background:' + esc(eff.volan.color) + '"></span>';
+  } else if (lid.indexOf('volan-mh-') === 0) {
+    sw = '<span class="pill-swatch solid" style="background:' + esc(eff.volan_mh.color) + '"></span>';
+  } else if (lid.indexOf('bkk-') === 0) {
+    const parts = lid.split('-'); // bkk-<mode>-va/mh-...
+    const mk = parts[1], role = parts[2];
+    const st = eff[mk + '_' + role] || { color: '#38bdf8' };
+    sw = '<span class="pill-swatch ' + (role === 'va' ? 'va-ring' : 'solid') + '" style="background:' + esc(st.color) + '"></span>';
   }
 
   activePopup = new maplibregl.Popup({
@@ -1556,7 +2074,7 @@ map.on('click', function(e) {
     closeOnClick: true,
     offset: 12,
     maxWidth: '280px'
-  }).setLngLat(coords).setHTML(html).addTo(map);
+  }).setLngLat(coords).setHTML('<div class="kt3d-pop-row">' + sw + '<span>' + esc(p.name || '') + '</span></div>').addTo(map);
 });
 
 map.on('mousemove', function(e) {
@@ -1591,17 +2109,49 @@ map.on('pitch', updateCamHud);
 map.on('rotate', updateCamHud);
 updateCamHud();
 
+// Layer pill events
 document.getElementById('btnPu').addEventListener('click', () => { state.showPu = !state.showPu; applyLayerVisibility(); });
 document.getElementById('btnMh').addEventListener('click', () => { state.showMh = !state.showMh; applyLayerVisibility(); });
 document.getElementById('btnMb').addEventListener('click', () => { state.showMb = !state.showMb; applyLayerVisibility(); });
 document.getElementById('btnVpu').addEventListener('click', () => { state.showVpu = !state.showVpu; applyLayerVisibility(); });
 document.getElementById('btnVmh').addEventListener('click', () => { state.showVmh = !state.showVmh; applyLayerVisibility(); });
+BKK_MODES.forEach(m => {
+  document.getElementById(m.vaBtn).addEventListener('click', () => { state[m.vaState] = !state[m.vaState]; applyLayerVisibility(); });
+  document.getElementById(m.mhBtn).addEventListener('click', () => { state[m.mhState] = !state[m.mhState]; applyLayerVisibility(); });
+});
 document.getElementById('btnLive').addEventListener('click', () => {
   state.showLive = !state.showLive;
   applyLayerVisibility();
   if (state.showLive) fetchLiveVehicles();
+  else closeBuszAblak();
 });
 
+// Fleet filter chip events
+document.querySelectorAll('#fleetBar .px-chip').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const px = btn.dataset.px;
+    const i = state.fleetOff.indexOf(px);
+    if (i >= 0) state.fleetOff.splice(i, 1);
+    else state.fleetOff.push(px);
+    lsSet('fleetoff', JSON.stringify(state.fleetOff));
+    applyVehicleFilter();
+  });
+});
+document.getElementById('btnOnline').addEventListener('click', () => {
+  state.fleetOnline = !state.fleetOnline;
+  lsSet('fleetonline', state.fleetOnline ? '1' : '0');
+  applyVehicleFilter();
+});
+document.getElementById('btnMineJump').addEventListener('click', () => {
+  if (!state.myPlate) return;
+  const mine = allLiveFeatures.find(f => f.properties.plateNorm === state.myPlate);
+  if (mine) {
+    map.easeTo({ center: mine.geometry.coordinates, zoom: Math.max(map.getZoom(), 15.6), duration: 550 });
+    renderBuszAblak(mine, true);
+  }
+});
+
+// Right rail controls
 document.getElementById('btnPitch').addEventListener('click', function() {
   const cur = map.getPitch();
   if (cur > 5) {
@@ -1614,9 +2164,7 @@ document.getElementById('btnPitch').addEventListener('click', function() {
 document.getElementById('btnBldg').addEventListener('click', function() {
   state.show3dBldg = !state.show3dBldg;
   this.classList.toggle('on', state.show3dBldg);
-  if (map.getLayer('buildings-3d')) {
-    map.setLayoutProperty('buildings-3d', 'visibility', state.show3dBldg ? 'visible' : 'none');
-  }
+  if (map.getLayer('buildings-3d')) map.setLayoutProperty('buildings-3d', 'visibility', state.show3dBldg ? 'visible' : 'none');
 });
 document.getElementById('btnTheme').addEventListener('click', function() {
   state.theme = (state.theme === 'night') ? 'day' : 'night';
@@ -1629,6 +2177,7 @@ document.getElementById('btnTheme').addEventListener('click', function() {
   map.setStyle(STYLE_URLS[state.theme]);
 });
 document.getElementById('btnCompass').addEventListener('click', function() {
+  if (state.navMode) stopNavMode();
   map.easeTo({ bearing: 0, duration: 420 });
 });
 document.getElementById('btnZoomIn').addEventListener('click', function() { map.zoomIn({ duration: 240 }); });
@@ -1639,6 +2188,9 @@ window.addEventListener('storage', function(ev) {
   if (!ev) return;
   if (ev.key === MAP_STYLE_KEY) refreshStopStyles();
   if (ev.key === MAP_PROF_KEY) applyMapProfile();
+  if (ev.key === 'kt_fleetoff') { state.fleetOff = readFleetOff(); applyVehicleFilter(); }
+  if (ev.key === 'kt_fleetonline') { state.fleetOnline = readFleetOnline(); applyVehicleFilter(); }
+  if (ev.key === 'kt_myplate') { state.myPlate = readMyPlate(); applyVehicleFilter(); }
   if (ev.key === 'kt_server_token' || ev.key === 'kt_server_url' || ev.key === 'kt_bkk_key' || ev.key === 'kt_server_on') {
     if (state.showLive) fetchLiveVehicles();
   }
@@ -1655,13 +2207,32 @@ window.__kt3d = {
   get profile() { return state.activeProfile; },
   get liveMeta() { return liveLastMeta; },
   get volanCounts() { return volanData ? { pu: volanData.pu.length, mh: volanData.mh.length } : null; },
+  get bkkCounts() {
+    const o = {};
+    BKK_MODES.forEach(m => {
+      const a = BKK_RAW[m.key] || [];
+      const va = a.filter(x => x[3]).length;
+      o[m.key] = { va: va, mh: a.length - va };
+    });
+    return o;
+  },
   applyProfile: applyMapProfile,
   refreshStopStyles: refreshStopStyles,
+  applyVehicleFilter: applyVehicleFilter,
   injectTestVehicles: function(list, refs) {
     const feats = normalizeVehiclesToFeatures(list || [], refs || {});
-    updateLiveSource(feats, { source: 'test-injected', err: '' });
-    return feats.length;
-  }
+    updateLiveData(feats, { source: 'test-injected', err: '' });
+    return { total: allLiveFeatures.length, shown: visibleLiveFeatures.length };
+  },
+  simGps: function(lat, lon, heading, accuracy) {
+    if (!state.navMode) {
+      state.navMode = true;
+      const btn = document.getElementById('btnNav');
+      if (btn) { btn.classList.add('nav-on'); btn.setAttribute('aria-pressed', 'true'); }
+    }
+    applyGpsFix(lat, lon, heading, accuracy);
+  },
+  stopNav: stopNavMode
 };
 })();
 </script>
