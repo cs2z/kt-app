@@ -289,6 +289,13 @@ for _p31 in __import__('json').loads((VD / 'k33431mavdot.part').read_text(encodi
     assert MAPSTYLE.count(_p31['old']) == 1, ('k33431', MAPSTYLE.count(_p31['old']), _p31['old'][:80])
     MAPSTYLE = MAPSTYLE.replace(_p31['old'], _p31['new'])
 
+# k33432: térképi megállóbeállítások szinkronizálása eszközök között
+_K32 = _json.loads((VD / 'k33432mapsync.part').read_text(encoding='utf-8').split('<!--K33432MAPSYNC ', 1)[1].split(' K33432MAPSYNC-->', 1)[0])
+EDITS += [(a, b, 1) for a, b in _K32['core']]
+for _p32 in _K32['style']:
+    assert MAPSTYLE.count(_p32['old']) == 1, ('k33432', MAPSTYLE.count(_p32['old']))
+    MAPSTYLE = MAPSTYLE.replace(_p32['old'], _p32['new'])
+
 def make(kind, tag):
     src = f'kt-{kind}-v3.33.html'
     raw = (REL / src).read_bytes()
@@ -296,10 +303,10 @@ def make(kind, tag):
     t = raw.decode('utf-8')
     a = f"APP_VER='v3.33 · 2026-12-23 · Fejlesztői ({tag})'"
     assert t.count(a) == 1
-    t = t.replace(a, a.replace('v3.33', 'v3.34.31'), 1)
+    t = t.replace(a, a.replace('v3.33', 'v3.34.32'), 1)
     charset = '<meta charset="utf-8">'
     assert t.count(charset) >= 1 and t.index(charset) < 200
-    t = t.replace(charset, charset + '\n<meta name="kt-version" content="v3.34.31">', 1)
+    t = t.replace(charset, charset + '\n<meta name="kt-version" content="v3.34.32">', 1)
     f26b = (VD / 'k33426bpu.part').read_text(encoding='utf-8')
     bpu_edits = [(_p['old'], _p['new'], 1) for _p in _json.loads(f26b.split('<!--K33426BPU_PATCH', 1)[1].split('K33426BPU_PATCH-->', 1)[0])]
     for old, new, n in EDITS + bpu_edits:
