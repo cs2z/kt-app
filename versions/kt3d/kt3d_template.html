@@ -1636,7 +1636,7 @@ function ensureMhKioskLayer() {
   refreshMhKiosks();
 }
 
-// === v0.1.9: 2D nézetben a BKK megálló egyszerű cián pont ===
+// === v0.1.9/v0.1.10: 2D nézetben és 16-os zoom alatt a BKK megálló egyszerű cián pont ===
 const MH_FLAT_PITCH = 15;
 let mhViewBlend = null; // 0 = 2D pont, 1 = döntött 3D
 let mhViewTarget = null;
@@ -1664,14 +1664,14 @@ function paintMhViewBlend(v) {
     const glow = p + '-mh-flatglow';
     const sym = p + '-mh-dot';
     if (map.getLayer(dot)) {
-      map.setPaintProperty(dot, 'circle-opacity', 1 - v);
-      map.setPaintProperty(dot, 'circle-stroke-opacity', 1 - v);
+      map.setPaintProperty(dot, 'circle-opacity', ['step', ['zoom'], 1, MH_KIOSK_MINZOOM, 1 - v]);
+      map.setPaintProperty(dot, 'circle-stroke-opacity', ['step', ['zoom'], 1, MH_KIOSK_MINZOOM, 1 - v]);
     }
     if (map.getLayer(glow)) {
-      map.setPaintProperty(glow, 'circle-opacity', (night ? 0.34 : 0.26) * (1 - v));
+      map.setPaintProperty(glow, 'circle-opacity', ['step', ['zoom'], (night ? 0.34 : 0.26), MH_KIOSK_MINZOOM, (night ? 0.34 : 0.26) * (1 - v)]);
     }
     if (map.getLayer(sym)) {
-      map.setPaintProperty(sym, 'icon-opacity', ['step', ['zoom'], v, MH_KIOSK_MINZOOM, 0]);
+      map.setPaintProperty(sym, 'icon-opacity', 0);
     }
   });
   if (map.getLayer('bkk-mh-kiosk')) map.setPaintProperty('bkk-mh-kiosk', 'fill-extrusion-opacity', 0.96 * v);
@@ -1699,9 +1699,9 @@ function syncMhView() {
 }
 function mhLayerClickable(id) {
   const v = mhCurrentBlend();
-  if (/^bkk-[a-z]+-mh-flat$/.test(id)) return v < 0.5;
+  if (/^bkk-[a-z]+-mh-flat$/.test(id)) return v < 0.5 || map.getZoom() < MH_KIOSK_MINZOOM;
   if (id === 'bkk-mh-kiosk' || id === 'bkk-mh-kiosk-panel') return v >= 0.5;
-  if (/^bkk-[a-z]+-mh-dot$/.test(id)) return v >= 0.5;
+  if (/^bkk-[a-z]+-mh-dot$/.test(id)) return false;
   return true;
 }
 
@@ -1777,7 +1777,7 @@ function ensureAllLayers() {
         'icon-padding': 0
       },
       paint: {
-        'icon-opacity': ['step', ['zoom'], mhCurrentBlend(), MH_KIOSK_MINZOOM, 0],
+        'icon-opacity': 0,
         'icon-opacity-transition': { duration: 0, delay: 0 }
       }
     });
@@ -1786,7 +1786,7 @@ function ensureAllLayers() {
       paint: {
         'circle-radius': mhFlatSize(mhSt.size) * 2.2,
         'circle-color': '#2ce6ff',
-        'circle-opacity': (isNight ? 0.34 : 0.26) * (1 - mhCurrentBlend()),
+        'circle-opacity': ['step', ['zoom'], (isNight ? 0.34 : 0.26), MH_KIOSK_MINZOOM, (isNight ? 0.34 : 0.26) * (1 - mhCurrentBlend())],
         'circle-opacity-transition': { duration: 0, delay: 0 },
         'circle-blur': 0.85,
         'circle-pitch-alignment': 'map'
@@ -1797,11 +1797,11 @@ function ensureAllLayers() {
       paint: {
         'circle-radius': mhFlatSize(mhSt.size),
         'circle-color': '#2ce6ff',
-        'circle-opacity': 1 - mhCurrentBlend(),
+        'circle-opacity': ['step', ['zoom'], 1, MH_KIOSK_MINZOOM, 1 - mhCurrentBlend()],
         'circle-opacity-transition': { duration: 0, delay: 0 },
         'circle-stroke-color': '#06101c',
         'circle-stroke-width': 1.6,
-        'circle-stroke-opacity': 1 - mhCurrentBlend(),
+        'circle-stroke-opacity': ['step', ['zoom'], 1, MH_KIOSK_MINZOOM, 1 - mhCurrentBlend()],
         'circle-stroke-opacity-transition': { duration: 0, delay: 0 },
         'circle-pitch-alignment': 'map'
       }
