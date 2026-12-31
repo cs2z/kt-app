@@ -1,0 +1,863 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="kt-version" content="KT 3D v0.1.1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#050b18">
+<title>KT 3D v0.1.1</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="https://185-208-226-186.sslip.io/maps/lib/maplibre-gl.css">
+<style>
+  :root {
+    --bg: #050b18;
+    --glass: rgba(8, 16, 32, 0.76);
+    --glass-strong: rgba(10, 20, 40, 0.88);
+    --glass-hover: rgba(24, 42, 74, 0.88);
+    --border: rgba(125, 211, 252, 0.26);
+    --border-active: rgba(56, 189, 248, 0.72);
+    --accent: #38bdf8;
+    --accent-glow: rgba(56, 189, 248, 0.38);
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --shadow: 0 10px 30px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body, #map {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    background: var(--bg);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: var(--text);
+    overflow: hidden;
+    user-select: none;
+  }
+  body.theme-day { --bg: #dce8f5; }
+
+  .maplibregl-ctrl-attrib,
+  .maplibregl-ctrl-logo,
+  .maplibregl-ctrl-bottom-left,
+  .maplibregl-ctrl-bottom-right {
+    display: none !important;
+  }
+
+  /* === Top-left: Version badge + MÁV layer pills === */
+  #hudTopLeft {
+    position: fixed;
+    top: max(12px, env(safe-area-inset-top));
+    left: max(12px, env(safe-area-inset-left));
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    pointer-events: none;
+  }
+  #verBadge {
+    pointer-events: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 13px;
+    border-radius: 999px;
+    background: var(--glass-strong);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow);
+    backdrop-filter: blur(14px) saturate(150%);
+    -webkit-backdrop-filter: blur(14px) saturate(150%);
+    font: 800 12.5px/1 ui-monospace, Menlo, Consolas, monospace;
+    letter-spacing: 0.04em;
+    color: #e0f2fe;
+  }
+  .ver-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: #38bdf8;
+    box-shadow: 0 0 10px #38bdf8, 0 0 4px #e0f2fe;
+    flex: 0 0 auto;
+  }
+
+  #layerPills {
+    pointer-events: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px;
+    border-radius: 999px;
+    background: var(--glass);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow);
+    backdrop-filter: blur(14px) saturate(150%);
+    -webkit-backdrop-filter: blur(14px) saturate(150%);
+  }
+  .pill-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 32px;
+    padding: 0 11px;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    background: rgba(15, 23, 42, 0.55);
+    color: var(--muted);
+    font: 700 12px/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    cursor: pointer;
+    transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease, transform 0.12s ease, box-shadow 0.16s ease;
+  }
+  .pill-btn:active { transform: scale(0.95); }
+  .pill-btn.on {
+    background: rgba(14, 165, 233, 0.22);
+    border-color: var(--border-active);
+    color: #f8fafc;
+    box-shadow: 0 0 14px rgba(56, 189, 248, 0.22);
+  }
+  .pill-swatch {
+    width: 11px; height: 11px;
+    border-radius: 50%;
+    background: radial-gradient(circle, var(--sw-in, #ffffff) 0%, var(--sw-in, #ffffff) 44%, var(--sw-out, #ff3d3d) 48%, var(--sw-out, #ff3d3d) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.45);
+    box-shadow: 0 0 6px var(--sw-out, #ff3d3d);
+    flex: 0 0 auto;
+  }
+
+  /* === Top-right: Futuristic glassy 3D control rail === */
+  #hudRight {
+    position: fixed;
+    top: max(12px, env(safe-area-inset-top));
+    right: max(12px, env(safe-area-inset-right));
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .ctrl-group {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 4px;
+    border-radius: 18px;
+    background: var(--glass);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow);
+    backdrop-filter: blur(14px) saturate(150%);
+    -webkit-backdrop-filter: blur(14px) saturate(150%);
+  }
+  .ctrl-btn {
+    width: 44px;
+    min-height: 42px;
+    padding: 4px 2px;
+    border-radius: 14px;
+    border: 1px solid transparent;
+    background: rgba(15, 23, 42, 0.5);
+    color: var(--text);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    cursor: pointer;
+    font: 700 10px/1.1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    transition: background 0.16s ease, border-color 0.16s ease, transform 0.12s ease, box-shadow 0.16s ease;
+  }
+  .ctrl-btn:hover { background: var(--glass-hover); }
+  .ctrl-btn:active { transform: scale(0.94); }
+  .ctrl-btn.on {
+    background: rgba(14, 165, 233, 0.24);
+    border-color: var(--border-active);
+    color: #e0f2fe;
+    box-shadow: 0 0 14px var(--accent-glow);
+  }
+  .ctrl-btn .ic {
+    font-size: 16px;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .ctrl-btn .sub {
+    font: 700 9.5px/1 ui-monospace, Menlo, Consolas, monospace;
+    color: #bae6fd;
+    letter-spacing: 0.02em;
+  }
+  .ctrl-btn:not(.on) .sub { color: var(--muted); }
+  #compassNeedle {
+    width: 22px; height: 22px;
+    display: block;
+    transition: transform 0.08s linear;
+  }
+
+  /* === Bottom-left: Minimal camera telemetry pill === */
+  #camHud {
+    position: fixed;
+    left: max(12px, env(safe-area-inset-left));
+    bottom: max(12px, env(safe-area-inset-bottom));
+    z-index: 15;
+    padding: 6px 11px;
+    border-radius: 999px;
+    background: var(--glass);
+    border: 1px solid rgba(125, 211, 252, 0.2);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    font: 700 11px/1 ui-monospace, Menlo, Consolas, monospace;
+    color: #cbd5e1;
+    letter-spacing: 0.03em;
+    pointer-events: none;
+  }
+
+  /* === Station tap popup (name only, glassy) === */
+  .maplibregl-popup.kt3d-pop .maplibregl-popup-content {
+    background: var(--glass-strong);
+    color: #f8fafc;
+    border: 1px solid var(--border-active);
+    border-radius: 14px;
+    padding: 9px 30px 9px 12px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6), 0 0 18px rgba(56, 189, 248, 0.2);
+    backdrop-filter: blur(14px) saturate(160%);
+    -webkit-backdrop-filter: blur(14px) saturate(160%);
+    font: 700 13.5px/1.25 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  .maplibregl-popup.kt3d-pop .maplibregl-popup-tip {
+    border-top-color: rgba(10, 20, 40, 0.92);
+    border-bottom-color: rgba(10, 20, 40, 0.92);
+  }
+  .maplibregl-popup.kt3d-pop .maplibregl-popup-close-button {
+    color: #94a3b8;
+    font-size: 16px;
+    padding: 4px 8px;
+    right: 2px;
+    top: 2px;
+  }
+  .maplibregl-popup.kt3d-pop .maplibregl-popup-close-button:hover {
+    color: #f8fafc;
+    background: transparent;
+  }
+  .kt3d-pop-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    white-space: nowrap;
+  }
+
+  /* === Loading veil === */
+  #bootStatus {
+    position: fixed;
+    left: 50%; top: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 30;
+    padding: 12px 18px;
+    border-radius: 14px;
+    background: var(--glass-strong);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    font: 700 13px/1.3 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: #e0f2fe;
+    transition: opacity 0.25s ease;
+  }
+  #bootStatus.hide { opacity: 0; pointer-events: none; }
+
+  @media (max-width: 600px) {
+    #verBadge { padding: 6px 11px; font-size: 11.5px; }
+    .pill-btn { height: 30px; padding: 0 9px; font-size: 11.5px; }
+    .ctrl-btn { width: 40px; min-height: 38px; }
+  }
+</style>
+</head>
+<body>
+<div id="map" role="application" aria-label="KT 3D térkép"></div>
+
+<div id="hudTopLeft">
+  <div id="verBadge"><span class="ver-dot" aria-hidden="true"></span><span>KT 3D v0.1.1</span></div>
+  <div id="layerPills" role="group" aria-label="MÁV rétegek">
+    <button type="button" class="pill-btn on" id="btnPu" aria-pressed="true" title="MÁV Pályaudvarok (Pu)">
+      <span class="pill-swatch" id="swPu"></span><span>MÁV Pu</span>
+    </button>
+    <button type="button" class="pill-btn on" id="btnMh" aria-pressed="true" title="MÁV Megállóhelyek (Mh)">
+      <span class="pill-swatch" id="swMh"></span><span>MÁV Mh</span>
+    </button>
+  </div>
+</div>
+
+<div id="hudRight">
+  <div class="ctrl-group">
+    <button type="button" class="ctrl-btn on" id="btnPitch" aria-pressed="true" title="3D döntés váltása (0° / 60°)">
+      <span class="ic">3D</span>
+      <span class="sub" id="lblPitch">55°</span>
+    </button>
+    <button type="button" class="ctrl-btn on" id="btnBldg" aria-pressed="true" title="3D épületek be/ki">
+      <span class="ic">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 2L3 7v10l9 5 9-5V7l-9-5z"></path>
+          <path d="M12 12l9-5"></path>
+          <path d="M12 12v10"></path>
+          <path d="M12 12L3 7"></path>
+        </svg>
+      </span>
+      <span class="sub">Épület</span>
+    </button>
+    <button type="button" class="ctrl-btn on" id="btnTheme" aria-pressed="true" title="Nappali / Éjszakai mód">
+      <span class="ic" id="icTheme">🌙</span>
+      <span class="sub" id="lblTheme">Éjjel</span>
+    </button>
+  </div>
+  <div class="ctrl-group">
+    <button type="button" class="ctrl-btn" id="btnCompass" title="Észak visszaállítása">
+      <svg id="compassNeedle" viewBox="0 0 24 24" aria-hidden="true">
+        <polygon points="12,3 15.5,12 12,10.2 8.5,12" fill="#38bdf8"></polygon>
+        <polygon points="12,21 15.5,12 12,13.8 8.5,12" fill="#64748b"></polygon>
+        <circle cx="12" cy="12" r="1.6" fill="#f8fafc"></circle>
+      </svg>
+      <span class="sub">É</span>
+    </button>
+    <button type="button" class="ctrl-btn" id="btnZoomIn" title="Nagyítás" aria-label="Nagyítás">
+      <span class="ic" style="font-size:19px;font-weight:800">+</span>
+    </button>
+    <button type="button" class="ctrl-btn" id="btnZoomOut" title="Kicsinyítés" aria-label="Kicsinyítés">
+      <span class="ic" style="font-size:19px;font-weight:800">−</span>
+    </button>
+  </div>
+</div>
+
+<div id="camHud" aria-live="off">Z13.2 · 55° · 0°</div>
+<div id="bootStatus">KT 3D térkép betöltése…</div>
+
+<script src="https://185-208-226-186.sslip.io/maps/lib/maplibre-gl.js"></script>
+<script src="https://185-208-226-186.sslip.io/maps/lib/pmtiles.js"></script>
+<script>
+(function(){
+'use strict';
+
+const VERSION = 'KT 3D v0.1.1';
+const MAPS_BASE = 'https://185-208-226-186.sslip.io/maps/';
+const STYLE_DAY = MAPS_BASE + 'style-day.json';
+const STYLE_NIGHT = MAPS_BASE + 'style-night.json';
+const STYLE_KEY = 'kt_map_style_v1';
+const PU_THRESHOLD = 2000;
+
+/* KT K88MD vasúti állomáslista: [név, lat, lon, végállomási_menet, össz_menet] */
+const MAV_RAW = [["Budapest-Nyugati",47.51083,19.0575,5956,5956],["Budapest-Keleti",47.50028,19.08417,4051,4106],["Budapest-Déli",47.49889,19.025,3327,3327],["Győr",47.68194,17.63472,2299,3909],["Hegyeshalom",47.91389,17.14556,2117,2008],["Debrecen",47.52028,21.62861,2077,2990],["Szolnok",47.17917,20.17583,1907,3564],["Szeged vasútállomás",46.23979,20.14256,1860,1860],["Hódmezővásárhely vasútállomás",46.41324,20.3387,1707,1707],["Szombathely",47.23778,16.6325,1671,1918],["Budapest-Kelenföld",47.46444,19.02,1402,5980],["Szentgotthárd",46.95722,16.26306,1389,934],["Székesfehérvár",47.18361,18.42472,1284,2540],["Esztergom",47.7775,18.74361,1238,1238],["Vác",47.78278,19.13306,1129,1895],["Nyíregyháza",47.94667,21.70556,989,1806],["Kecskemét",46.91389,19.70083,985,1404],["Záhony",48.40222,22.18361,965,936],["Lajosmizse",47.02833,19.54278,961,993],["Miskolc-Tiszai",48.09872,20.81092,910,1535],["Celldömölk",47.26139,17.15194,862,1154],["Füzesabony",47.75139,20.41528,776,1190],["Szob",47.82111,18.86194,766,766],["Békéscsaba",46.66972,21.08167,758,1307],["Szeged",46.23972,20.14306,749,749],["Monor",47.34545,19.43701,737,1748],["Cegléd",47.18278,19.80611,734,2599],["Sopron",47.67778,16.58722,723,723],["Hatvan",47.66361,19.67139,712,1510],["Pécs",46.06583,18.22361,687,687],["Mátészalka",47.95139,22.31333,621,676],["Dombóvár",46.37,18.14972,620,799],["Szentes",46.65778,20.2725,592,668],["Lőkösháza",46.43222,21.2375,551,551],["Gödöllő",47.59222,19.35861,538,1165],["Kőbánya-Kispest",47.46389,19.14944,537,4392],["Martonvásár",47.32139,18.78167,504,1153],["Tapolca",46.87778,17.42861,504,762],["Keszthely",46.75833,17.24806,479,660],["Aszód",47.64747,19.49288,463,935],["Komárom",47.74944,18.11361,462,1778],["Püspökladány",47.3275,21.12889,462,1620],["Nyírábrány",47.52389,22.01694,462,462],["Kaposvár",46.35278,17.795,443,649],["Pusztaszabolcs",47.13972,18.76167,429,782],["Sülysáp",47.45194,19.5275,428,1158],["Baja",46.18701,18.9576,426,426],["Balatonfüred",46.95583,17.88306,418,588],["Zalaegerszeg",46.83306,16.84833,408,444],["Kiskunhalas",46.43357,19.49393,402,414],["Siófok",46.90778,18.05389,393,1024],["Hűvösvölgy",47.5412,18.96351,373,373],["Széchenyihegy",47.49413,18.97705,373,373],["Tiszalök",48.01306,21.36917,363,363],["Kiskunfélegyháza",46.7067,19.83474,358,848],["Nagykanizsa",46.44083,16.98667,347,461],["Szerencs",48.15556,21.21444,340,852],["Csorna",47.60194,17.24889,329,1133],["Eger",47.89167,20.38167,328,328],["Dabas",47.19472,19.32889,317,1049],["Vésztő",46.93889,21.26361,311,311],["Vásárosnamény",48.12667,22.30611,305,344],["Orosháza",46.56611,20.66472,297,616],["Hidasnémeti",48.50833,21.22972,291,291],["Kőszeg",47.38222,16.55639,290,290],["Rákos",47.48889,19.17472,286,2243],["Somoskőújfalu",48.15472,19.81556,282,282],["Pilisvörösvár",47.61444,18.90222,281,861],["Fonyód",46.75028,17.55889,280,995],["Kisújszállás",47.22389,20.75111,279,972],["Mezőhegyes",46.31083,20.81556,279,279],["Rajka",47.99556,17.19139,275,247],["Kál-Kápolna",47.73417,20.25417,271,543],["Mezőtúr",47.0125,20.62278,264,786],["Veszprém",47.11889,17.91,264,442],["Balassagyarmat",48.07111,19.29361,263,263],["Szentlőrinc",46.03333,17.99083,246,758],["Gyékényes",46.24917,16.95639,241,357],["Oroszlány",47.48694,18.30861,240,240],["Nagykáta",47.40972,19.73778,239,758],["Tiborszállás",47.81528,22.40278,232,232],["Mosonmagyaróvár",47.84972,17.26722,225,1825],["Dunaújváros",46.96056,18.91389,220,220],["Tatabánya",47.58556,18.39306,216,2554],["Biharkeresztes",47.13556,21.72139,204,190],["Hódmezővásárhely",46.41333,20.34,203,429],["Bakonyszentlászló",47.39556,17.8175,199,349],["Kötegyán",46.75833,21.47972,197,309],["Százhalombatta",47.32222,18.89917,196,754],["Fertőszentmiklós",47.6,16.85889,195,719],["Fertőszéplak-Fertőd",47.61889,16.85083,195,195],["Tárnok",47.36556,18.87389,194,1327],["Hetényegyháza",46.93083,19.595,192,496],["Almásfüzitő",47.72528,18.26222,190,1020],["Ózd",48.2225,20.29472,189,189],["Sátoraljaújhely",48.38583,21.65778,188,188],["Gyoma",46.92583,20.82167,174,716],["Balatonszentgyörgy",46.69278,17.28889,173,807],["Gyöngyös",47.78306,19.93722,155,155],["Szeged, Rókus vasútállomás",46.26611,20.12569,154,1860],["Szekszárd",46.34944,18.7125,140,325],["Szeghalom",47.01528,21.14833,135,302],["Barcs",45.95194,17.44694,132,198],["Bátaszék",46.20222,18.71556,128,327],["Vámosgyörk",47.68611,19.92778,120,499],["Görögszállás",48.04,21.555,120,417],["Sellye",45.87333,17.85889,114,114],["Ajka",47.1059,17.57294,113,339],["Sárbogárd",46.89694,18.61194,109,461],["Pápa",47.34056,17.45889,109,408],["Süttő",47.76111,18.455,108,592],["Komló",46.18917,18.26528,106,106],["Tiszaújváros",47.92611,21.03056,104,104],["Lábatlan",47.75194,18.51333,98,690],["Lakitelek",46.87306,20.00361,97,233],["Balatonfenyves GV",46.7125,17.47917,94,94],["Diósjenő",47.94,19.04944,93,174],["Őriszentpéter",46.82889,16.41528,89,105],["Magyarbóly",45.83417,18.49194,89,89],["Tolna-Mözs",46.41639,18.75056,86,240],["Villány",45.8775,18.45139,82,171],["Abaújszántó",48.28694,21.18167,82,82],["Szarvas",46.86083,20.56667,80,196],["Táborfalva",47.09855,19.47932,76,765],["Fehérgyarmat",47.97917,22.52444,76,103],["Tornanádaska",48.55833,20.78722,76,76],["Mohács",46.0025,18.68333,74,74],["Bicske",47.48417,18.6175,73,795],["Zalaszentiván",46.8875,16.90944,72,477],["Tiszafüred",47.62778,20.75611,71,269],["Balmazújváros",47.61389,21.34806,69,338],["Ukk",47.04194,17.19583,59,299],["Simontornya",46.75658,18.54067,56,222],["Győrszabadhegy",47.66306,17.64806,54,630],["Tab",46.73417,18.04111,54,78],["Szilvásvárad",48.11345,20.37919,52,52],["Egyek",47.61694,20.88361,50,270],["Isaszeg",47.53772,19.38895,48,860],["Hortobágy",47.58611,21.15472,48,269],["Röszke",46.19261,20.03055,48,48],["Zajta",47.9025,22.79611,47,47],["Szántód",46.86194,17.89917,46,254],["Kétegyháza",46.5325,21.17194,44,659],["Csisztafürdő",46.68141,17.5618,42,42],["Somogyszentpál",46.63861,17.47861,42,42],["Ócsa",47.30139,19.23222,40,1071],["Kisköre",47.49556,20.48167,40,303],["Zirc",47.26667,17.87806,40,168],["Rédics",46.61806,16.47111,40,40],["Drégelypalánk",48.055,19.04611,39,96],["Decs",46.28389,18.75611,35,252],["Piliscsaba",47.63806,18.82972,34,581],["Gyula",46.65639,21.27333,34,321],["Tiszatenyő",47.13417,20.3725,33,345],["Hajdúnánás",47.83194,21.42667,33,250],["Sümeg",46.98111,17.27083,32,292],["Látókép",47.55787,21.52437,32,276],["Tiszakécske",46.93751,20.08202,32,175],["Nagydorog",46.61548,18.65002,32,154],["Pincehely",46.68139,18.43,30,166],["Kunszentmárton",46.84833,20.29333,28,256],["Óbuda",47.56861,19.03389,24,391],["Kazincbarcika",48.26444,20.6275,24,213],["Felsőmocsolád",46.55639,17.8225,24,88],["Csengele",46.53832,19.90901,24,79],["Sásd",46.25722,18.10472,19,355],["Jászapáti",47.51361,20.155,18,82],["Karcag",47.30333,20.92806,16,709],["Kunhegyes",47.37667,20.64111,16,295],["Vácrátót",47.73278,19.21778,16,208],["Kisbárapáti",46.615,17.86667,16,64],["Karád",46.68111,17.87472,16,48],["Szany-Rábaszentandrás",47.46083,17.31528,16,40],["Bajánsenye",46.81806,16.35806,16,16],["Vaja-Rohod",48.00639,22.16417,15,108],["Nagyszénás",46.67278,20.67417,14,130],["Osztopán",46.51556,17.65694,12,299],["Tar",47.95611,19.74639,11,293],["Hajdúböszörmény",47.66806,21.52417,11,261],["Berettyóújfalu",47.21232,21.53222,10,184],["Bükkösd",46.11306,17.99944,10,172],["Imremajor",46.68056,17.49972,10,94],["Újszász",47.28583,20.06694,8,908],["Somogyszob",46.28917,17.30556,8,221],["Újudvar",46.54222,16.98056,8,8],["Répcelak",47.41889,17.00889,6,470],["Pilis",47.27972,19.53639,5,1023],["Nyírbátor",47.8425,22.13111,5,259],["Körmend",47.01639,16.59917,4,483],["Balatonakali-Dörgicse",46.88,17.74778,4,324],["Zánka-Erzsébettábor",46.8775,17.70917,4,244],["Egervár-Vasboldogasszony",46.94222,16.86222,4,206],["Szigetvár",46.04333,17.80194,4,194],["Medgyesegyháza",46.49528,21.02917,4,176],["Darány",45.99222,17.59861,4,171],["Abaliget",46.15278,18.07361,4,170],["Godisa",46.22333,18.10472,4,170],["Mernye",46.50944,17.83222,4,92],["Szendrő",48.40073,20.72135,4,80],["Kelebia",46.19472,19.61,4,4],["Rákospalota-Újpest",47.56583,19.11194,2,1216],["Szajol",47.17056,20.29528,2,872],["Tuzsér",48.34222,22.13167,2,559],["Tápiószentmárton",47.37333,19.79778,2,522],["Devecser",47.1125,17.43528,2,238],["Murakeresztúr",46.36389,16.87694,2,135],["Ferihegy",47.43722,19.22389,1,2940],["Hódmezővásárhelyi Népkert vasútállomás",46.40373,20.31299,1,1707],["Hajdúszoboszló",47.42944,21.40694,1,1236],["Budafok",47.42583,19.04139,1,1230],["Pestszentimre felső",47.41361,19.17333,1,1053],["Pestszentlőrinc",47.45472,19.18278,1,941],["Lébény-Mosonszentmiklós",47.75528,17.42639,1,904],["Hernád",47.16139,19.4025,1,733],["Herceghalom",47.49361,18.74611,1,673],["Kápolnásnyék",47.24556,18.69222,1,631],["Szár",47.485,18.5275,1,600],["Nyékládháza",47.9925,20.84056,1,574],["Demecser",48.11167,21.92667,1,558],["Győrszentiván",47.68861,17.74556,1,533],["Szihalom",47.76694,20.49194,1,451],["Rudnaykert",47.7175,19.25778,1,385],["Csopak",46.97472,17.93111,1,383],["Tarcal",48.125,21.34,1,271],["Várpalota",47.19444,18.14917,1,258],["Sárosd",47.03972,18.66028,1,182],["Belsőkamaráspuszta",46.34194,20.84889,1,177],["Kulcs",47.05111,18.8975,1,165],["Hernádszurdok",48.48722,21.21389,1,97],["Drégely",48.04222,19.05611,1,82],["Zugló",47.51139,19.10139,0,3761],["Kőbánya alsó",47.48306,19.12722,0,2598],["Kőbánya felső",47.49194,19.13389,0,2022],["Szeged, Anna-kút",46.25618,20.14759,0,1860],["Szeged, Aradi vértanúk tere",46.24784,20.147,0,1860],["Szeged, Bécsi körút",46.24346,20.14381,0,1860],["Szeged, Damjanich utca",46.26275,20.13525,0,1860],["Szeged, Pulz utca",46.26445,20.12606,0,1860],["Szeged, Rókusi templom",46.25926,20.14177,0,1860],["Szeged, Somogyi utca",46.25046,20.14771,0,1860],["Szeged, Széchenyi tér",46.25268,20.14935,0,1860],["Szeged, Tavasz utca",46.26071,20.13905,0,1860],["Szeged, Vásárhelyi Pál utca",46.26417,20.13111,0,1860],["Hódmezővásárhely, Hősök tere",46.41218,20.31759,0,1707],["Hódmezővásárhely, Kossuth tér",46.41465,20.31973,0,1707],["Hódmezővásárhely, Kálvin János tér",46.41668,20.32853,0,1707],["Hódmezővásárhely, Strandfürdő",46.40915,20.31567,0,1707],["Algyő",46.33556,20.19611,0,1706],["Tata",47.665,18.3275,0,1355],["Vác-Alsóváros",47.77306,19.14972,0,1339],["Esztergom-Kertváros",47.74333,18.71917,0,1238],["Érd alsó",47.37972,18.92306,0,1156],["Győr-Gyárváros",47.68444,17.66389,0,1141],["Érd felső",47.38111,18.92222,0,1138],["Rákosrendező",47.52556,19.08944,0,1104],["Felsőpakony",47.34306,19.23056,0,1053],["Gyál",47.37667,19.21944,0,1053],["Gyál felső",47.39028,19.20472,0,1053],["Pestszentimre",47.40222,19.18861,0,1053],["Kispest",47.44814,19.15755,0,1052],["Inárcs-Kakucs",47.24722,19.31778,0,1049],["Vecsés",47.40855,19.25652,0,1025],["Abony",47.17306,20.01639,0,1022],["Albertirsa",47.24028,19.60639,0,1018],["Üllő",47.39083,19.34889,0,1001],["Budatétény",47.405,19.01639,0,989],["Barosstelep",47.39889,18.98917,0,987],["Érdliget",47.39028,18.93778,0,987],["Szeged, Galamb utca",46.24153,20.1423,0,942],["Szemeretelep",47.44306,19.21417,0,941],["Hosszúberek-Péteri",47.37056,19.38972,0,940],["Vecsés-Kertekalja",47.40333,19.27139,0,940],["Gyömrő",47.42972,19.39333,0,929],["Szeged, Bem utca",46.2402,20.14125,0,918],["Kimle-Károlyháza",47.80389,17.34278,0,904],["Abda",47.69083,17.54056,0,903],["Öttevény",47.71972,17.48917,0,903],["Monorierdő",47.30889,19.49917,0,898],["Budai út",47.20833,19.73139,0,893],["Ceglédbercel",47.21583,19.65861,0,893],["Ceglédbercel-Cserő",47.21028,19.68694,0,893],["Aquincum",47.56622,19.04827,0,885],["Újpest",47.55889,19.07972,0,885],["Debrecen-Csapókert",47.54056,21.64806,0,873],["Akadémiaújtelep",47.48572,19.22294,0,860],["Pécel",47.49389,19.33889,0,860],["Rákoscsaba",47.49222,19.28472,0,860],["Rákosliget",47.48611,19.25778,0,860],["Levél",47.88972,17.1925,0,857],["Solymár",47.59611,18.95,0,857],["Dunakeszi-Gyártelep",47.64361,19.135,0,815],["Felsőgöd",47.70556,19.14333,0,815],["Rákoshegy",47.46861,19.24556,0,811],["Rákoscsaba-Újtelep",47.4875,19.27194,0,802],["Velence",47.22694,18.66389,0,793],["Nagymaros-Visegrád",47.79139,18.95917,0,766],["Biatorbágy",47.48028,18.83444,0,765],["Kisvárda",48.20833,22.07833,0,765],["Bicske alsó",47.48639,18.64278,0,764],["Ebes",47.46278,21.48889,0,744],["Kaba",47.36889,21.25944,0,743],["Istvántelek",47.55028,19.10639,0,737],["Örkény",47.13278,19.44722,0,733],["Alsógalla",47.56334,18.4251,0,732],["Gyón",47.17833,19.35556,0,732],["Felsőlajos",47.06883,19.49842,0,721],["Dunakeszi",47.62611,19.13611,0,717],["Balatonfenyves",46.71361,17.48278,0,702],["Balatonmáriafürdő",46.70417,17.37472,0,702],["Szentmártonkáta",47.43194,19.68056,0,700],["Szőlősnyaraló",47.45028,19.56111,0,700],["Tápiószecső",47.44306,19.61472,0,700],["Ecser",47.43944,19.31806,0,699],["Maglód",47.43889,19.34083,0,699],["Maglódi nyaraló",47.43417,19.36361,0,699],["Mende",47.42694,19.43972,0,699],["Pusztaszentistván",47.43987,19.47025,0,699],["Rákoskert",47.45639,19.29611,0,699],["Mezőkövesd",47.79722,20.5675,0,695],["Törökszentmiklós",47.17028,20.41361,0,693],["Eternitgyár",47.75554,18.53001,0,690],["Gárdony",47.20583,18.62472,0,690],["Nyergesújfalu",47.76111,18.56167,0,690],["Nyergesújfalu felső",47.76222,18.54056,0,690],["Nagykőrös",47.03833,19.76,0,685],["Újfehértó",47.81444,21.70639,0,678],["Bocskaikert",47.6425,21.66639,0,677],["Hajdúhadház",47.68694,21.67917,0,677],["Téglás",47.71472,21.68472,0,677],["Tokod",47.735,18.675,0,672],["Tát",47.7412,18.64783,0,672],["Balatonboglár",46.77611,17.64722,0,667],["Balatonföldvár",46.85389,17.88139,0,667],["Balatonlelle",46.7875,17.69417,0,667],["Balatonszemes",46.81194,17.77639,0,666],["Agárd",47.19767,18.60491,0,662],["Zagyvarékas",47.24423,20.09744,0,662],["Zamárdi",46.88,17.94472,0,642],["Budaörs",47.4475,18.965,0,638],["Törökbálint",47.45,18.90861,0,638],["Érd",47.36972,18.90083,0,625],["Balatonszárszó",46.83222,17.83028,0,623],["Baracska",47.29722,18.75333,0,622],["Lepsény",46.9875,18.24806,0,613],["Tóvároskert",47.64611,18.34861,0,609],["Szárliget",47.51833,18.49583,0,600],["Ács",47.71722,18.00444,0,595],["Piszke",47.75307,18.47802,0,592],["Klotildliget",47.63778,18.84639,0,580],["Szabadságliget",47.62612,18.89348,0,580],["Háros",47.41222,19.035,0,577],["Maroshegy",47.15833,18.40667,0,565],["Nagytétény-Diósd",47.39833,18.97444,0,561],["Ajak",48.1865,22.04897,0,558],["Fényeslitke",48.26722,22.10722,0,558],["Gégény",48.12833,21.95194,0,558],["Iváncsa",47.17778,18.81194,0,558],["Kisvárda-Hármasút",48.22833,22.09194,0,558],["Komoró",48.30528,22.11806,0,558],["Pátroha",48.15861,21.99667,0,558],["Kemecse",48.06556,21.80167,0,557],["Kék",48.09333,21.88389,0,557],["Nyírbogdány",48.08222,21.85528,0,557],["Sóstó",47.99805,21.72905,0,557],["Sóstóhegy",48.01222,21.74278,0,557],["Tiszabezdéd",48.37139,22.145,0,557],["Fegyvernek-Örményes",47.19444,20.5575,0,556],["Kismaros",47.8275,19.01028,0,552],["Verőce",47.82389,19.02944,0,552],["Szob alsó",47.81667,18.8725,0,551],["Zebegény",47.80139,18.90889,0,551],["Dorog",47.72333,18.73278,0,548],["Leányvár",47.68759,18.77255,0,548],["Pilisjászfalu",47.65611,18.79778,0,548],["Mezőberény",46.81472,21.01306,0,542],["Murony",46.75694,21.03806,0,542],["Göd",47.68778,19.1375,0,539],["Almásfüzitő felső",47.73139,18.21639,0,536],["Szőny",47.73556,18.1775,0,536],["Vértesszőlős",47.61944,18.37528,0,536],["Gödöllő-Állami telepek",47.56444,19.37556,0,533],["Csörög",47.73583,19.19639,0,532],["Nagyszentjános",47.70556,17.87139,0,532],["Alsógöd",47.67694,19.13444,0,529],["Dunakeszi alsó",47.60778,19.12889,0,529],["Sződ-Sződliget",47.72806,19.15472,0,529],["Kapuvár",47.58194,17.04694,0,524],["Farmos",47.35528,19.8375,0,521],["Tápiógyörgye",47.325,19.95,0,521],["Tápiószele",47.34631,19.8735,0,521],["Bag",47.64111,19.47167,0,509],["Máriabesnyő",47.59556,19.38972,0,509],["Tócóvölgy",47.52944,21.58889,0,497],["Kecskemét alsó",46.89583,19.69222,0,496],["Kecskemét-Máriaváros",46.90119,19.67591,0,496],["Miklóstelep",46.91341,19.63091,0,496],["Úrihegy",46.91778,19.62139,0,496],["Apafa",47.58405,21.65586,0,494],["Nagymaros",47.78028,18.95222,0,494],["Dunaalmás",47.73306,18.32639,0,484],["Neszmély",47.73444,18.34528,0,484],["Süttő felső",47.75667,18.43722,0,484],["Várhegyalja",47.73778,18.36667,0,484],["Egyházasrádóc",47.09139,16.62,0,483],["Ják-Balogunyom",47.16139,16.63056,0,483],["Szombathely-Szőlős",47.20639,16.64167,0,483],["Alsórönök",46.96417,16.37944,0,479],["Csákánydoroszló",46.97833,16.49972,0,479],["Haris",46.96472,16.2825,0,479],["Horvátnádalja",47.00528,16.54444,0,479],["Rátót",46.9675,16.43306,0,479],["Szabadbattyán",47.10528,18.38833,0,478],["Kistelek",46.46694,19.96694,0,474],["Szatymaz",46.34562,20.04374,0,474],["Tura",47.62639,19.5975,0,473],["Balatonberény",46.71389,17.31694,0,472],["Felsőzsolca",48.08361,20.86611,0,472],["Sárvár",47.25917,16.92889,0,470],["Tokaj",48.11278,21.40667,0,463],["Emőd",47.93056,20.82278,0,453],["Mezőkeresztes-Mezőnyárád",47.84556,20.67028,0,453],["Balatonaliga",46.98444,18.17139,0,450],["Csincse",47.89083,20.76417,0,450],["Mezőkövesd felső",47.80722,20.59139,0,450],["Vámospércs",47.51806,21.89389,0,435],["Piliscsév",47.67389,18.79139,0,434],["Balatonalmádi",47.02833,18.015,0,433],["Szabadisóstó",46.93389,18.11806,0,424],["Velencefürdő",47.21861,18.64806,0,424],["Debrecen-Szabadságtelep",47.52778,21.65861,0,419],["Szabadifürdő",46.92451,18.10033,0,414],["Hódmezővásárhelyi Népkert",46.40333,20.31278,0,406],["Aranyvölgy",47.57379,19.01749,0,403],["Balatongyörök",46.75194,17.35444,0,402],["Gyenesdiás",46.76333,17.29278,0,402],["Vonyarcvashegy",46.75528,17.31833,0,402],["Erdőkertes",47.66222,19.29583,0,400],["Fót",47.61139,19.18167,0,400],["Fótújfalu",47.615,19.19278,0,400],["Ivacs",47.64194,19.27389,0,400],["Mezőzombor",48.15694,21.26778,0,400],["Veresegyház",47.64917,19.28861,0,400],["Őrbottyán",47.68583,19.28361,0,400],["Szélhegy",47.60111,18.92806,0,399],["Vörösvárbánya",47.61,18.91361,0,399],["Üröm",47.58056,19.00222,0,399],["Dinnyés",47.17972,18.56083,0,394],["Angyalföld",47.54972,19.09,0,391],["Boba",47.18333,17.19139,0,388],["Máriaudvar",47.75194,19.165,0,385],["Váchartyán",47.72583,19.24889,0,385],["Balatonakarattya",47.01722,18.16778,0,384],["Balatonfűzfő",47.06028,18.0425,0,384],["Balatonkenese",47.0325,18.10556,0,384],["Vicziántelep",47.67583,19.28611,0,384],["Alsóörs",46.98528,17.97472,0,382],["Ercsi",47.24722,18.87528,0,381],["Hernádnémeti-Bőcs",48.05139,20.985,0,380],["Taktaharkány",48.09167,21.12861,0,380],["Taktaszada",48.1125,21.14944,0,380],["Tiszalúc",48.03972,21.0575,0,380],["Jánosháza",47.11583,17.17167,0,378],["Csillebérc",47.4982,18.96169,0,373],["Jánoshegy",47.51433,18.95047,0,373],["Normafa",47.5,18.97056,0,373],["Szépjuhászné",47.52828,18.95525,0,373],["Virágvölgy",47.50597,18.95876,0,373],["Pettend",47.26,18.70889,0,371],["Balatonvilágos",46.96417,18.15722,0,369],["Haláp",47.52167,21.81833,0,354],["Hárshegy",47.53532,18.96143,0,353],["Porpác",47.23861,16.8325,0,346],["Vép",47.23583,16.7275,0,343],["Galgamácsa",47.69389,19.3925,0,339],["Iklad-Domony",47.65806,19.44444,0,339],["Magdolnavölgy",47.6475,18.81889,0,337],["Hékéd",46.675,20.26667,0,334],["Pannonhalma",47.54778,17.74083,0,331],["Kondoroskert",47.52556,21.71389,0,322],["Kétpó",47.07694,20.48778,0,322],["Kemenesmihályfa",47.27806,17.11111,0,321],["Nagysimonyi",47.26556,17.05889,0,321],["Ostffyasszonyfa",47.28389,17.02389,0,321],["Badacsony",46.78861,17.50639,0,320],["Badacsonytomaj",46.80472,17.51806,0,320],["Nagycsere",47.52389,21.76306,0,320],["Révfülöp",46.82917,17.63222,0,320],["Zánka-Köveskál",46.87278,17.68778,0,320],["Dunai Finomító",47.29444,18.87889,0,317],["Nyúl",47.58778,17.69806,0,311],["Veszprémvarsány",47.44333,17.81833,0,311],["Aszófő",46.92556,17.8325,0,310],["Badacsonytördemic-Szigliget",46.80972,17.46917,0,310],["Balatonszepezd",46.85111,17.66306,0,310],["Balatonudvari",46.90472,17.80806,0,310],["Ábrahámhegy",46.815,17.57222,0,310],["Bakonygyirót",47.41639,17.81194,0,309],["Győrasszonyfa",47.4925,17.79917,0,309],["Tarjánpuszta",47.50472,17.78917,0,309],["Balatonederics",46.8025,17.385,0,306],["Alsóméntelek",46.96156,19.57912,0,304],["Felsőméntelek",46.98707,19.55775,0,304],["Klábertelep",47.00556,19.55167,0,304],["Lajosmizse alsó",47.0225,19.55028,0,304],["Méntelek",46.97861,19.57083,0,304],["Nagynyír",46.94332,19.58545,0,304],["Ferencváros",47.46861,19.08806,0,301],["Rakamaz",48.12,21.475,0,301],["Gyömöre-Tét",47.50167,17.5596,0,299],["Lengyeltóti",46.66056,17.61361,0,299],["Pamuk",46.55313,17.63641,0,299],["Somogyvár",46.58056,17.63472,0,299],["Szerecseny",47.46917,17.5475,0,299],["Vaszar",47.4025,17.49639,0,299],["Öreglak",46.60861,17.63273,0,299],["Balatonrendes",46.82472,17.58278,0,298],["Nemesgulács-Kisapáti",46.83694,17.47639,0,298],["Örvényes",46.9125,17.81806,0,298],["Nyírtelek",48.005,21.61556,0,297],["Jászberény",47.49444,19.89333,0,296],["Jászboldogháza-Jánoshida",47.36694,20.00139,0,296],["Jászfényszaru",47.59306,19.75444,0,296],["Pusztamonostor",47.56444,19.79417,0,296],["Abádszalók",47.45528,20.55306,0,295],["Fényes",46.65988,21.16618,0,295],["Csárdaszállás",46.86111,20.93278,0,294],["Tétényliget",47.38472,18.95528,0,294],["Apc-Zagyvaszántó",47.79133,19.66822,0,293],["Jobbágyi",47.82889,19.6875,0,293],["Lőrinci",47.73944,19.67361,0,293],["Miskolc-Gömöri",48.10667,20.80028,0,293],["Mátraszőlős-Hasznos",47.93851,19.70612,0,293],["Pásztó",47.91889,19.68889,0,293],["Selyp",47.75917,19.67083,0,293],["Szurdokpüspöki",47.85194,19.69028,0,293],["Kisköre-Tiszahíd",47.48083,20.5077,0,291],["Forró-Encs",48.3275,21.11778,0,290],["Gencsapáti alsó",47.28583,16.6,0,290],["Gencsapáti felső",47.29972,16.59389,0,290],["Gyöngyösfalu",47.31611,16.59,0,290],["Kámon",47.25453,16.62577,0,290],["Kőszegfalva",47.36167,16.56778,0,290],["Lukácsháza",47.34111,16.58056,0,290],["Lukácsháza alsó",47.32639,16.58639,0,290],["Novajidrány",48.40444,21.17056,0,290],["Kapostüskevár",46.36778,17.77417,0,287],["Sarkad",46.73694,21.40222,0,287],["Sarkadi Cukorgyár",46.73,21.38361,0,287],["Somogyjád",46.49083,17.69444,0,287],["Várda",46.4625,17.72167,0,287],["Szikszó-Vásártér",48.19306,20.93472,0,286],["Újpalota",47.5316,19.12621,0,284],["Kisterenye",48.00944,19.83194,0,282],["Kisterenye-Bányatelep",48.02139,19.83194,0,282],["Mátraverebély",47.96833,19.77861,0,282],["Nagybátony",47.98111,19.82,0,282],["Salgótarján",48.10556,19.80722,0,282],["Salgótarján külső",48.08944,19.79083,0,282],["Zagyvapálfalva",48.06889,19.785,0,282],["Kenderes",47.25444,20.68611,0,279],["Füzesbokor",47.98861,21.6475,0,278],["Halmaj",48.24667,20.99167,0,278],["Ináncs",48.29111,21.05778,0,278],["Nemeskocs",47.20333,17.18889,0,277],["Maklár",47.80806,20.40472,0,276],["Erdőtelek",47.68333,20.3025,0,271],["Heves",47.60944,20.30611,0,271],["Hevesvezekény",47.56222,20.36583,0,271],["József Szanatórium",46.70472,21.3325,0,271],["Tarnaszentmiklós",47.54694,20.39083,0,271],["Virányos",48.06667,21.52722,0,271],["Kónya",47.60083,21.2375,0,269],["Badacsonyörs",46.80556,17.53167,0,266],["Balatonarács",46.9625,17.8975,0,265],["Csittényhegy",47.02528,18.1375,0,264],["Józsa",47.60083,21.58444,0,261],["Polgárdi-Tekerespuszta",47.01778,18.29778,0,260],["Kiscséripuszta",47.04806,18.355,0,256],["Alsóbélatelep",46.72417,17.51639,0,255],["Balatonfenyves alsó",46.70861,17.45528,0,255],["Bélatelep",46.73778,17.535,0,255],["Máriahullámtelep",46.70472,17.435,0,255],["Zalakomár",46.53028,17.18806,0,254],["Zalaszentjakab",46.49167,17.13528,0,254],["Vasvár",47.05694,16.80028,0,253],["Őcsény",46.31889,18.7425,0,252],["Vörs",46.66361,17.26028,0,251],["Csorvás",46.62361,20.84083,0,250],["Hajdúdorog",47.80556,21.49306,0,250],["Nagytőke",46.76333,20.29167,0,249],["Fövenyes",46.89361,17.78944,0,248],["Pétfürdő",47.1675,18.12139,0,247],["Kaposszentjakab",46.35806,17.82194,0,245],["Püspökmolnári",47.08611,16.7675,0,245],["Rétszilas",46.81417,18.60139,0,245],["Iklad-Domony felső",47.66778,19.42806,0,244],["Kastélypark",47.39028,18.98833,0,242],["Albertfalva",47.44078,19.03396,0,241],["Telekgerendás",46.65611,20.96389,0,241],["Bánhida",47.5737,18.37174,0,240],["Kecskéd alsó",47.51972,18.31667,0,240],["Környe",47.54167,18.33028,0,240],["Hajdúvid",47.74944,21.50806,0,239],["Bagimajor",47.06111,20.31667,0,235],["Homok",46.9475,20.27028,0,235],["Kengyel",47.08972,20.33972,0,235],["Kungyalu",46.91083,20.2675,0,235],["Martfű",47.01944,20.29167,0,235],["Tiszaföldvár",46.97556,20.27639,0,235],["Káptalanfüred",47.00889,18.00389,0,232],["Nagyecsed",47.86472,22.38556,0,232],["Nyírcsaholy",47.90806,22.34833,0,232],["Sajóecseg",48.18611,20.76667,0,231],["Nyíradony",47.69944,21.90333,0,230],["Badacsonylábdihegy",46.79389,17.47083,0,227],["Hajdúsámson",47.60806,21.75528,0,226],["Mezőlak",47.32472,17.37139,0,226],["Nyírbogát",47.79306,22.06639,0,226],["Szeged-Rókus",46.26611,20.12528,0,226],["Szentannapuszta",47.52,21.96583,0,226],["Szepezdfürdő",46.83972,17.64944,0,223],["Almás",46.11622,19.3288,0,222],["Bácsalmás",46.11806,19.34639,0,222],["Bácsbokod-Bácsborsód",46.11583,19.16,0,222],["Jánoshalma",46.29306,19.33028,0,222],["Kunfehértó",46.35583,19.41722,0,222],["Mélykút",46.21306,19.37056,0,222],["Nyírmihálydi",47.7375,21.95889,0,222],["Balatonszéplak felső",46.89806,18.01806,0,220],["Beleg",46.31694,17.42056,0,219],["Dombostanya",47.60278,21.70639,0,219],["Jákó-Nagybajom",46.34444,17.55444,0,219],["Kiskorpád",46.36139,17.60667,0,219],["Kutas",46.32611,17.45389,0,219],["Ötvöskónyi",46.29278,17.35806,0,219],["Alsógyenes",46.76584,17.27643,0,217],["Bezenye",47.97361,17.20722,0,217],["Egyházerdő",47.9725,21.365,0,217],["Enese",47.64417,17.42528,0,217],["Hajdúnánás-Vásártér",47.84306,21.40722,0,217],["Hajdúszentgyörgy",47.60806,21.57833,0,217],["Ikrény",47.65778,17.52417,0,217],["Kóny",47.63222,17.35722,0,217],["Rábapatona",47.64889,17.46194,0,217],["Szorgalmatos",47.98667,21.36639,0,217],["Tedej",47.90361,21.40444,0,217],["Tiszavasvári",47.94528,21.37472,0,217],["Zelemér",47.62778,21.57833,0,217],["Külsővat",47.27917,17.21972,0,216],["Mihályháza",47.31889,17.33167,0,216],["Vinár",47.30667,17.28472,0,216],["Erdőszél",46.32944,19.395,0,214],["Sorkifalud",47.1375,16.71917,0,214],["Sajószentpéter",48.22222,20.70806,0,213],["Balatonszéplak alsó",46.89194,17.99333,0,212],["Bolhás",46.28222,17.27528,0,211],["Csurgó",46.26111,17.09167,0,211],["Alagimajor",47.60194,19.15389,0,208],["Csomád",47.63556,19.22278,0,208],["Fótfürdő",47.6225,19.20056,0,208],["Nyírgelse",47.75083,21.98778,0,208],["Rákospalota-Kertváros",47.57833,19.12278,0,208],["Gyöngyöshermán",47.20278,16.65722,0,206],["Győrvár",46.99,16.84056,0,206],["Pácsony",47.00972,16.83361,0,206],["Szentléránt",47.12,16.73556,0,206],["Hodász",47.89611,22.21361,0,205],["Dónát",46.66988,20.36817,0,204],["Farád",47.59528,17.19583,0,204],["Fábiánsebestyén",46.67028,20.45667,0,204],["Gyopárosfürdő",46.56778,20.63066,0,204],["Gádoros",46.65671,20.58816,0,204],["Justhmajor",46.62,20.61583,0,204],["Petőháza",47.59528,16.89306,0,204],["Pusztatemplom",46.67667,20.40722,0,204],["Rábatamási",47.59278,17.16139,0,204],["Szentetornya",46.59096,20.62833,0,204],["Szárföld",47.58917,17.12389,0,204],["Újváros",46.66056,20.53611,0,204],["Zalaszentlőrinc",46.91389,16.8775,0,202],["Aradványpuszta",47.66278,21.8425,0,201],["Zamárdi felső",46.88611,17.96944,0,200],["Acsád",47.30833,16.73472,0,199],["Bicsérd",46.04139,18.05778,0,199],["Bük",47.38861,16.75222,0,199],["Kópháza",47.63139,16.6375,0,199],["Lövő",47.50944,16.7775,0,199],["Mecsekalja-Cserkút",46.05972,18.15028,0,199],["Nagycenk",47.60111,16.69028,0,199],["Salköveskút-Vassurány",47.29139,16.70417,0,199],["Sopronkövesd",47.54833,16.74806,0,199],["Szenta",46.27417,17.18222,0,199],["Tormásliget",47.43056,16.78167,0,199],["Zrínyitelep",46.27528,17.13806,0,199],["Újkér",47.45778,16.78667,0,199],["Nyírcsászári",47.86556,22.17917,0,198],["Poroszló",47.65778,20.65444,0,198],["Tamásipuszta",47.63278,21.79611,0,197],["Csajág",47.03389,18.18639,0,196],["Galambos",46.625,19.80111,0,196],["Harkakötöny",46.45833,19.60194,0,196],["Jászszentlászló",46.56583,19.75361,0,196],["Kiskunmajsa",46.50167,19.72806,0,196],["Tajó",46.47306,19.65056,0,196],["Alsónyék",46.19944,18.73806,0,195],["Pörböly",46.19917,18.82639,0,195],["Fonyódliget",46.75917,17.59222,0,194],["Árpádszállás",46.86646,19.98916,0,194],["Seregélyes",47.12111,18.58056,0,193],["Seregélyes-Szőlőhegy",47.11944,18.61222,0,193],["Zichyújfalu",47.12444,18.6725,0,193],["Acsa-Erdőkürt",47.80111,19.38611,0,192],["Galgaguta",47.84861,19.38556,0,192],["Galgagyörk",47.73528,19.37222,0,192],["Magyarnándor",47.97083,19.35667,0,192],["Mohora",47.99556,19.34778,0,192],["Nógrádkövesd",47.87944,19.37111,0,192],["Püspökhatvan",47.76861,19.36694,0,192],["Szügy",48.03639,19.33306,0,192],["Balatonfőkajár felső",47.03139,18.21528,0,191],["Füle",47.05,18.25528,0,191],["Polgárdi",47.07,18.28417,0,191],["Polgárdi-Ipartelepek",47.07917,18.31444,0,191],["Sáregres",46.7825,18.58889,0,191],["Bánréve",48.29972,20.35194,0,189],["Putnok",48.28667,20.4375,0,189],["Ózd alsó",48.22778,20.30611,0,189],["Bodrogkeresztúr",48.17556,21.35417,0,188],["Bodrogolaszi",48.28694,21.51278,0,188],["Erdőbénye",48.21806,21.40194,0,188],["Olaszliszka-Tolcsva",48.25833,21.44806,0,188],["Sárospatak",48.32583,21.56611,0,188],["Nyírmeggyes",47.9225,22.25667,0,186],["Báránd",47.29972,21.23528,0,184],["Dombóvár alsó",46.36389,18.13417,0,184],["Sáp",47.25972,21.36056,0,184],["Szabadegyháza",47.08278,18.70417,0,182],["Nagylók",46.97944,18.63583,0,181],["Hortobágyi Halastó",47.60417,21.07417,0,180],["Kazincbarcika alsó",48.25528,20.64917,0,180],["Kórógyszentgyörgy",46.56438,20.225,0,180],["Mindszent",46.52417,20.19417,0,180],["Mártély",46.47333,20.23611,0,180],["Szegvár",46.58861,20.24944,0,180],["Magyarbánhegyes",46.45139,20.97,0,176],["Mezőkovácsháza",46.40833,20.9,0,176],["Mezőkovácsháza felső",46.41556,20.91806,0,176],["Végegyháza",46.38444,20.87861,0,176],["Végegyháza alsó",46.3675,20.86694,0,176],["Kerekdomb",46.90694,20.05278,0,175],["Zalabér-Batyk",46.98306,17.04083,0,175],["Berkenye",47.88528,19.07194,0,174],["Dévaványa",47.03389,20.94333,0,174],["Fenyveshegy",47.81833,19.06806,0,174],["Kisvác",47.79528,19.11361,0,174],["Körösladány",46.97,21.08583,0,174],["Magyarkút",47.85028,19.045,0,174],["Magyarkút-Verőce",47.82611,19.04444,0,174],["Mezőpeterd",47.17611,21.62528,0,174],["Nógrád",47.90194,19.0475,0,174],["Szokolya",47.87111,19.03056,0,174],["Bánkút",46.50528,21.09194,0,172],["Sajókeresztúr",48.16801,20.77401,0,172],["Egerfarmos",47.71167,20.5225,0,170],["Mezőtárkány",47.725,20.48028,0,170],["Hetvehely",46.12833,18.045,0,168],["Kaposszekcső",46.33056,18.14306,0,168],["Szatina-Kishajmás",46.20278,18.08361,0,168],["Vinye",47.36032,17.81964,0,168],["Vásárosdombó",46.31056,18.13889,0,168],["Cserdi-Helesfa",46.08667,17.98778,0,166],["Ohat-Pusztakócs",47.62333,20.95111,0,166],["Kaposfő",46.36417,17.65667,0,165],["Kaposmérő",46.36528,17.69889,0,165],["Kaposújlak",46.36667,17.715,0,165],["Rácalmás",47.02333,18.90889,0,165],["Vitnyéd-Csermajor",47.5825,16.98722,0,165],["Adony",47.10611,18.84778,0,164],["Ajka-Gyártelep",47.09681,17.55522,0,164],["Karakószörcsök",47.13361,17.28778,0,164],["Kerta",47.15194,17.23722,0,164],["Somlóvásárhely",47.12444,17.36917,0,164],["Tüskevár",47.12861,17.33139,0,164],["Gecse-Gyarmat",47.45611,17.515,0,160],["Ménfőcsanak felső",47.63833,17.615,0,160],["Nagyberki",46.35333,18.00417,0,157],["Nagydobos",48.05417,22.31111,0,157],["Vitka",48.09556,22.30806,0,157],["Ópályi",47.99778,22.31833,0,157],["Gyöngyöshalász",47.74306,19.93222,0,155],["Fácánkert",46.44904,18.73566,0,154],["Szekszárd-Palánk",46.38028,18.72833,0,154],["Tengelic",46.51611,18.69528,0,154],["Alsóúrrét",46.89839,19.77989,0,152],["Kisfái",46.8883,19.80737,0,152],["Nyárjas",46.85778,19.92361,0,152],["Nyárlőrinc",46.87,19.85139,0,152],["Nyárlőrinc alsó",46.86389,19.87889,0,152],["Nyárlőrinci szőlők",46.8775,19.82833,0,152],["Porva-Csesznek",47.32694,17.84111,0,152],["Szikra",46.85833,19.975,0,152],["Világoshegy",46.85528,19.94028,0,152],["Balatonlelle felső",46.79389,17.7175,0,151],["Veszkény",47.58694,17.10139,0,148],["Váckisújfalu",47.705,19.34028,0,147],["Bashalom",48.02611,21.51472,0,146],["Kisfástanya",47.98917,21.47,0,146],["Tiszaeszlár",48.01056,21.49194,0,146],["Becske alsó",47.89722,19.36472,0,143],["Tiszajenő alsó",47.01694,20.13444,0,143],["Tiszajenő-Vezseny",47.03632,20.14241,0,143],["Tószeg",47.09806,20.13833,0,143],["Óbög",46.98722,20.11111,0,143],["Újbög",46.96222,20.09389,0,143],["Hajmáskér",47.14111,18.00944,0,140],["Öskü",47.16222,18.07639,0,140],["Szakály-Hőgyész",46.52361,18.38944,0,136],["Tolnanémedi",46.72778,18.47583,0,135],["Méhkerék",46.77444,21.45556,0,134],["Okány",46.8925,21.33917,0,134],["Sarkadkeresztúr",46.82361,21.4175,0,134],["Andornaktálya",47.8522,20.40229,0,133],["Barcs felső",45.95833,17.48639,0,132],["Nagypeterd",46.03944,17.87167,0,132],["Szentdénes",46.03667,17.92694,0,132],["Adács",47.69639,19.97528,0,131],["Karácsond",47.71806,20.04861,0,131],["Kismacs",47.55111,21.54278,0,131],["Kútvölgy",46.45944,20.45194,0,131],["Ludas",47.72389,20.09556,0,131],["Nagyút",47.72667,20.16139,0,131],["Székkutas",46.50389,20.54111,0,131],["Orosháza-Üveggyár",46.57998,20.68364,0,130],["Szegi",48.20194,21.38778,0,130],["Molvány",46.03528,17.74861,0,128],["Nemeske",46.02333,17.70528,0,128],["Galgahévíz",47.6325,19.55833,0,127],["Hévízgyörk",47.63861,19.52667,0,127],["Városföld",46.81667,19.75333,0,127],["Fertőboz",47.625,16.69167,0,124],["Cece",46.77333,18.62333,0,122],["Vajta",46.71361,18.64806,0,122],["Orosházi tanyák",46.59694,20.76056,0,121],["Eplény",47.19278,17.92167,0,120],["Halászlak",46.91188,20.56228,0,120],["Pusztabánréve",46.9399,20.55681,0,120],["Kitérőgyár",47.76694,19.93528,0,119],["Aranyosapáti",48.2113,22.25353,0,118],["Biharnagybajom",47.20889,21.22194,0,118],["Eperjeske alsó",48.36056,22.19,0,118],["Füzesgyarmat",47.11306,21.19444,0,118],["Füzesgyarmatfürdő",47.09379,21.20158,0,118],["Gyüre",48.17139,22.26917,0,118],["Hosszúhát",47.23556,21.10194,0,118],["Kisvarsány",48.14436,22.2974,0,118],["Mándok",48.32694,22.19639,0,118],["Püspökladány-Vásártér",47.31917,21.09611,0,118],["Szerep",47.23444,21.14583,0,118],["Sárrétudvari",47.23167,21.18083,0,118],["Tornyospálca",48.26833,22.20194,0,118],["Varsány",48.15172,22.29005,0,118],["Újkenéz",48.25111,22.22167,0,118],["Csorvás alsó",46.63472,20.88833,0,117],["Csabacsűd",46.82306,20.66333,0,116],["Csabacsűd felső",46.82917,20.64917,0,116],["Kiscsákó",46.71917,20.71778,0,116],["Kisszénás",46.75139,20.72139,0,116],["Sirató",46.84056,20.61,0,116],["Szikszó",48.20167,20.94167,0,116],["Gyöngyfa-Magyarmecske",45.98389,17.95889,0,114],["Kemenespálfa",47.13972,17.18306,0,114],["Királyegyháza-Rigópuszta",45.98917,17.97167,0,114],["Kákics",45.90417,17.8525,0,114],["Nemeskeresztúr",47.09361,17.18361,0,114],["Okorág-Kárászpuszta",45.93361,17.86444,0,114],["Sumony",45.96083,17.91333,0,114],["Rigács",47.06167,17.19917,0,113],["Bakonysárkány",47.44361,18.10361,0,112],["Bodajk",47.31833,18.25194,0,112],["Csókakő",47.3275,18.24056,0,112],["Kisbér",47.49417,18.02472,0,112],["Méra",48.36306,21.14028,0,112],["Mór",47.36917,18.18917,0,112],["Nagyigmánd-Bábolna",47.63056,18.05083,0,112],["Onga",48.12111,20.90667,0,112],["Portelek",47.41806,19.95889,0,112],["Szárazrét",47.20083,18.38111,0,112],["Szőny-Déli",47.73528,18.14194,0,112],["Csongrád",46.70444,20.14056,0,111],["Csongrád alsó",46.71139,20.12639,0,111],["Gátér",46.685,19.9625,0,111],["Városi park",46.69778,19.86472,0,111],["Nyársapát",47.10028,19.7925,0,109],["Nyírmada",48.05917,22.20306,0,108],["Rákóczitanya",48.02222,22.17833,0,108],["Vásárosnamény külső",48.08444,22.25556,0,108],["Belecska",46.64,18.41139,0,105],["Csibrák",46.46667,18.33639,0,105],["Döbrököz",46.41889,18.255,0,105],["Dúzs",46.49389,18.37722,0,105],["Keszőhidegkút-Gyönk",46.59778,18.42611,0,105],["Kurd",46.44917,18.31917,0,105],["Regöly",46.56889,18.39611,0,105],["Szárazd",46.57556,18.42083,0,105],["Zalalövő",46.84556,16.57639,0,105],["Hejőkeresztúr",47.96028,20.86944,0,104],["Magyarhertelend",46.19306,18.15667,0,104],["Magyarszék",46.21028,18.18806,0,104],["Mecsekjánosi",46.21528,18.24194,0,104],["Mecsekpölöske",46.22417,18.21306,0,104],["Sajószöged",47.94528,20.98167,0,104],["Őrtilos",46.29778,16.88778,0,103],["Ambrózfalva",46.35306,20.74056,0,102],["Kardoskút",46.49806,20.6975,0,102],["Kettőshalom",46.68917,20.0225,0,102],["Meggyespele",47.44194,19.93889,0,102],["Nagyér",46.36528,20.73833,0,102],["Orosháza felső",46.55361,20.65528,0,102],["Pitvaros",46.32617,20.74645,0,102],["Tótkomlós",46.40917,20.72694,0,102],["Kisdobsza",46.01222,17.66806,0,101],["Csobád",48.27722,21.03389,0,100],["Máriaszőlőtelep",46.70278,17.41191,0,100],["Hegyfalu",47.35778,16.89833,0,99],["Pusztapó",47.09167,20.45833,0,99],["Előhát",47.36472,20.65361,0,98],["Nagylapos",46.97417,20.75056,0,98],["Kistótfalu",45.90972,18.31528,0,97],["Kunszállás",46.78444,19.76722,0,97],["Palkonya",45.89167,18.39389,0,97],["Pécs-Külváros",46.07167,18.24,0,97],["Pécsbánya-Rendező",46.06333,18.27028,0,97],["Pécsudvard",46.01,18.27556,0,97],["Szőkéd",45.9675,18.29,0,97],["Villánykövesd",45.87972,18.42583,0,97],["Vokány",45.89972,18.33472,0,97],["Áta",45.93639,18.30694,0,97],["Aszaló",48.21987,20.96147,0,96],["Csikóstőttős",46.33722,18.15278,0,96],["Hidas-Bonyhád",46.26944,18.52333,0,96],["Mágocs-Alsómocsolád",46.31028,18.22222,0,96],["Máza-Szászvár",46.27917,18.41139,0,96],["Mőcsény",46.2575,18.59194,0,96],["Nagymányok",46.28028,18.45917,0,96],["Szalatnak",46.28444,18.28861,0,96],["Szászvár",46.2875,18.36972,0,96],["Váralja",46.28167,18.43611,0,96],["Apagy",47.95378,21.93904,0,93],["Baktalórántháza",47.98861,22.08333,0,93],["Beled",47.46667,17.08444,0,93],["Levelek-Magy",47.94806,21.99361,0,93],["Ligettanya",47.95167,22.07139,0,93],["Magyarkeresztúr-Zsebeháza",47.51417,17.17611,0,93],["Napkor",47.94889,21.87306,0,93],["Nyíregyháza külső",47.94306,21.74028,0,93],["Oros",47.94583,21.80639,0,93],["Pinnye",47.60028,16.76861,0,93],["Piroska",47.14833,20.12972,0,93],["Szil-Sopronnémeti",47.53333,17.20944,0,93],["Tiszavárkony",47.05944,20.14306,0,93],["Ófehértó",47.94056,22.04139,0,93],["Gógánfa",47.02111,17.20778,0,92],["Petőfiszállás",46.61737,19.86523,0,92],["Pusztaberény",46.68611,17.59472,0,92],["Selymes",46.65532,19.8534,0,92],["Tatárvár",46.63667,17.62111,0,92],["Zalagyömörő",47.01111,17.22083,0,92],["Dabronc",47.02577,17.16701,0,89],["Kemendollár",46.90583,16.94667,0,89],["Pakod",46.95917,16.99667,0,89],["Pókaszepetk",46.92444,16.97222,0,89],["Türje",46.99444,17.09361,0,89],["Répáspuszta",46.43028,17.84722,0,88],["Somodor",46.4725,17.83667,0,88],["Somogyaszaló",46.45361,17.84028,0,88],["Toponár",46.39833,17.84083,0,88],["Bicere",46.66,21.17944,0,85],["Búcsúszentlászló",46.79306,16.93278,0,85],["Gelse",46.60056,16.98278,0,85],["Pötréte",46.68278,16.9575,0,85],["Zalaszentmihály-Pacsa",46.7225,16.95194,0,85],["Kocsord",47.94194,22.37583,0,83],["Kocsord alsó",47.94639,22.40056,0,83],["Tunyogmatolcs",47.96024,22.44225,0,83],["Tunyogmatolcs alsó",47.96603,22.46471,0,83],["Abaújszántói fürdő",48.26833,21.17972,0,82],["Golop",48.24278,21.20417,0,82],["Kónyaszék",46.69993,20.0743,0,82],["Mád",48.19,21.26889,0,82],["Rátka",48.215,21.23028,0,82],["Tállya",48.22694,21.22528,0,82],["Borsosberény",47.97139,19.09306,0,81],["Drégelyvár",48.00194,19.07944,0,81],["Nagyoroszi",47.99361,19.10111,0,81],["Alsóboldva",48.21278,20.79222,0,80],["Baja-Dunafürdő",46.19333,18.91917,0,80],["Boldva",48.22333,20.79028,0,80],["Borsodszirák",48.25917,20.77056,0,80],["Cikó",46.26351,18.5576,0,80],["Edelény",48.29972,20.74944,0,80],["Edelény alsó",48.27917,20.76083,0,80],["Kaposfüred",46.415,17.75944,0,80],["Középrigóc",45.97056,17.525,0,80],["Mórágy",46.23602,18.62726,0,80],["Szendrőlád",48.33444,20.73194,0,80],["Szirmabesenyő",48.14694,20.78306,0,80],["Vasútmúzeum",47.54389,19.09944,0,80],["Nagyhát",47.58139,21.445,0,79],["Petőfiszállási tanyák",46.58781,19.87451,0,79],["Pósfa",47.32694,16.85583,0,79],["Vasegerszeg",47.375,16.92889,0,79],["Vámoscsalád",47.38556,16.96167,0,79],["Ölbő-Alsószeleste",47.30056,16.84306,0,79],["Bősárkány",47.68556,17.23417,0,78],["Hanságliget",47.72,17.21556,0,78],["Jánossomorja",47.78917,17.1375,0,78],["Mosonszolnok",47.8525,17.16028,0,78],["Bódvaszilas",48.5375,20.73806,0,76],["Jósvafő-Aggtelek",48.48972,20.69389,0,76],["Komjáti",48.5475,20.75972,0,76],["Perkupa",48.47139,20.69111,0,76],["Szalonna",48.44944,20.72222,0,76],["Szendrő felső",48.40991,20.72015,0,76],["Csánig",47.43028,17.02611,0,75],["Vica",47.47778,17.11194,0,75],["Bóly",45.9375,18.53833,0,74],["Jászkisér",47.45611,20.20333,0,74],["Jászkisér felső",47.43806,20.20222,0,74],["Jászladány",47.37333,20.15917,0,74],["Középmező",45.99583,18.66889,0,74],["Márok",45.88694,18.49917,0,74],["Nagynyárád",45.95333,18.56472,0,74],["Jászdózsa",47.56306,20.02806,0,72],["Jászárokszállás",47.63556,19.97111,0,72],["Dejtár",48.04556,19.19639,0,71],["Ipolyszög",48.05444,19.22194,0,71],["Ipolyvece",48.05694,19.10639,0,71],["Zákány",46.25194,16.9425,0,71],["Babócsa",46.02836,17.34228,0,70],["Berzence",46.20139,17.14361,0,70],["Bábonymegyer",46.74609,18.10992,0,70],["Daránypuszta",46.76472,18.14389,0,70],["Siójut",46.87944,18.12667,0,70],["Sióvölgy",46.9111,18.07696,0,70],["Som-Nagyberény",46.80306,18.14944,0,70],["Ádánd",46.85444,18.14167,0,70],["Belsőbáránd",47.10278,18.49972,0,68],["Raposka",46.85139,17.41278,0,66],["Andráshida",46.86312,16.7792,0,64],["Bagod",46.875,16.74611,0,64],["Budafa",46.85167,16.62472,0,64],["Felsőjánosfa",46.84139,16.54417,0,64],["Nagyrákos",46.82722,16.45556,0,64],["Pankasz",46.83583,16.49611,0,64],["Zalacséb-Salomvár",46.85806,16.66222,0,64],["Zalaegerszeg-Ola",46.84917,16.84472,0,64],["Zalapatakalja",46.84556,16.60389,0,64],["Zalaszentgyörgy",46.87222,16.7125,0,64],["Hajnalos",47.99889,21.41417,0,61],["Kiskundorozsma",46.27167,20.09056,0,57],["Abonyi út",47.2064,20.1252,0,56],["Alap",46.83194,18.65778,0,55],["Balástya",46.41333,20.00139,0,55],["Jánosszállás",46.33436,20.0512,0,55],["Kapitányság",46.43534,19.98756,0,55],["Kisteleki szőlők",46.5142,19.92868,0,55],["Mezőfalva",46.90556,18.81028,0,55],["Nagykarácsony",46.84873,18.76572,0,55],["Nagykarácsony felső",46.86605,18.78306,0,55],["Rétszilas alsó",46.82917,18.63944,0,55],["Vilmaszállás",46.36639,20.03083,0,55],["Őszeszék",46.39025,20.01602,0,55],["Sáferkút",48.01028,19.07139,0,53],["Almár",47.95611,20.35694,0,52],["Bélapátfalva",48.05556,20.34056,0,52],["Bélapátfalvi Cementgyár",48.05806,20.355,0,52],["Eger-Felnémet",47.93667,20.37056,0,52],["Egervár",47.90806,20.38056,0,52],["Herend",47.13694,17.76028,0,52],["Márkó",47.1275,17.81389,0,52],["Mónosbél",48.03194,20.33,0,52],["Szarvaskő",47.98861,20.3325,0,52],["Szilvásvárad-Szalajkavölgy",48.0956,20.38272,0,52],["Városlőd",47.14417,17.65278,0,52],["Városlőd-Kislőd",47.13389,17.63111,0,52],["Sümegi Bazaltbánya",46.9525,17.2925,0,51],["Uzsabánya alsó",46.89833,17.34528,0,51],["Szellőhát",47.42556,20.18889,0,50],["Szászberek",47.32056,20.09083,0,50],["Andocs",46.64694,17.8925,0,48],["Bonnya",46.61139,17.90917,0,48],["Katonatelep",46.96306,19.71889,0,48],["Szentmihálytelek",46.2229,20.0808,0,48],["Csongrádi úti tanyák",46.69028,19.92167,0,47],["Gacsály",47.92611,22.745,0,47],["Jánkmajtis",47.94194,22.65722,0,47],["Kisszekeres",47.96583,22.62944,0,47],["Nagyszekeres",47.97611,22.6125,0,47],["Penyige",47.99528,22.56694,0,47],["Rozsály",47.91278,22.7825,0,47],["Büdöskútpuszta",48.37306,20.72611,0,44],["Újvenyim",46.93694,18.86889,0,43],["Alsónemesapáti",46.85417,16.93639,0,42],["Borsihalom",46.77306,19.92,0,42],["Börgönd",47.14028,18.515,0,42],["Felsőrajk",46.66722,16.98278,0,42],["Petőfiváros",46.72556,19.84861,0,42],["Pálmajor",46.66283,17.45753,0,42],["Somogyszentpál felső",46.64976,17.4714,0,42],["Tiszaalpár",46.81861,19.98278,0,42],["Tiszaalpár alsó",46.7909,19.95141,0,42],["Tiszaalpár felső",46.83626,19.97675,0,42],["Tőserdő",46.85111,19.98028,0,42],["Bak",46.7325,16.84917,0,40],["Baktüttös",46.69083,16.82639,0,40],["Bocfölde",46.78028,16.85361,0,40],["Bélavár",46.12278,17.20778,0,40],["Csömödér-Páka",46.60806,16.64111,0,40],["Egyed-Rábacsanak",47.52194,17.31639,0,40],["Gutorfölde",46.64694,16.73972,0,40],["Iklódbördőce",46.60306,16.60472,0,40],["Lenti",46.62139,16.52861,0,40],["Lentiszombathely",46.61139,16.5725,0,40],["Ortaháza",46.62667,16.68583,0,40],["Rábapordány",47.55722,17.315,0,40],["Rádiháza",46.65472,16.76583,0,40],["Somogyudvarhely",46.16333,17.17972,0,40],["Sárhida",46.75583,16.85139,0,40],["Tófej",46.67083,16.80194,0,40],["Vízvár",46.10139,17.23944,0,40],["Uzsa",46.92028,17.33167,0,36],["Péterhida-Komlósd",46.00667,17.35806,0,35],["Kapoly",46.71361,17.97778,0,32],["Somogymeggyes",46.72056,17.92056,0,32],["Kétútköz",47.69417,20.565,0,27],["Dénesfa",47.44861,17.05472,0,24],["Kállósemjén",47.85472,21.935,0,24],["Marcaltő",47.4275,17.34889,0,24],["Máriapócs",47.85278,22.01917,0,24],["Nagykálló",47.87111,21.82583,0,24],["Nemesgörzsöny",47.40292,17.37638,0,24],["Páli-Vadosfa",47.4925,17.13778,0,24],["Rábahíd",47.43862,17.33752,0,24],["Gyulai városerdő",46.69482,21.32281,0,20],["Bánrévei Vízmű",48.28278,20.36833,0,16],["Dubicsány",48.28083,20.50472,0,16],["Fürjes",46.67214,21.02306,0,16],["Pogonyipuszta",48.29639,20.38167,0,16],["Sajókaza",48.27278,20.58194,0,16],["Vadna",48.27639,20.55528,0,16],["Balotaszállás",46.34939,19.53296,0,4],["Csengőd",46.71762,19.27405,0,4],["Dunaharaszti",47.35278,19.09694,0,4],["Dunaharaszti alsó",47.33998,19.08703,0,4],["Dunavarsány",47.27417,19.065,0,4],["Délegyháza",47.25361,19.06111,0,4],["Dömsöd",47.11053,19.07978,0,4],["Fülöpszállás",46.82086,19.24727,0,4],["Kiskunlacháza",47.18502,19.04399,0,4],["Kiskőrös",46.62611,19.29694,0,4],["Kisszállás",46.27861,19.53861,0,4],["Kunszentmiklós-Tass",47.01833,19.10028,0,4],["Pesterzsébet",47.43361,19.09694,0,4],["Pirtói-szőlők",46.52139,19.43444,0,4],["Soltszentimre",46.76915,19.2632,0,4],["Soltvadkert",46.56978,19.3955,0,4],["Soroksár",47.4025,19.12306,0,4],["Szabadszállás",46.87056,19.21028,0,4],["Taksony",47.32056,19.07667,0,4],["Tompa",46.23333,19.57722,0,4],["Becehegy",46.77611,17.37278,0,3]];
+
+const DEF = {
+  mav_pu: { size: 6, color: '#ff3d3d', inner: '#ffffff', zoom: 12 },
+  mav_mh: { size: 4, color: '#ff3d3d', inner: '#ffffff', zoom: 15 }
+};
+
+const state = {
+  theme: 'night',
+  buildings: true,
+  showPu: true,
+  showMh: true,
+  style: null
+};
+
+function cleanNum(v, a, b) {
+  if (v === null || v === undefined || v === '') return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.max(a, Math.min(b, n)) : null;
+}
+
+function cleanHex(v) {
+  const s = String(v || '');
+  return /^#[0-9a-f]{6}$/i.test(s) ? s.toLowerCase() : null;
+}
+
+function readSaved(x) {
+  const out = {};
+  if (!x || typeof x !== 'object') return out;
+  const c = x.custom && typeof x.custom === 'object' ? x.custom : {};
+  const s = cleanNum(x.size, 3, 14);
+  const z = cleanNum(x.zoom, 10, 18);
+  const col = cleanHex(x.color);
+  const inn = cleanHex(x.inner);
+  if (c.size && s !== null) out.size = s;
+  if (c.zoom && z !== null) out.zoom = Math.round(z);
+  if (c.color && col) out.color = col;
+  if (c.inner && inn) out.inner = inn;
+  return out;
+}
+
+function loadMapStyle() {
+  const cfg = { mav_pu: {}, mav_mh: {} };
+  let raw = null;
+  try { raw = localStorage.getItem(STYLE_KEY); } catch (_) {}
+  if (raw) {
+    try {
+      const o = JSON.parse(raw);
+      if (o && o._schema === 2) {
+        cfg.mav_pu = readSaved(o.mav_pu);
+        cfg.mav_mh = readSaved(o.mav_mh);
+      } else if (o && o.mav) {
+        const prev = readSaved(o.mav);
+        cfg.mav_pu = Object.assign({}, prev);
+        cfg.mav_mh = Object.assign({}, prev);
+      }
+    } catch (_) {}
+  }
+  const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+  const eff = {};
+  ['mav_pu', 'mav_mh'].forEach(k => {
+    eff[k] = {
+      size: has(cfg[k], 'size') ? cfg[k].size : DEF[k].size,
+      color: has(cfg[k], 'color') ? cfg[k].color : DEF[k].color,
+      customColor: has(cfg[k], 'color'),
+      inner: has(cfg[k], 'inner') ? cfg[k].inner : DEF[k].inner,
+      zoom: has(cfg[k], 'zoom') ? cfg[k].zoom : DEF[k].zoom
+    };
+  });
+  state.style = eff;
+  updateSwatches();
+  return eff;
+}
+
+function cleanName(s) {
+  return String(s || '').replace(/ +vasútállomás$/, '').trim();
+}
+
+function buildGeoJson(eff) {
+  const features = new Array(MAV_RAW.length);
+  for (let i = 0; i < MAV_RAW.length; i++) {
+    const x = MAV_RAW[i];
+    const isPu = (+x[4]) >= PU_THRESHOLD;
+    const isT = (+x[3]) > 0;
+    const kind = isPu ? 'mav_pu' : 'mav_mh';
+    const st = eff[kind];
+    const outer = st.customColor ? st.color : (isT ? '#ff3d3d' : '#3d8bff');
+    features[i] = {
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates: [+x[2], +x[1]] },
+      properties: {
+        name: cleanName(x[0]),
+        kind: kind,
+        isT: isT,
+        outer: outer,
+        inner: st.inner
+      }
+    };
+  }
+  return { type: 'FeatureCollection', features: features };
+}
+
+function updateSwatches() {
+  if (!state.style) return;
+  const swPu = document.getElementById('swPu');
+  const swMh = document.getElementById('swMh');
+  if (swPu) {
+    swPu.style.setProperty('--sw-out', state.style.mav_pu.color);
+    swPu.style.setProperty('--sw-in', state.style.mav_pu.inner);
+  }
+  if (swMh) {
+    swMh.style.setProperty('--sw-out', state.style.mav_mh.color);
+    swMh.style.setProperty('--sw-in', state.style.mav_mh.inner);
+  }
+}
+
+loadMapStyle();
+
+if (typeof maplibregl === 'undefined' || typeof pmtiles === 'undefined') {
+  const bs = document.getElementById('bootStatus');
+  if (bs) bs.textContent = 'Hiba: a térképmotor nem tölthető be.';
+  return;
+}
+
+if (typeof maplibregl.setWorkerUrl === 'function') {
+  maplibregl.setWorkerUrl(MAPS_BASE + 'lib/maplibre-gl-worker.mjs');
+}
+const protocol = new pmtiles.Protocol();
+maplibregl.addProtocol('pmtiles', protocol.tile);
+
+const map = new maplibregl.Map({
+  container: 'map',
+  style: STYLE_NIGHT,
+  center: [19.062, 47.501],
+  zoom: 13.2,
+  pitch: 55,
+  bearing: -12,
+  maxPitch: 68,
+  minZoom: 6,
+  maxZoom: 19,
+  pitchWithRotate: true,
+  dragRotate: true,
+  touchPitch: true,
+  attributionControl: false
+});
+
+let popup = null;
+let layersReady = false;
+
+const CLICK_LAYERS = [
+  'mav-pu-outer', 'mav-pu-inner',
+  'mav-mh-low-outer', 'mav-mh-low-inner',
+  'mav-mh-high-outer', 'mav-mh-high-inner'
+];
+
+function applyAtmosphereAndBuildings() {
+  const night = state.theme === 'night';
+  try {
+    if (typeof map.setSky === 'function') {
+      map.setSky(night ? {
+        'sky-color': '#040915',
+        'sky-horizon-blend': 0.45,
+        'horizon-color': '#132a4f',
+        'horizon-fog-blend': 0.55,
+        'fog-color': '#0a1426',
+        'fog-ground-blend': 0.25
+      } : {
+        'sky-color': '#6fb8f5',
+        'sky-horizon-blend': 0.45,
+        'horizon-color': '#d8ecff',
+        'horizon-fog-blend': 0.45,
+        'fog-color': '#e7f1fb',
+        'fog-ground-blend': 0.2
+      });
+    }
+  } catch (_) {}
+
+  try {
+    if (typeof map.setLight === 'function') {
+      map.setLight(night ? {
+        anchor: 'viewport',
+        color: '#a5d8ff',
+        intensity: 0.45,
+        position: [1.3, 210, 40]
+      } : {
+        anchor: 'viewport',
+        color: '#ffffff',
+        intensity: 0.55,
+        position: [1.2, 180, 50]
+      });
+    }
+  } catch (_) {}
+
+  try {
+    if (map.getLayer('buildings-3d')) {
+      map.setLayoutProperty('buildings-3d', 'visibility', state.buildings ? 'visible' : 'none');
+      map.setPaintProperty('buildings-3d', 'fill-extrusion-color', night ? '#273a54' : '#ccd6e2');
+      map.setPaintProperty('buildings-3d', 'fill-extrusion-opacity', night ? 0.86 : 0.84);
+    }
+  } catch (_) {}
+}
+
+function attachMavLayers() {
+  const eff = state.style || loadMapStyle();
+  const night = state.theme === 'night';
+  const puVis = state.showPu ? 'visible' : 'none';
+  const mhVis = state.showMh ? 'visible' : 'none';
+
+  const fc = buildGeoJson(eff);
+  if (map.getSource('mav-stations')) {
+    map.getSource('mav-stations').setData(fc);
+  } else {
+    map.addSource('mav-stations', {
+      type: 'geojson',
+      data: fc,
+      tolerance: 0.375
+    });
+  }
+
+  function addOrSkip(def) {
+    if (!map.getLayer(def.id)) map.addLayer(def);
+  }
+
+  const mhLowFilter = ['all', ['==', ['get', 'kind'], 'mav_mh'], ['==', ['get', 'isT'], true]];
+  const mhHighFilter = ['all', ['==', ['get', 'kind'], 'mav_mh'], ['==', ['get', 'isT'], false]];
+  const puFilter = ['==', ['get', 'kind'], 'mav_pu'];
+
+  const specs = [
+    { prefix: 'mav-mh-low', filter: mhLowFilter, minzoom: 11, vis: mhVis, sz: eff.mav_mh.size, glowOp: night ? 0.34 : 0.22 },
+    { prefix: 'mav-mh-high', filter: mhHighFilter, minzoom: 14, vis: mhVis, sz: eff.mav_mh.size, glowOp: night ? 0.32 : 0.20 },
+    { prefix: 'mav-pu', filter: puFilter, minzoom: 0, vis: puVis, sz: eff.mav_pu.size, glowOp: night ? 0.42 : 0.26 }
+  ];
+
+  specs.forEach(s => {
+    addOrSkip({
+      id: s.prefix + '-glow',
+      type: 'circle',
+      source: 'mav-stations',
+      minzoom: s.minzoom,
+      filter: s.filter,
+      layout: { visibility: s.vis },
+      paint: {
+        'circle-radius': s.sz * 1.9,
+        'circle-color': ['get', 'outer'],
+        'circle-blur': 0.75,
+        'circle-opacity': s.glowOp,
+        'circle-pitch-alignment': 'viewport',
+        'circle-pitch-scale': 'viewport'
+      }
+    });
+    addOrSkip({
+      id: s.prefix + '-outer',
+      type: 'circle',
+      source: 'mav-stations',
+      minzoom: s.minzoom,
+      filter: s.filter,
+      layout: { visibility: s.vis },
+      paint: {
+        'circle-radius': s.sz,
+        'circle-color': ['get', 'outer'],
+        'circle-stroke-width': 1.25,
+        'circle-stroke-color': '#0b1622',
+        'circle-stroke-opacity': 0.95,
+        'circle-opacity': 1,
+        'circle-pitch-alignment': 'viewport',
+        'circle-pitch-scale': 'viewport'
+      }
+    });
+    addOrSkip({
+      id: s.prefix + '-inner',
+      type: 'circle',
+      source: 'mav-stations',
+      minzoom: s.minzoom,
+      filter: s.filter,
+      layout: { visibility: s.vis },
+      paint: {
+        'circle-radius': s.sz * 0.5,
+        'circle-color': ['get', 'inner'],
+        'circle-opacity': 1,
+        'circle-pitch-alignment': 'viewport',
+        'circle-pitch-scale': 'viewport'
+      }
+    });
+  });
+
+  const lblColor = night ? '#f8fafc' : '#0b1622';
+  const lblHalo = night ? 'rgba(5, 11, 24, 0.92)' : 'rgba(255, 255, 255, 0.94)';
+
+  addOrSkip({
+    id: 'mav-mh-label',
+    type: 'symbol',
+    source: 'mav-stations',
+    minzoom: eff.mav_mh.zoom,
+    filter: ['==', ['get', 'kind'], 'mav_mh'],
+    layout: {
+      visibility: mhVis,
+      'text-field': ['get', 'name'],
+      'text-font': ['Noto Sans Medium'],
+      'text-size': 11.5,
+      'text-anchor': 'left',
+      'text-offset': [0.85, 0],
+      'text-pitch-alignment': 'viewport',
+      'text-rotation-alignment': 'viewport',
+      'text-allow-overlap': false,
+      'text-padding': 4,
+      'text-max-width': 14
+    },
+    paint: {
+      'text-color': lblColor,
+      'text-halo-color': lblHalo,
+      'text-halo-width': 2,
+      'text-halo-blur': 0.4
+    }
+  });
+
+  addOrSkip({
+    id: 'mav-pu-label',
+    type: 'symbol',
+    source: 'mav-stations',
+    minzoom: eff.mav_pu.zoom,
+    filter: puFilter,
+    layout: {
+      visibility: puVis,
+      'text-field': ['get', 'name'],
+      'text-font': ['Noto Sans Bold'],
+      'text-size': 13,
+      'text-anchor': 'left',
+      'text-offset': [1.0, 0],
+      'text-pitch-alignment': 'viewport',
+      'text-rotation-alignment': 'viewport',
+      'text-allow-overlap': false,
+      'text-padding': 5,
+      'text-max-width': 16
+    },
+    paint: {
+      'text-color': lblColor,
+      'text-halo-color': lblHalo,
+      'text-halo-width': 2.2,
+      'text-halo-blur': 0.45
+    }
+  });
+
+  layersReady = true;
+}
+
+function refreshMavStyle() {
+  const eff = loadMapStyle();
+  if (!layersReady || !map.getSource('mav-stations')) return;
+  map.getSource('mav-stations').setData(buildGeoJson(eff));
+  const mapSizes = [
+    ['mav-mh-low', eff.mav_mh.size],
+    ['mav-mh-high', eff.mav_mh.size],
+    ['mav-pu', eff.mav_pu.size]
+  ];
+  mapSizes.forEach(([prefix, sz]) => {
+    if (map.getLayer(prefix + '-glow')) map.setPaintProperty(prefix + '-glow', 'circle-radius', sz * 1.9);
+    if (map.getLayer(prefix + '-outer')) map.setPaintProperty(prefix + '-outer', 'circle-radius', sz);
+    if (map.getLayer(prefix + '-inner')) map.setPaintProperty(prefix + '-inner', 'circle-radius', sz * 0.5);
+  });
+  if (map.getLayer('mav-pu-label')) map.setLayerZoomRange('mav-pu-label', eff.mav_pu.zoom, 24);
+  if (map.getLayer('mav-mh-label')) map.setLayerZoomRange('mav-mh-label', eff.mav_mh.zoom, 24);
+}
+
+function applyLayerVisibility() {
+  const puVis = state.showPu ? 'visible' : 'none';
+  const mhVis = state.showMh ? 'visible' : 'none';
+  ['mav-pu-glow', 'mav-pu-outer', 'mav-pu-inner', 'mav-pu-label'].forEach(id => {
+    if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', puVis);
+  });
+  ['mav-mh-low-glow', 'mav-mh-low-outer', 'mav-mh-low-inner',
+   'mav-mh-high-glow', 'mav-mh-high-outer', 'mav-mh-high-inner',
+   'mav-mh-label'].forEach(id => {
+    if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', mhVis);
+  });
+  const bp = document.getElementById('btnPu');
+  const bm = document.getElementById('btnMh');
+  if (bp) { bp.classList.toggle('on', state.showPu); bp.setAttribute('aria-pressed', String(state.showPu)); }
+  if (bm) { bm.classList.toggle('on', state.showMh); bm.setAttribute('aria-pressed', String(state.showMh)); }
+}
+
+map.on('style.load', function() {
+  layersReady = false;
+  applyAtmosphereAndBuildings();
+  attachMavLayers();
+  const bs = document.getElementById('bootStatus');
+  if (bs) bs.classList.add('hide');
+});
+
+/* Tap on a point shows its name only */
+map.on('click', function(e) {
+  const active = CLICK_LAYERS.filter(id => !!map.getLayer(id));
+  if (!active.length) return;
+  const pad = 8;
+  const bbox = [[e.point.x - pad, e.point.y - pad], [e.point.x + pad, e.point.y + pad]];
+  const hits = map.queryRenderedFeatures(bbox, { layers: active });
+  if (!hits || !hits.length) {
+    if (popup) { popup.remove(); popup = null; }
+    return;
+  }
+  /* Prefer PU over MH if overlapping */
+  const hit = hits.find(f => f.properties && f.properties.kind === 'mav_pu') || hits[0];
+  const coords = hit.geometry && hit.geometry.coordinates ? hit.geometry.coordinates.slice() : [e.lngLat.lng, e.lngLat.lat];
+  const name = (hit.properties && hit.properties.name) || '';
+  const outer = (hit.properties && hit.properties.outer) || '#ff3d3d';
+  const inner = (hit.properties && hit.properties.inner) || '#ffffff';
+
+  const row = document.createElement('div');
+  row.className = 'kt3d-pop-row';
+  const dot = document.createElement('span');
+  dot.className = 'pill-swatch';
+  dot.style.setProperty('--sw-out', outer);
+  dot.style.setProperty('--sw-in', inner);
+  const txt = document.createElement('span');
+  txt.textContent = name;
+  row.appendChild(dot);
+  row.appendChild(txt);
+
+  if (popup) popup.remove();
+  popup = new maplibregl.Popup({
+    className: 'kt3d-pop',
+    closeButton: true,
+    closeOnClick: false,
+    offset: 12,
+    maxWidth: '280px'
+  }).setLngLat(coords).setDOMContent(row).addTo(map);
+});
+
+map.on('mousemove', function(e) {
+  const active = CLICK_LAYERS.filter(id => !!map.getLayer(id));
+  if (!active.length) return;
+  const hits = map.queryRenderedFeatures(e.point, { layers: active });
+  map.getCanvas().style.cursor = (hits && hits.length) ? 'pointer' : '';
+});
+
+/* Camera telemetry & compass sync (rAF-throttled) */
+let hudRaf = 0;
+function syncCameraHud() {
+  hudRaf = 0;
+  const z = map.getZoom();
+  const p = Math.round(map.getPitch());
+  const b = Math.round(((map.getBearing() % 360) + 360) % 360);
+  const hud = document.getElementById('camHud');
+  if (hud) hud.textContent = 'Z' + z.toFixed(1) + ' · ' + p + '° · ' + b + '°';
+  const needle = document.getElementById('compassNeedle');
+  if (needle) needle.style.transform = 'rotate(' + (-map.getBearing()).toFixed(1) + 'deg)';
+  const btnP = document.getElementById('btnPitch');
+  const lblP = document.getElementById('lblPitch');
+  const is3d = p >= 10;
+  if (btnP) {
+    btnP.classList.toggle('on', is3d);
+    btnP.setAttribute('aria-pressed', String(is3d));
+  }
+  if (lblP) lblP.textContent = is3d ? (p + '°') : '2D';
+}
+function scheduleHud() {
+  if (!hudRaf) hudRaf = requestAnimationFrame(syncCameraHud);
+}
+map.on('move', scheduleHud);
+syncCameraHud();
+
+/* UI controls */
+function setTheme(theme) {
+  const next = theme === 'day' ? 'day' : 'night';
+  if (state.theme === next) return;
+  state.theme = next;
+  document.body.classList.toggle('theme-day', next === 'day');
+  const btn = document.getElementById('btnTheme');
+  const ic = document.getElementById('icTheme');
+  const lbl = document.getElementById('lblTheme');
+  const isNight = next === 'night';
+  if (btn) { btn.classList.toggle('on', isNight); btn.setAttribute('aria-pressed', String(isNight)); }
+  if (ic) ic.textContent = isNight ? '🌙' : '☀';
+  if (lbl) lbl.textContent = isNight ? 'Éjjel' : 'Nappal';
+  map.setStyle(isNight ? STYLE_NIGHT : STYLE_DAY);
+}
+
+function setPitchMode(on) {
+  const target = on ? 60 : 0;
+  map.easeTo({ pitch: target, duration: 550 });
+}
+
+function setBuildings(on) {
+  state.buildings = !!on;
+  const btn = document.getElementById('btnBldg');
+  if (btn) { btn.classList.toggle('on', state.buildings); btn.setAttribute('aria-pressed', String(state.buildings)); }
+  try {
+    if (map.getLayer('buildings-3d')) {
+      map.setLayoutProperty('buildings-3d', 'visibility', state.buildings ? 'visible' : 'none');
+    }
+  } catch (_) {}
+}
+
+document.getElementById('btnPitch').addEventListener('click', () => setPitchMode(map.getPitch() < 15));
+document.getElementById('btnBldg').addEventListener('click', () => setBuildings(!state.buildings));
+document.getElementById('btnTheme').addEventListener('click', () => setTheme(state.theme === 'night' ? 'day' : 'night'));
+document.getElementById('btnCompass').addEventListener('click', () => map.easeTo({ bearing: 0, duration: 450 }));
+document.getElementById('btnZoomIn').addEventListener('click', () => map.easeTo({ zoom: Math.min(19, map.getZoom() + 1), duration: 280 }));
+document.getElementById('btnZoomOut').addEventListener('click', () => map.easeTo({ zoom: Math.max(6, map.getZoom() - 1), duration: 280 }));
+document.getElementById('btnPu').addEventListener('click', () => { state.showPu = !state.showPu; applyLayerVisibility(); });
+document.getElementById('btnMh').addEventListener('click', () => { state.showMh = !state.showMh; applyLayerVisibility(); });
+
+window.addEventListener('storage', function(e) {
+  if (!e || e.key === STYLE_KEY) refreshMavStyle();
+});
+
+window.KT3D = {
+  version: VERSION,
+  map: map,
+  getStyle: () => JSON.parse(JSON.stringify(state.style)),
+  getState: () => ({ theme: state.theme, buildings: state.buildings, showPu: state.showPu, showMh: state.showMh, layersReady: layersReady, stationCount: MAV_RAW.length }),
+  setTheme: setTheme,
+  setPitchMode: setPitchMode,
+  setBuildings: setBuildings,
+  setLayer: (kind, on) => {
+    if (kind === 'mav_pu') state.showPu = !!on;
+    if (kind === 'mav_mh') state.showMh = !!on;
+    applyLayerVisibility();
+  },
+  reloadStyle: refreshMavStyle
+};
+})();
+</script>
+</body>
+</html>

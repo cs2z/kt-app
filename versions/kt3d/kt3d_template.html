@@ -1,0 +1,863 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="kt-version" content="__KT3D_VER__">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#050b18">
+<title>__KT3D_VER__</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="https://185-208-226-186.sslip.io/maps/lib/maplibre-gl.css">
+<style>
+  :root {
+    --bg: #050b18;
+    --glass: rgba(8, 16, 32, 0.76);
+    --glass-strong: rgba(10, 20, 40, 0.88);
+    --glass-hover: rgba(24, 42, 74, 0.88);
+    --border: rgba(125, 211, 252, 0.26);
+    --border-active: rgba(56, 189, 248, 0.72);
+    --accent: #38bdf8;
+    --accent-glow: rgba(56, 189, 248, 0.38);
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --shadow: 0 10px 30px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body, #map {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    background: var(--bg);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: var(--text);
+    overflow: hidden;
+    user-select: none;
+  }
+  body.theme-day { --bg: #dce8f5; }
+
+  .maplibregl-ctrl-attrib,
+  .maplibregl-ctrl-logo,
+  .maplibregl-ctrl-bottom-left,
+  .maplibregl-ctrl-bottom-right {
+    display: none !important;
+  }
+
+  /* === Top-left: Version badge + MÁV layer pills === */
+  #hudTopLeft {
+    position: fixed;
+    top: max(12px, env(safe-area-inset-top));
+    left: max(12px, env(safe-area-inset-left));
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    pointer-events: none;
+  }
+  #verBadge {
+    pointer-events: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 13px;
+    border-radius: 999px;
+    background: var(--glass-strong);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow);
+    backdrop-filter: blur(14px) saturate(150%);
+    -webkit-backdrop-filter: blur(14px) saturate(150%);
+    font: 800 12.5px/1 ui-monospace, Menlo, Consolas, monospace;
+    letter-spacing: 0.04em;
+    color: #e0f2fe;
+  }
+  .ver-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: #38bdf8;
+    box-shadow: 0 0 10px #38bdf8, 0 0 4px #e0f2fe;
+    flex: 0 0 auto;
+  }
+
+  #layerPills {
+    pointer-events: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px;
+    border-radius: 999px;
+    background: var(--glass);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow);
+    backdrop-filter: blur(14px) saturate(150%);
+    -webkit-backdrop-filter: blur(14px) saturate(150%);
+  }
+  .pill-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 32px;
+    padding: 0 11px;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    background: rgba(15, 23, 42, 0.55);
+    color: var(--muted);
+    font: 700 12px/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    cursor: pointer;
+    transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease, transform 0.12s ease, box-shadow 0.16s ease;
+  }
+  .pill-btn:active { transform: scale(0.95); }
+  .pill-btn.on {
+    background: rgba(14, 165, 233, 0.22);
+    border-color: var(--border-active);
+    color: #f8fafc;
+    box-shadow: 0 0 14px rgba(56, 189, 248, 0.22);
+  }
+  .pill-swatch {
+    width: 11px; height: 11px;
+    border-radius: 50%;
+    background: radial-gradient(circle, var(--sw-in, #ffffff) 0%, var(--sw-in, #ffffff) 44%, var(--sw-out, #ff3d3d) 48%, var(--sw-out, #ff3d3d) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.45);
+    box-shadow: 0 0 6px var(--sw-out, #ff3d3d);
+    flex: 0 0 auto;
+  }
+
+  /* === Top-right: Futuristic glassy 3D control rail === */
+  #hudRight {
+    position: fixed;
+    top: max(12px, env(safe-area-inset-top));
+    right: max(12px, env(safe-area-inset-right));
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .ctrl-group {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 4px;
+    border-radius: 18px;
+    background: var(--glass);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow);
+    backdrop-filter: blur(14px) saturate(150%);
+    -webkit-backdrop-filter: blur(14px) saturate(150%);
+  }
+  .ctrl-btn {
+    width: 44px;
+    min-height: 42px;
+    padding: 4px 2px;
+    border-radius: 14px;
+    border: 1px solid transparent;
+    background: rgba(15, 23, 42, 0.5);
+    color: var(--text);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    cursor: pointer;
+    font: 700 10px/1.1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    transition: background 0.16s ease, border-color 0.16s ease, transform 0.12s ease, box-shadow 0.16s ease;
+  }
+  .ctrl-btn:hover { background: var(--glass-hover); }
+  .ctrl-btn:active { transform: scale(0.94); }
+  .ctrl-btn.on {
+    background: rgba(14, 165, 233, 0.24);
+    border-color: var(--border-active);
+    color: #e0f2fe;
+    box-shadow: 0 0 14px var(--accent-glow);
+  }
+  .ctrl-btn .ic {
+    font-size: 16px;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .ctrl-btn .sub {
+    font: 700 9.5px/1 ui-monospace, Menlo, Consolas, monospace;
+    color: #bae6fd;
+    letter-spacing: 0.02em;
+  }
+  .ctrl-btn:not(.on) .sub { color: var(--muted); }
+  #compassNeedle {
+    width: 22px; height: 22px;
+    display: block;
+    transition: transform 0.08s linear;
+  }
+
+  /* === Bottom-left: Minimal camera telemetry pill === */
+  #camHud {
+    position: fixed;
+    left: max(12px, env(safe-area-inset-left));
+    bottom: max(12px, env(safe-area-inset-bottom));
+    z-index: 15;
+    padding: 6px 11px;
+    border-radius: 999px;
+    background: var(--glass);
+    border: 1px solid rgba(125, 211, 252, 0.2);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    font: 700 11px/1 ui-monospace, Menlo, Consolas, monospace;
+    color: #cbd5e1;
+    letter-spacing: 0.03em;
+    pointer-events: none;
+  }
+
+  /* === Station tap popup (name only, glassy) === */
+  .maplibregl-popup.kt3d-pop .maplibregl-popup-content {
+    background: var(--glass-strong);
+    color: #f8fafc;
+    border: 1px solid var(--border-active);
+    border-radius: 14px;
+    padding: 9px 30px 9px 12px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6), 0 0 18px rgba(56, 189, 248, 0.2);
+    backdrop-filter: blur(14px) saturate(160%);
+    -webkit-backdrop-filter: blur(14px) saturate(160%);
+    font: 700 13.5px/1.25 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  .maplibregl-popup.kt3d-pop .maplibregl-popup-tip {
+    border-top-color: rgba(10, 20, 40, 0.92);
+    border-bottom-color: rgba(10, 20, 40, 0.92);
+  }
+  .maplibregl-popup.kt3d-pop .maplibregl-popup-close-button {
+    color: #94a3b8;
+    font-size: 16px;
+    padding: 4px 8px;
+    right: 2px;
+    top: 2px;
+  }
+  .maplibregl-popup.kt3d-pop .maplibregl-popup-close-button:hover {
+    color: #f8fafc;
+    background: transparent;
+  }
+  .kt3d-pop-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    white-space: nowrap;
+  }
+
+  /* === Loading veil === */
+  #bootStatus {
+    position: fixed;
+    left: 50%; top: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 30;
+    padding: 12px 18px;
+    border-radius: 14px;
+    background: var(--glass-strong);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    font: 700 13px/1.3 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: #e0f2fe;
+    transition: opacity 0.25s ease;
+  }
+  #bootStatus.hide { opacity: 0; pointer-events: none; }
+
+  @media (max-width: 600px) {
+    #verBadge { padding: 6px 11px; font-size: 11.5px; }
+    .pill-btn { height: 30px; padding: 0 9px; font-size: 11.5px; }
+    .ctrl-btn { width: 40px; min-height: 38px; }
+  }
+</style>
+</head>
+<body>
+<div id="map" role="application" aria-label="KT 3D térkép"></div>
+
+<div id="hudTopLeft">
+  <div id="verBadge"><span class="ver-dot" aria-hidden="true"></span><span>__KT3D_VER__</span></div>
+  <div id="layerPills" role="group" aria-label="MÁV rétegek">
+    <button type="button" class="pill-btn on" id="btnPu" aria-pressed="true" title="MÁV Pályaudvarok (Pu)">
+      <span class="pill-swatch" id="swPu"></span><span>MÁV Pu</span>
+    </button>
+    <button type="button" class="pill-btn on" id="btnMh" aria-pressed="true" title="MÁV Megállóhelyek (Mh)">
+      <span class="pill-swatch" id="swMh"></span><span>MÁV Mh</span>
+    </button>
+  </div>
+</div>
+
+<div id="hudRight">
+  <div class="ctrl-group">
+    <button type="button" class="ctrl-btn on" id="btnPitch" aria-pressed="true" title="3D döntés váltása (0° / 60°)">
+      <span class="ic">3D</span>
+      <span class="sub" id="lblPitch">55°</span>
+    </button>
+    <button type="button" class="ctrl-btn on" id="btnBldg" aria-pressed="true" title="3D épületek be/ki">
+      <span class="ic">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 2L3 7v10l9 5 9-5V7l-9-5z"></path>
+          <path d="M12 12l9-5"></path>
+          <path d="M12 12v10"></path>
+          <path d="M12 12L3 7"></path>
+        </svg>
+      </span>
+      <span class="sub">Épület</span>
+    </button>
+    <button type="button" class="ctrl-btn on" id="btnTheme" aria-pressed="true" title="Nappali / Éjszakai mód">
+      <span class="ic" id="icTheme">🌙</span>
+      <span class="sub" id="lblTheme">Éjjel</span>
+    </button>
+  </div>
+  <div class="ctrl-group">
+    <button type="button" class="ctrl-btn" id="btnCompass" title="Észak visszaállítása">
+      <svg id="compassNeedle" viewBox="0 0 24 24" aria-hidden="true">
+        <polygon points="12,3 15.5,12 12,10.2 8.5,12" fill="#38bdf8"></polygon>
+        <polygon points="12,21 15.5,12 12,13.8 8.5,12" fill="#64748b"></polygon>
+        <circle cx="12" cy="12" r="1.6" fill="#f8fafc"></circle>
+      </svg>
+      <span class="sub">É</span>
+    </button>
+    <button type="button" class="ctrl-btn" id="btnZoomIn" title="Nagyítás" aria-label="Nagyítás">
+      <span class="ic" style="font-size:19px;font-weight:800">+</span>
+    </button>
+    <button type="button" class="ctrl-btn" id="btnZoomOut" title="Kicsinyítés" aria-label="Kicsinyítés">
+      <span class="ic" style="font-size:19px;font-weight:800">−</span>
+    </button>
+  </div>
+</div>
+
+<div id="camHud" aria-live="off">Z13.2 · 55° · 0°</div>
+<div id="bootStatus">KT 3D térkép betöltése…</div>
+
+<script src="https://185-208-226-186.sslip.io/maps/lib/maplibre-gl.js"></script>
+<script src="https://185-208-226-186.sslip.io/maps/lib/pmtiles.js"></script>
+<script>
+(function(){
+'use strict';
+
+const VERSION = '__KT3D_VER__';
+const MAPS_BASE = 'https://185-208-226-186.sslip.io/maps/';
+const STYLE_DAY = MAPS_BASE + 'style-day.json';
+const STYLE_NIGHT = MAPS_BASE + 'style-night.json';
+const STYLE_KEY = 'kt_map_style_v1';
+const PU_THRESHOLD = 2000;
+
+/* KT K88MD vasúti állomáslista: [név, lat, lon, végállomási_menet, össz_menet] */
+const MAV_RAW = __KT3D_MAV_DATA__;
+
+const DEF = {
+  mav_pu: { size: 6, color: '#ff3d3d', inner: '#ffffff', zoom: 12 },
+  mav_mh: { size: 4, color: '#ff3d3d', inner: '#ffffff', zoom: 15 }
+};
+
+const state = {
+  theme: 'night',
+  buildings: true,
+  showPu: true,
+  showMh: true,
+  style: null
+};
+
+function cleanNum(v, a, b) {
+  if (v === null || v === undefined || v === '') return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.max(a, Math.min(b, n)) : null;
+}
+
+function cleanHex(v) {
+  const s = String(v || '');
+  return /^#[0-9a-f]{6}$/i.test(s) ? s.toLowerCase() : null;
+}
+
+function readSaved(x) {
+  const out = {};
+  if (!x || typeof x !== 'object') return out;
+  const c = x.custom && typeof x.custom === 'object' ? x.custom : {};
+  const s = cleanNum(x.size, 3, 14);
+  const z = cleanNum(x.zoom, 10, 18);
+  const col = cleanHex(x.color);
+  const inn = cleanHex(x.inner);
+  if (c.size && s !== null) out.size = s;
+  if (c.zoom && z !== null) out.zoom = Math.round(z);
+  if (c.color && col) out.color = col;
+  if (c.inner && inn) out.inner = inn;
+  return out;
+}
+
+function loadMapStyle() {
+  const cfg = { mav_pu: {}, mav_mh: {} };
+  let raw = null;
+  try { raw = localStorage.getItem(STYLE_KEY); } catch (_) {}
+  if (raw) {
+    try {
+      const o = JSON.parse(raw);
+      if (o && o._schema === 2) {
+        cfg.mav_pu = readSaved(o.mav_pu);
+        cfg.mav_mh = readSaved(o.mav_mh);
+      } else if (o && o.mav) {
+        const prev = readSaved(o.mav);
+        cfg.mav_pu = Object.assign({}, prev);
+        cfg.mav_mh = Object.assign({}, prev);
+      }
+    } catch (_) {}
+  }
+  const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+  const eff = {};
+  ['mav_pu', 'mav_mh'].forEach(k => {
+    eff[k] = {
+      size: has(cfg[k], 'size') ? cfg[k].size : DEF[k].size,
+      color: has(cfg[k], 'color') ? cfg[k].color : DEF[k].color,
+      customColor: has(cfg[k], 'color'),
+      inner: has(cfg[k], 'inner') ? cfg[k].inner : DEF[k].inner,
+      zoom: has(cfg[k], 'zoom') ? cfg[k].zoom : DEF[k].zoom
+    };
+  });
+  state.style = eff;
+  updateSwatches();
+  return eff;
+}
+
+function cleanName(s) {
+  return String(s || '').replace(/ +vasútállomás$/, '').trim();
+}
+
+function buildGeoJson(eff) {
+  const features = new Array(MAV_RAW.length);
+  for (let i = 0; i < MAV_RAW.length; i++) {
+    const x = MAV_RAW[i];
+    const isPu = (+x[4]) >= PU_THRESHOLD;
+    const isT = (+x[3]) > 0;
+    const kind = isPu ? 'mav_pu' : 'mav_mh';
+    const st = eff[kind];
+    const outer = st.customColor ? st.color : (isT ? '#ff3d3d' : '#3d8bff');
+    features[i] = {
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates: [+x[2], +x[1]] },
+      properties: {
+        name: cleanName(x[0]),
+        kind: kind,
+        isT: isT,
+        outer: outer,
+        inner: st.inner
+      }
+    };
+  }
+  return { type: 'FeatureCollection', features: features };
+}
+
+function updateSwatches() {
+  if (!state.style) return;
+  const swPu = document.getElementById('swPu');
+  const swMh = document.getElementById('swMh');
+  if (swPu) {
+    swPu.style.setProperty('--sw-out', state.style.mav_pu.color);
+    swPu.style.setProperty('--sw-in', state.style.mav_pu.inner);
+  }
+  if (swMh) {
+    swMh.style.setProperty('--sw-out', state.style.mav_mh.color);
+    swMh.style.setProperty('--sw-in', state.style.mav_mh.inner);
+  }
+}
+
+loadMapStyle();
+
+if (typeof maplibregl === 'undefined' || typeof pmtiles === 'undefined') {
+  const bs = document.getElementById('bootStatus');
+  if (bs) bs.textContent = 'Hiba: a térképmotor nem tölthető be.';
+  return;
+}
+
+if (typeof maplibregl.setWorkerUrl === 'function') {
+  maplibregl.setWorkerUrl(MAPS_BASE + 'lib/maplibre-gl-worker.mjs');
+}
+const protocol = new pmtiles.Protocol();
+maplibregl.addProtocol('pmtiles', protocol.tile);
+
+const map = new maplibregl.Map({
+  container: 'map',
+  style: STYLE_NIGHT,
+  center: [19.062, 47.501],
+  zoom: 13.2,
+  pitch: 55,
+  bearing: -12,
+  maxPitch: 68,
+  minZoom: 6,
+  maxZoom: 19,
+  pitchWithRotate: true,
+  dragRotate: true,
+  touchPitch: true,
+  attributionControl: false
+});
+
+let popup = null;
+let layersReady = false;
+
+const CLICK_LAYERS = [
+  'mav-pu-outer', 'mav-pu-inner',
+  'mav-mh-low-outer', 'mav-mh-low-inner',
+  'mav-mh-high-outer', 'mav-mh-high-inner'
+];
+
+function applyAtmosphereAndBuildings() {
+  const night = state.theme === 'night';
+  try {
+    if (typeof map.setSky === 'function') {
+      map.setSky(night ? {
+        'sky-color': '#040915',
+        'sky-horizon-blend': 0.45,
+        'horizon-color': '#132a4f',
+        'horizon-fog-blend': 0.55,
+        'fog-color': '#0a1426',
+        'fog-ground-blend': 0.25
+      } : {
+        'sky-color': '#6fb8f5',
+        'sky-horizon-blend': 0.45,
+        'horizon-color': '#d8ecff',
+        'horizon-fog-blend': 0.45,
+        'fog-color': '#e7f1fb',
+        'fog-ground-blend': 0.2
+      });
+    }
+  } catch (_) {}
+
+  try {
+    if (typeof map.setLight === 'function') {
+      map.setLight(night ? {
+        anchor: 'viewport',
+        color: '#a5d8ff',
+        intensity: 0.45,
+        position: [1.3, 210, 40]
+      } : {
+        anchor: 'viewport',
+        color: '#ffffff',
+        intensity: 0.55,
+        position: [1.2, 180, 50]
+      });
+    }
+  } catch (_) {}
+
+  try {
+    if (map.getLayer('buildings-3d')) {
+      map.setLayoutProperty('buildings-3d', 'visibility', state.buildings ? 'visible' : 'none');
+      map.setPaintProperty('buildings-3d', 'fill-extrusion-color', night ? '#273a54' : '#ccd6e2');
+      map.setPaintProperty('buildings-3d', 'fill-extrusion-opacity', night ? 0.86 : 0.84);
+    }
+  } catch (_) {}
+}
+
+function attachMavLayers() {
+  const eff = state.style || loadMapStyle();
+  const night = state.theme === 'night';
+  const puVis = state.showPu ? 'visible' : 'none';
+  const mhVis = state.showMh ? 'visible' : 'none';
+
+  const fc = buildGeoJson(eff);
+  if (map.getSource('mav-stations')) {
+    map.getSource('mav-stations').setData(fc);
+  } else {
+    map.addSource('mav-stations', {
+      type: 'geojson',
+      data: fc,
+      tolerance: 0.375
+    });
+  }
+
+  function addOrSkip(def) {
+    if (!map.getLayer(def.id)) map.addLayer(def);
+  }
+
+  const mhLowFilter = ['all', ['==', ['get', 'kind'], 'mav_mh'], ['==', ['get', 'isT'], true]];
+  const mhHighFilter = ['all', ['==', ['get', 'kind'], 'mav_mh'], ['==', ['get', 'isT'], false]];
+  const puFilter = ['==', ['get', 'kind'], 'mav_pu'];
+
+  const specs = [
+    { prefix: 'mav-mh-low', filter: mhLowFilter, minzoom: 11, vis: mhVis, sz: eff.mav_mh.size, glowOp: night ? 0.34 : 0.22 },
+    { prefix: 'mav-mh-high', filter: mhHighFilter, minzoom: 14, vis: mhVis, sz: eff.mav_mh.size, glowOp: night ? 0.32 : 0.20 },
+    { prefix: 'mav-pu', filter: puFilter, minzoom: 0, vis: puVis, sz: eff.mav_pu.size, glowOp: night ? 0.42 : 0.26 }
+  ];
+
+  specs.forEach(s => {
+    addOrSkip({
+      id: s.prefix + '-glow',
+      type: 'circle',
+      source: 'mav-stations',
+      minzoom: s.minzoom,
+      filter: s.filter,
+      layout: { visibility: s.vis },
+      paint: {
+        'circle-radius': s.sz * 1.9,
+        'circle-color': ['get', 'outer'],
+        'circle-blur': 0.75,
+        'circle-opacity': s.glowOp,
+        'circle-pitch-alignment': 'viewport',
+        'circle-pitch-scale': 'viewport'
+      }
+    });
+    addOrSkip({
+      id: s.prefix + '-outer',
+      type: 'circle',
+      source: 'mav-stations',
+      minzoom: s.minzoom,
+      filter: s.filter,
+      layout: { visibility: s.vis },
+      paint: {
+        'circle-radius': s.sz,
+        'circle-color': ['get', 'outer'],
+        'circle-stroke-width': 1.25,
+        'circle-stroke-color': '#0b1622',
+        'circle-stroke-opacity': 0.95,
+        'circle-opacity': 1,
+        'circle-pitch-alignment': 'viewport',
+        'circle-pitch-scale': 'viewport'
+      }
+    });
+    addOrSkip({
+      id: s.prefix + '-inner',
+      type: 'circle',
+      source: 'mav-stations',
+      minzoom: s.minzoom,
+      filter: s.filter,
+      layout: { visibility: s.vis },
+      paint: {
+        'circle-radius': s.sz * 0.5,
+        'circle-color': ['get', 'inner'],
+        'circle-opacity': 1,
+        'circle-pitch-alignment': 'viewport',
+        'circle-pitch-scale': 'viewport'
+      }
+    });
+  });
+
+  const lblColor = night ? '#f8fafc' : '#0b1622';
+  const lblHalo = night ? 'rgba(5, 11, 24, 0.92)' : 'rgba(255, 255, 255, 0.94)';
+
+  addOrSkip({
+    id: 'mav-mh-label',
+    type: 'symbol',
+    source: 'mav-stations',
+    minzoom: eff.mav_mh.zoom,
+    filter: ['==', ['get', 'kind'], 'mav_mh'],
+    layout: {
+      visibility: mhVis,
+      'text-field': ['get', 'name'],
+      'text-font': ['Noto Sans Medium'],
+      'text-size': 11.5,
+      'text-anchor': 'left',
+      'text-offset': [0.85, 0],
+      'text-pitch-alignment': 'viewport',
+      'text-rotation-alignment': 'viewport',
+      'text-allow-overlap': false,
+      'text-padding': 4,
+      'text-max-width': 14
+    },
+    paint: {
+      'text-color': lblColor,
+      'text-halo-color': lblHalo,
+      'text-halo-width': 2,
+      'text-halo-blur': 0.4
+    }
+  });
+
+  addOrSkip({
+    id: 'mav-pu-label',
+    type: 'symbol',
+    source: 'mav-stations',
+    minzoom: eff.mav_pu.zoom,
+    filter: puFilter,
+    layout: {
+      visibility: puVis,
+      'text-field': ['get', 'name'],
+      'text-font': ['Noto Sans Bold'],
+      'text-size': 13,
+      'text-anchor': 'left',
+      'text-offset': [1.0, 0],
+      'text-pitch-alignment': 'viewport',
+      'text-rotation-alignment': 'viewport',
+      'text-allow-overlap': false,
+      'text-padding': 5,
+      'text-max-width': 16
+    },
+    paint: {
+      'text-color': lblColor,
+      'text-halo-color': lblHalo,
+      'text-halo-width': 2.2,
+      'text-halo-blur': 0.45
+    }
+  });
+
+  layersReady = true;
+}
+
+function refreshMavStyle() {
+  const eff = loadMapStyle();
+  if (!layersReady || !map.getSource('mav-stations')) return;
+  map.getSource('mav-stations').setData(buildGeoJson(eff));
+  const mapSizes = [
+    ['mav-mh-low', eff.mav_mh.size],
+    ['mav-mh-high', eff.mav_mh.size],
+    ['mav-pu', eff.mav_pu.size]
+  ];
+  mapSizes.forEach(([prefix, sz]) => {
+    if (map.getLayer(prefix + '-glow')) map.setPaintProperty(prefix + '-glow', 'circle-radius', sz * 1.9);
+    if (map.getLayer(prefix + '-outer')) map.setPaintProperty(prefix + '-outer', 'circle-radius', sz);
+    if (map.getLayer(prefix + '-inner')) map.setPaintProperty(prefix + '-inner', 'circle-radius', sz * 0.5);
+  });
+  if (map.getLayer('mav-pu-label')) map.setLayerZoomRange('mav-pu-label', eff.mav_pu.zoom, 24);
+  if (map.getLayer('mav-mh-label')) map.setLayerZoomRange('mav-mh-label', eff.mav_mh.zoom, 24);
+}
+
+function applyLayerVisibility() {
+  const puVis = state.showPu ? 'visible' : 'none';
+  const mhVis = state.showMh ? 'visible' : 'none';
+  ['mav-pu-glow', 'mav-pu-outer', 'mav-pu-inner', 'mav-pu-label'].forEach(id => {
+    if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', puVis);
+  });
+  ['mav-mh-low-glow', 'mav-mh-low-outer', 'mav-mh-low-inner',
+   'mav-mh-high-glow', 'mav-mh-high-outer', 'mav-mh-high-inner',
+   'mav-mh-label'].forEach(id => {
+    if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', mhVis);
+  });
+  const bp = document.getElementById('btnPu');
+  const bm = document.getElementById('btnMh');
+  if (bp) { bp.classList.toggle('on', state.showPu); bp.setAttribute('aria-pressed', String(state.showPu)); }
+  if (bm) { bm.classList.toggle('on', state.showMh); bm.setAttribute('aria-pressed', String(state.showMh)); }
+}
+
+map.on('style.load', function() {
+  layersReady = false;
+  applyAtmosphereAndBuildings();
+  attachMavLayers();
+  const bs = document.getElementById('bootStatus');
+  if (bs) bs.classList.add('hide');
+});
+
+/* Tap on a point shows its name only */
+map.on('click', function(e) {
+  const active = CLICK_LAYERS.filter(id => !!map.getLayer(id));
+  if (!active.length) return;
+  const pad = 8;
+  const bbox = [[e.point.x - pad, e.point.y - pad], [e.point.x + pad, e.point.y + pad]];
+  const hits = map.queryRenderedFeatures(bbox, { layers: active });
+  if (!hits || !hits.length) {
+    if (popup) { popup.remove(); popup = null; }
+    return;
+  }
+  /* Prefer PU over MH if overlapping */
+  const hit = hits.find(f => f.properties && f.properties.kind === 'mav_pu') || hits[0];
+  const coords = hit.geometry && hit.geometry.coordinates ? hit.geometry.coordinates.slice() : [e.lngLat.lng, e.lngLat.lat];
+  const name = (hit.properties && hit.properties.name) || '';
+  const outer = (hit.properties && hit.properties.outer) || '#ff3d3d';
+  const inner = (hit.properties && hit.properties.inner) || '#ffffff';
+
+  const row = document.createElement('div');
+  row.className = 'kt3d-pop-row';
+  const dot = document.createElement('span');
+  dot.className = 'pill-swatch';
+  dot.style.setProperty('--sw-out', outer);
+  dot.style.setProperty('--sw-in', inner);
+  const txt = document.createElement('span');
+  txt.textContent = name;
+  row.appendChild(dot);
+  row.appendChild(txt);
+
+  if (popup) popup.remove();
+  popup = new maplibregl.Popup({
+    className: 'kt3d-pop',
+    closeButton: true,
+    closeOnClick: false,
+    offset: 12,
+    maxWidth: '280px'
+  }).setLngLat(coords).setDOMContent(row).addTo(map);
+});
+
+map.on('mousemove', function(e) {
+  const active = CLICK_LAYERS.filter(id => !!map.getLayer(id));
+  if (!active.length) return;
+  const hits = map.queryRenderedFeatures(e.point, { layers: active });
+  map.getCanvas().style.cursor = (hits && hits.length) ? 'pointer' : '';
+});
+
+/* Camera telemetry & compass sync (rAF-throttled) */
+let hudRaf = 0;
+function syncCameraHud() {
+  hudRaf = 0;
+  const z = map.getZoom();
+  const p = Math.round(map.getPitch());
+  const b = Math.round(((map.getBearing() % 360) + 360) % 360);
+  const hud = document.getElementById('camHud');
+  if (hud) hud.textContent = 'Z' + z.toFixed(1) + ' · ' + p + '° · ' + b + '°';
+  const needle = document.getElementById('compassNeedle');
+  if (needle) needle.style.transform = 'rotate(' + (-map.getBearing()).toFixed(1) + 'deg)';
+  const btnP = document.getElementById('btnPitch');
+  const lblP = document.getElementById('lblPitch');
+  const is3d = p >= 10;
+  if (btnP) {
+    btnP.classList.toggle('on', is3d);
+    btnP.setAttribute('aria-pressed', String(is3d));
+  }
+  if (lblP) lblP.textContent = is3d ? (p + '°') : '2D';
+}
+function scheduleHud() {
+  if (!hudRaf) hudRaf = requestAnimationFrame(syncCameraHud);
+}
+map.on('move', scheduleHud);
+syncCameraHud();
+
+/* UI controls */
+function setTheme(theme) {
+  const next = theme === 'day' ? 'day' : 'night';
+  if (state.theme === next) return;
+  state.theme = next;
+  document.body.classList.toggle('theme-day', next === 'day');
+  const btn = document.getElementById('btnTheme');
+  const ic = document.getElementById('icTheme');
+  const lbl = document.getElementById('lblTheme');
+  const isNight = next === 'night';
+  if (btn) { btn.classList.toggle('on', isNight); btn.setAttribute('aria-pressed', String(isNight)); }
+  if (ic) ic.textContent = isNight ? '🌙' : '☀';
+  if (lbl) lbl.textContent = isNight ? 'Éjjel' : 'Nappal';
+  map.setStyle(isNight ? STYLE_NIGHT : STYLE_DAY);
+}
+
+function setPitchMode(on) {
+  const target = on ? 60 : 0;
+  map.easeTo({ pitch: target, duration: 550 });
+}
+
+function setBuildings(on) {
+  state.buildings = !!on;
+  const btn = document.getElementById('btnBldg');
+  if (btn) { btn.classList.toggle('on', state.buildings); btn.setAttribute('aria-pressed', String(state.buildings)); }
+  try {
+    if (map.getLayer('buildings-3d')) {
+      map.setLayoutProperty('buildings-3d', 'visibility', state.buildings ? 'visible' : 'none');
+    }
+  } catch (_) {}
+}
+
+document.getElementById('btnPitch').addEventListener('click', () => setPitchMode(map.getPitch() < 15));
+document.getElementById('btnBldg').addEventListener('click', () => setBuildings(!state.buildings));
+document.getElementById('btnTheme').addEventListener('click', () => setTheme(state.theme === 'night' ? 'day' : 'night'));
+document.getElementById('btnCompass').addEventListener('click', () => map.easeTo({ bearing: 0, duration: 450 }));
+document.getElementById('btnZoomIn').addEventListener('click', () => map.easeTo({ zoom: Math.min(19, map.getZoom() + 1), duration: 280 }));
+document.getElementById('btnZoomOut').addEventListener('click', () => map.easeTo({ zoom: Math.max(6, map.getZoom() - 1), duration: 280 }));
+document.getElementById('btnPu').addEventListener('click', () => { state.showPu = !state.showPu; applyLayerVisibility(); });
+document.getElementById('btnMh').addEventListener('click', () => { state.showMh = !state.showMh; applyLayerVisibility(); });
+
+window.addEventListener('storage', function(e) {
+  if (!e || e.key === STYLE_KEY) refreshMavStyle();
+});
+
+window.KT3D = {
+  version: VERSION,
+  map: map,
+  getStyle: () => JSON.parse(JSON.stringify(state.style)),
+  getState: () => ({ theme: state.theme, buildings: state.buildings, showPu: state.showPu, showMh: state.showMh, layersReady: layersReady, stationCount: MAV_RAW.length }),
+  setTheme: setTheme,
+  setPitchMode: setPitchMode,
+  setBuildings: setBuildings,
+  setLayer: (kind, on) => {
+    if (kind === 'mav_pu') state.showPu = !!on;
+    if (kind === 'mav_mh') state.showMh = !!on;
+    applyLayerVisibility();
+  },
+  reloadStyle: refreshMavStyle
+};
+})();
+</script>
+</body>
+</html>
