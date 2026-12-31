@@ -1190,6 +1190,48 @@ function makeNavPuckIcon() {
   return ctx.getImageData(0, 0, S, S);
 }
 
+// === v0.1.4: cián neon KT megálló-jel (K24.meg / KT-Család „kt-stop-sign”), keret és sötét háttér nélkül ===
+const KT_STOP_SIGN_PATHS = [
+  'M7 21V3.5',
+  'M8.6 3.5H16.9A1.6 1.6 0 0 1 18.5 5.1V9.4A1.6 1.6 0 0 1 16.9 11H8.6A1.6 1.6 0 0 1 7 9.4V5.1A1.6 1.6 0 0 1 8.6 3.5Z',
+  'M4.5 21h5',
+  'M10 7.2h5.5'
+];
+function makeKtStopSignIcon() {
+  const PR = 3;
+  const W = 34, H = 40;
+  const c = document.createElement('canvas');
+  c.width = W * PR; c.height = H * PR;
+  const ctx = c.getContext('2d');
+  ctx.scale(PR, PR);
+  ctx.clearRect(0, 0, W, H);
+  // a jel saját oszlopa és talpa; a talp a megálló pontján áll (icon-anchor: bottom)
+  const s = 1.55;
+  ctx.save();
+  ctx.translate(W / 2 - 11.2 * s, H - 2.2 - 21 * s);
+  ctx.scale(s, s);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  const paths = KT_STOP_SIGN_PATHS.map(d => new Path2D(d));
+  ctx.strokeStyle = 'rgba(2,8,16,.85)';
+  ctx.lineWidth = 4.2;
+  paths.forEach(pp => ctx.stroke(pp));
+  ctx.shadowColor = 'rgba(44,230,255,.8)';
+  ctx.shadowBlur = 3.2;
+  ctx.strokeStyle = '#38f2ff';
+  ctx.lineWidth = 2.4;
+  paths.forEach(pp => ctx.stroke(pp));
+  ctx.shadowBlur = 6;
+  paths.forEach(pp => ctx.stroke(pp));
+  ctx.restore();
+  return ctx.getImageData(0, 0, c.width, c.height);
+}
+function ktStopIconSize(sz) {
+  // kt_map_style_v1 méret: az alap 4.5-nél az ikon kb. 30 px magas
+  const k = Math.max(0.5, Math.min(3, (Number(sz) || 4.5) / 4.5));
+  return +(0.78 * k).toFixed(3);
+}
+
 function registerIcons() {
   Object.keys(VEH_CATS).forEach(cat => {
     const id = 'veh-arrow-' + cat;
@@ -1197,6 +1239,9 @@ function registerIcons() {
   });
   if (!map.hasImage('own-gps-puck')) {
     map.addImage('own-gps-puck', makeNavPuckIcon(), { pixelRatio: 2 });
+  }
+  if (!map.hasImage('kt-stop-sign-3d')) {
+    map.addImage('kt-stop-sign-3d', makeKtStopSignIcon(), { pixelRatio: 3 });
   }
 }
 
@@ -1268,15 +1313,28 @@ function ensureAllLayers() {
     const mhSt = eff[m.mhKey];
     const lblCol = isNight ? m.nightLbl : m.dayLbl;
 
-    // MH (stops)
+    // MH (stops) – v0.1.4: cián neon KT megálló-jel; döntött térképen álló tábla rövid oszlopon
     map.addLayer({
-      id: srcId + '-mh-dot', type: 'circle', source: srcId, filter: ['==', ['get', 'va'], 0], minzoom: m.mhMinZ,
+      id: srcId + '-mh-halo', type: 'circle', source: srcId, filter: ['==', ['get', 'va'], 0], minzoom: m.mhMinZ,
       paint: {
-        'circle-radius': mhSt.size,
-        'circle-color': mhSt.color,
-        'circle-stroke-color': '#0b1622',
-        'circle-stroke-width': 1.4,
-        'circle-pitch-alignment': 'viewport'
+        'circle-radius': mhSt.size * 2.1,
+        'circle-color': '#2ce6ff',
+        'circle-opacity': isNight ? 0.22 : 0.16,
+        'circle-blur': 0.8,
+        'circle-pitch-alignment': 'map'
+      }
+    });
+    map.addLayer({
+      id: srcId + '-mh-dot', type: 'symbol', source: srcId, filter: ['==', ['get', 'va'], 0], minzoom: m.mhMinZ,
+      layout: {
+        'icon-image': 'kt-stop-sign-3d',
+        'icon-size': ktStopIconSize(mhSt.size),
+        'icon-anchor': 'bottom',
+        'icon-pitch-alignment': 'viewport',
+        'icon-rotation-alignment': 'viewport',
+        'icon-allow-overlap': true,
+        'icon-ignore-placement': true,
+        'icon-padding': 0
       }
     });
     map.addLayer({
@@ -1494,7 +1552,8 @@ function refreshStopStyles() {
     if (map.getLayer(srcId + '-va-glow')) { map.setPaintProperty(srcId + '-va-glow', 'circle-radius', vaSt.size * 1.85); map.setPaintProperty(srcId + '-va-glow', 'circle-color', vaSt.color); }
     if (map.getLayer(srcId + '-va-dot'))  { map.setPaintProperty(srcId + '-va-dot',  'circle-radius', vaSt.size); map.setPaintProperty(srcId + '-va-dot', 'circle-color', vaSt.color); }
     if (map.getLayer(srcId + '-va-label')) map.setLayerZoomRange(srcId + '-va-label', vaSt.zoom, 24);
-    if (map.getLayer(srcId + '-mh-dot'))  { map.setPaintProperty(srcId + '-mh-dot',  'circle-radius', mhSt.size); map.setPaintProperty(srcId + '-mh-dot', 'circle-color', mhSt.color); }
+    if (map.getLayer(srcId + '-mh-dot'))  { map.setLayoutProperty(srcId + '-mh-dot', 'icon-size', ktStopIconSize(mhSt.size)); }
+    if (map.getLayer(srcId + '-mh-halo')) { map.setPaintProperty(srcId + '-mh-halo', 'circle-radius', mhSt.size * 2.1); }
     if (map.getLayer(srcId + '-mh-label')) map.setLayerZoomRange(srcId + '-mh-label', mhSt.zoom, 24);
   });
 }
@@ -1514,7 +1573,7 @@ function applyLayerVisibility() {
   BKK_MODES.forEach(m => {
     const p = 'bkk-' + m.key;
     setVis([p + '-va-glow', p + '-va-dot', p + '-va-label'], state[m.vaState]);
-    setVis([p + '-mh-dot', p + '-mh-label'], state[m.mhState]);
+    setVis([p + '-mh-halo', p + '-mh-dot', p + '-mh-label'], state[m.mhState]);
   });
   setVis(['live-vehicles-mine-ring', 'live-vehicles-glow', 'live-vehicles-icon', 'live-vehicles-label'], state.showLive);
 
