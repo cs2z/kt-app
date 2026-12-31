@@ -5,7 +5,7 @@ import json
 import re
 from pathlib import Path
 
-VERSION = 'KT 3D v0.1.18'
+VERSION = 'KT 3D v0.1.19'
 VD = Path(__file__).resolve().parent
 ROOT = VD.parent.parent
 REL = ROOT / 'release'
@@ -75,12 +75,19 @@ def build_bytes():
     volan_pu = load_volan_pu_compact()
     bkk = load_bkk_compact()
     budapest_boundary = load_budapest_boundary_compact()
+    stop_routes_obj = json.loads((VD / 'bkk_stop_routes.json').read_text(encoding='utf-8'))
+    stops_obj = json.loads(bkk)
+    for mode in ('busz', 'vill', 'troli', 'metro', 'hev'):
+        assert len(stop_routes_obj[mode]) == len(stops_obj[mode]), f'Unexpected stop route count: {mode}'
+        assert all(isinstance(j, int) and 0 <= j < len(stop_routes_obj['r']) for row in stop_routes_obj[mode] for j in row)
+    stop_routes = json.dumps(stop_routes_obj, ensure_ascii=False, separators=(',', ':')).replace('<', r'\u003c')
     assert tpl.count('__KT3D_VER__') >= 2, 'Missing __KT3D_VER__ placeholders'
     assert tpl.count('__KT3D_MAV_DATA__') == 1, 'Missing __KT3D_MAV_DATA__ placeholder'
     assert tpl.count('__KT3D_MAVBUSZ_DATA__') == 1, 'Missing __KT3D_MAVBUSZ_DATA__ placeholder'
     assert tpl.count('__KT3D_VOLAN_PU_NAMES__') == 1, 'Missing __KT3D_VOLAN_PU_NAMES__ placeholder'
     assert tpl.count('__KT3D_BKK_DATA__') == 1, 'Missing __KT3D_BKK_DATA__ placeholder'
     assert tpl.count('__KT3D_BUDAPEST_BOUNDARY__') == 1, 'Missing __KT3D_BUDAPEST_BOUNDARY__ placeholder'
+    assert tpl.count('__KT3D_BKK_STOP_ROUTES__') == 1, 'Missing __KT3D_BKK_STOP_ROUTES__ placeholder'
     html = (
         tpl.replace('__KT3D_VER__', VERSION)
         .replace('__KT3D_MAV_DATA__', mav)
@@ -88,6 +95,7 @@ def build_bytes():
         .replace('__KT3D_VOLAN_PU_NAMES__', volan_pu)
         .replace('__KT3D_BKK_DATA__', bkk)
         .replace('__KT3D_BUDAPEST_BOUNDARY__', budapest_boundary)
+        .replace('__KT3D_BKK_STOP_ROUTES__', stop_routes)
     )
     return html.encode('utf-8')
 

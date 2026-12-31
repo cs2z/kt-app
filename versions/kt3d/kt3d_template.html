@@ -624,6 +624,10 @@
   .kt-search-sub { flex: 0 1 auto; max-width: 48%; color: #a5b8cc; font-size: 11px; text-align: right; overflow-wrap: anywhere; }
   .kt-search-empty { padding: 8px 6px; color: #a5b8cc; }
   @media (max-width: 540px) { #ktSearchInput { font-size: 16px; } }
+  #kt3dStopLines { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+  .kt3d-stop-lines { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; pointer-events: none; width: max-content; }
+  .kt3d-stop-lines > span { display: flex; align-items: center; justify-content: center; width: 100%; min-width: 30px; height: 16px; padding: 0 4px; border: 1px solid rgba(6,16,30,.8); border-radius: 3px; box-shadow: 0 1px 2px rgba(0,0,0,.45); font: 800 11px/1 ui-monospace, Menlo, Consolas, monospace; white-space: nowrap; }
+  .kt3d-stop-lines > .kt3d-lines-more { background: #172033; color: #fff; border-color: #e2e8f0; }
 </style>
 </head>
 <body class="theme-night">
@@ -795,6 +799,7 @@ const MAVBUSZ_RAW = __KT3D_MAVBUSZ_DATA__;
 const VOLAN_PU_REF = __KT3D_VOLAN_PU_NAMES__;
 const BUDAPEST_BOUNDARY = __KT3D_BUDAPEST_BOUNDARY__;
 const BKK_RAW = __KT3D_BKK_DATA__;
+  const BKK_STOP_ROUTES = __KT3D_BKK_STOP_ROUTES__;
 
 // === Helpers ===
 function k88mNm(s) {
@@ -2411,6 +2416,7 @@ function applyLayerVisibility() {
   setVis(['planned-vehicles-icon', 'planned-vehicles-label'], state.showPlanned);
   if (typeof scheduleVaTowers === 'function') scheduleVaTowers();
   if (typeof scheduleMhKiosks === 'function') scheduleMhKiosks();
+  if (typeof stopLineBadges !== 'undefined' && stopLineBadges) stopLineBadges.update();
 
   applyBasemapStationFilter();
 
@@ -4257,6 +4263,115 @@ const ktSearch = (function() {
   });
   // The search panel must not pass gestures through to other controls.
   panel.addEventListener('wheel', e => e.stopPropagation(), { passive: true });
+  return { update: update };
+})();
+
+// === v0.1.19: BKK megállók és végállomások felett lebegő viszonylatjelvények ===
+var stopLineBadges = (function() {
+  const overlay = document.createElement('div');
+  overlay.id = 'kt3dStopLines';
+  overlay.setAttribute('aria-hidden', 'true');
+  map.getCanvasContainer().appendChild(overlay);
+  const entr = [];
+  BKK_MODES.forEach(m => {
+    (BKK_RAW[m.key] || []).forEach((x, i) => {
+      const ids = (BKK_STOP_ROUTES[m.key] || [])[i] || [];
+      if (!ids.length) return;
+      const mc = maplibregl.MercatorCoordinate.fromLngLat([x[2], x[1]]);
+      entr.push({ m: m, name: x[0], va: !!x[3], mx: mc.x, my: mc.y, ids: ids, el: null });
+    });
+  });
+  function textColor(hex) {
+    const n = parseInt(hex.slice(1), 16);
+    const c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(v => {
+      v /= 255; return v <= .04045 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4);
+    });
+    return (.2126 * c[0] + .7152 * c[1] + .0722 * c[2]) > .179 ? '#06101e' : '#ffffff';
+  }
+  function create(e) {
+    const el = document.createElement('div');
+    el.className = 'kt3d-stop-lines';
+    el.dataset.name = e.name;
+    el.dataset.mode = e.m.key;
+    el.dataset.role = e.va ? 'va' : 'mh';
+    e.ids.slice(0, 8).forEach(i => {
+      const r = BKK_STOP_ROUTES.r[i];
+      const key = ktVehicleColorKey({ routeId: r[2], vehicleRouteType: r[1] }, r[2], { agencyId: r[3], type: r[1] }, r[0], 'bkk_bus');
+      const color = (KT_VEH_COLORS[key] || VEH_CATS[key] || KT_VEH_COLORS.kt_bkk).fill;
+      const badge = document.createElement('span');
+      badge.textContent = r[0];
+      badge.style.backgroundColor = color;
+      badge.style.color = textColor(color);
+      el.appendChild(badge);
+    });
+    if (e.ids.length > 8) {
+      const more = document.createElement('span');
+      more.className = 'kt3d-lines-more';
+      more.textContent = '+' + (e.ids.length - 8);
+      el.appendChild(more);
+    }
+    overlay.appendChild(el);
+    e.el = el;
+  }
+  const active = new Set();
+  function update() {
+    const zoom = map.getZoom(), pitchDeg = map.getPitch();
+    if (zoom < 17 || pitchDeg < MH_FLAT_PITCH) {
+      active.forEach(e => { e.el.style.display = 'none'; });
+      active.clear();
+      return;
+    }
+    const canvas = map.getCanvas();
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    const pad = map.getPadding ? map.getPadding() : { top: 0, bottom: 0, left: 0, right: 0 };
+    const cx = (w + pad.left - pad.right) / 2;
+    const cy = (h + pad.top - pad.bottom) / 2;
+    const center = map.getCenter();
+    const c = maplibregl.MercatorCoordinate.fromLngLat(center);
+    const world = 512 * Math.pow(2, zoom);
+    const pitch = pitchDeg * Math.PI / 180, bearing = map.getBearing() * Math.PI / 180;
+    const sp = Math.sin(pitch), cp = Math.cos(pitch), sb = Math.sin(bearing), cb = Math.cos(bearing);
+    const fov = (map.getVerticalFieldOfView ? map.getVerticalFieldOfView() : 36.86989764584402) * Math.PI / 180;
+    const D = h / 2 / Math.tan(fov / 2);
+    const scale = zoom < 16.8 ? 1.55 : (zoom < 17.6 ? 1.22 : 1);
+    const meter = world * c.meterInMercatorCoordinateUnits();
+    for (let i = 0; i < entr.length; i++) {
+      const e = entr[i];
+      let show = !!(state[e.va ? e.m.vaState : e.m.mhState] && map.getLayer(e.va ? 'bkk-va-tower' : 'bkk-mh-kiosk'));
+      let x = 0, y = 0;
+      if (show) {
+        const dx = (e.mx - c.x) * world, dy = (e.my - c.y) * world;
+        // At high zoom the visible ground area is limited; exclude faraway stops early.
+        if (Math.abs(dx) > w * 12 + 2000 || Math.abs(dy) > h * 12 + 2000) show = false;
+        else {
+          const right = dx * cb + dy * sb;
+          const forward = dx * sb - dy * cb;
+          const z = (e.va ? 44.5 : 11.35 * scale) * meter;
+          const df = forward + D * sp;
+          const dz = z - D * cp;
+          const depth = df * sp - dz * cp;
+          if (depth <= 0) show = false;
+          else {
+            x = cx + D * right / depth;
+            y = cy - D * (df * cp + dz * sp) / depth;
+            if (x < -80 || x > w + 80 || y < 0 || y > h + 220) show = false;
+          }
+        }
+      }
+      if (show) {
+        if (!e.el) create(e);
+        const tr = 'translate(' + x.toFixed(2) + 'px,' + (y - 5).toFixed(2) + 'px) translate(-50%,-100%)';
+        if (e.last !== tr) { e.el.style.transform = tr; e.last = tr; }
+        if (!active.has(e)) { e.el.style.display = 'flex'; active.add(e); }
+      } else if (active.has(e)) {
+        e.el.style.display = 'none';
+        active.delete(e);
+      }
+    }
+  }
+  map.on('render', update);
+  map.on('styledata', update);
+  map.on('moveend', update);
   return { update: update };
 })();
 
