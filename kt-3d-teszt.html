@@ -2,11 +2,11 @@
 <html lang="hu">
 <head>
 <meta charset="utf-8">
-<meta name="kt-version" content="KT 3D v0.1.11">
+<meta name="kt-version" content="KT 3D v0.1.12">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#050b18">
-<title>KT 3D v0.1.11</title>
+<title>KT 3D v0.1.12</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="https://185-208-226-186.sslip.io/maps/lib/maplibre-gl.css">
 <style>
@@ -498,6 +498,40 @@
     #layerDrawer { gap: 5px; }
   }
 
+  #baNextStops {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    border-top: 1px solid var(--border);
+    padding-top: 8px;
+    font: 600 12px/1.3 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: #e2e8f0;
+  }
+  #baNextStops[hidden] { display: none; }
+  .ba-next-row {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+  }
+  .ba-next-time {
+    font: 700 12px/1.2 ui-monospace, Menlo, Consolas, monospace;
+    color: #e0f2fe;
+    flex: 0 0 auto;
+  }
+  .ba-next-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ba-next-row .ba-delay {
+    flex: 0 0 auto;
+    padding: 2px 5px;
+    font-size: 10.5px;
+    white-space: nowrap;
+  }
 </style>
 </head>
 <body class="theme-night">
@@ -505,7 +539,7 @@
 
 <div id="hudTopLeft">
   <div id="hudHeader">
-    <div id="verBadge"><span class="ver-dot"></span><span>KT 3D v0.1.11</span></div>
+    <div id="verBadge"><span class="ver-dot"></span><span>KT 3D v0.1.12</span></div>
     <button id="btnLayerDrawer" type="button" aria-controls="layerDrawer" aria-expanded="true" aria-label="Rétegek és járműszűrők" title="Rétegek és járműszűrők megnyitása / bezárása">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
         <path d="m12 2 10 5-10 5L2 7l10-5Z"/>
@@ -622,6 +656,7 @@
     <button id="baClose" class="ba-close" type="button" aria-label="Bezárás">×</button>
   </div>
   <div id="baDest" class="ba-dest"></div>
+  <div id="baNextStops" hidden></div>
   <div class="ba-foot">
     <span id="baDelay" class="ba-delay"></span>
     <button id="baFollow" class="ba-follow" type="button" aria-pressed="false">◎ Követés</button>
@@ -1980,6 +2015,34 @@ function ensureAllLayers() {
     paint: { 'text-color': mavLblColor, 'text-halo-color': lblHalo, 'text-halo-width': 2.2, 'text-halo-blur': 0.45 }
   });
 
+  // --- Selected vehicle remaining route ---
+  if (!map.getSource('selected-vehicle-route')) {
+    map.addSource('selected-vehicle-route', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+  }
+  if (!map.getLayer('selected-vehicle-route-glow')) {
+    map.addLayer({
+      id: 'selected-vehicle-route-glow', type: 'line', source: 'selected-vehicle-route',
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: {
+        'line-color': ['get', 'color'],
+        'line-width': ['interpolate', ['linear'], ['zoom'], 9, 7, 14, 12, 17, 16],
+        'line-opacity': 0.28,
+        'line-blur': 5
+      }
+    });
+  }
+  if (!map.getLayer('selected-vehicle-route-line')) {
+    map.addLayer({
+      id: 'selected-vehicle-route-line', type: 'line', source: 'selected-vehicle-route',
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: {
+        'line-color': ['get', 'color'],
+        'line-width': ['interpolate', ['linear'], ['zoom'], 9, 2.5, 14, 4, 17, 5],
+        'line-opacity': 0.95
+      }
+    });
+  }
+
   // --- 5. Live vehicles in native 3D + own bus highlight ---
   if (!map.getSource('live-vehicles')) {
     map.addSource('live-vehicles', { type: 'geojson', data: { type: 'FeatureCollection', features: visibleLiveFeatures } });
@@ -2272,6 +2335,7 @@ function normalizeVehiclesToFeatures(rawList, refs) {
         vid: vid,
         tripId: String(v.tripId || ''),
         stopId: String(v.stopId || ''),
+        stopSequence: (v.stopSequence !== undefined && v.stopSequence !== null && v.stopSequence !== '') ? Number(v.stopSequence) : null,
         delayMin: directDelay,
         isMine: 0
       }
@@ -2342,6 +2406,9 @@ function applyVehicleFilter(fromAnim) {
     const sel = allLiveFeatures.find(f => f.properties.key === state.selectedVehKey);
     if (sel) {
       if (!fromAnim) renderBuszAblak(sel, false);
+      else if (selectedTrip && selectedTrip.data && selectedTrip.key === sel.properties.key) {
+        try { drawSelectedTrip(sel); } catch (_) { hideSelectedTripData(); }
+      }
       if (state.followVehKey === sel.properties.key && !state.navMode) {
         if (fromAnim) map.jumpTo({ center: sel.geometry.coordinates });
         else map.easeTo({ center: sel.geometry.coordinates, duration: 600 });
@@ -2472,8 +2539,17 @@ function updateLiveData(feats, meta) {
   prepareVehicleMotion(feats);
   allLiveFeatures = feats;
   liveLastMeta = Object.assign({ at: Date.now(), total: feats.length, shown: 0 }, meta || {});
+  const before = selectedTrip;
   applyVehicleFilter();
   startVehicleAnim();
+  if (state.selectedVehKey) {
+    const current = allLiveFeatures.find(f => f.properties.key === state.selectedVehKey);
+    if (!current) {
+      if (selectedTrip) clearSelectedTrip();
+    } else if (before && selectedTrip === before) {
+      refreshSelectedTrip(0);
+    }
+  }
 }
 
 async function fetchLiveVehicles() {
@@ -2532,6 +2608,274 @@ function startLivePolling() {
 }
 
 // === Task 3: Compact 3D „busz ablak” ===
+// === v0.1.12: kiválasztott jármű hátralévő útvonala és következő megállói ===
+let selectedTrip = null;
+let selectedTripSeq = 0;
+const tripDetailRequests = new Map();
+
+function getSharedTripDetails(tripId, maxAge) {
+  const now = Date.now();
+  let url = '', hdr = null;
+  if (srvCfg()) {
+    url = srvUrl() + '/api/where/trip-details.json?tripId=' + encodeURIComponent(tripId) + '&includeReferences=stops';
+    hdr = { 'X-KT-Token': srvTok() };
+  } else if (bkkKey()) {
+    url = FUTAR_API + 'trip-details.json?tripId=' + encodeURIComponent(tripId) + '&includeReferences=stops&key=' + encodeURIComponent(bkkKey());
+  } else {
+    return Promise.resolve(null);
+  }
+  const old = tripDetailRequests.get(tripId);
+  if (old && old.url === url && (old.pending || (maxAge > 0 && now - old.t < maxAge))) return old.promise;
+  const rec = { url: url, t: now, pending: true, promise: null };
+  rec.promise = fetchJsonTimeout(url, hdr, 8000).then(j => {
+    rec.pending = false;
+    if (!j && tripDetailRequests.get(tripId) === rec) tripDetailRequests.delete(tripId);
+    return j;
+  }).catch(() => {
+    rec.pending = false;
+    if (tripDetailRequests.get(tripId) === rec) tripDetailRequests.delete(tripId);
+    return null;
+  });
+  tripDetailRequests.set(tripId, rec);
+  for (const [k, v] of tripDetailRequests) {
+    if (k !== tripId && !v.pending && now - v.t > 30000) tripDetailRequests.delete(k);
+  }
+  return rec.promise;
+}
+
+function decodeSelectedTripPoly(str) {
+  const out = [];
+  if (typeof str !== 'string' || !str) return out;
+  let i = 0, lat = 0, lon = 0;
+  function next() {
+    let b, shift = 0, result = 0;
+    do {
+      if (i >= str.length || shift > 30) throw new Error('polyline');
+      b = str.charCodeAt(i++) - 63;
+      if (b < 0) throw new Error('polyline');
+      result |= (b & 31) << shift;
+      shift += 5;
+    } while (b >= 32);
+    return (result & 1) ? ~(result >> 1) : (result >> 1);
+  }
+  try {
+    while (i < str.length) {
+      lat += next();
+      lon += next();
+      out.push([lon / 1e5, lat / 1e5]);
+    }
+  } catch (_) { return []; }
+  return out;
+}
+
+function selectedTripProject(path, cum, point, minS, maxS) {
+  if (!path.length) return null;
+  const kx = 111320 * Math.cos(point[1] * Math.PI / 180);
+  const ky = 111320;
+  let best = { d: Infinity, s: 0, i: 0, point: path[0] };
+  for (let i = 0; i < path.length - 1; i++) {
+    const len = cum[i + 1] - cum[i];
+    if (cum[i + 1] < minS || cum[i] > maxS) continue;
+    const ax = (path[i][0] - point[0]) * kx, ay = (path[i][1] - point[1]) * ky;
+    const dx = (path[i + 1][0] - path[i][0]) * kx, dy = (path[i + 1][1] - path[i][1]) * ky;
+    const dd = dx * dx + dy * dy;
+    let t = dd ? -(ax * dx + ay * dy) / dd : 0;
+    const lo = len ? Math.max(0, (minS - cum[i]) / len) : 0;
+    const hi = len ? Math.min(1, (maxS - cum[i]) / len) : 1;
+    t = Math.max(lo, Math.min(hi, t));
+    const d = Math.hypot(ax + dx * t, ay + dy * t);
+    if (d < best.d) {
+      best = {
+        d: d, s: cum[i] + len * t, i: i,
+        point: [path[i][0] + (path[i + 1][0] - path[i][0]) * t,
+                path[i][1] + (path[i + 1][1] - path[i][1]) * t]
+      };
+    }
+  }
+  return Number.isFinite(best.d) ? best : null;
+}
+
+function selectedStopTime(st, predictedOnly) {
+  const good = v => v !== null && v !== undefined && v !== '' && Number.isFinite(+v) && +v > 0;
+  if (good(st.predictedArrivalTime)) return +st.predictedArrivalTime;
+  if (good(st.predictedDepartureTime)) return +st.predictedDepartureTime;
+  if (predictedOnly) return null;
+  if (good(st.arrivalTime)) return +st.arrivalTime;
+  if (good(st.departureTime)) return +st.departureTime;
+  return null;
+}
+
+const selectedTripClock = new Intl.DateTimeFormat('hu-HU', {
+  timeZone: 'Europe/Budapest', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+});
+
+function putSelectedTripLine(coords, color) {
+  const src = map && map.getSource('selected-vehicle-route');
+  if (!src) return;
+  src.setData({
+    type: 'FeatureCollection',
+    features: coords && coords.length >= 2 ? [{
+      type: 'Feature', geometry: { type: 'LineString', coordinates: coords },
+      properties: { color: color }
+    }] : []
+  });
+}
+
+function clearSelectedTrip() {
+  selectedTripSeq++;
+  selectedTrip = null;
+  putSelectedTripLine([]);
+  const el = document.getElementById('baNextStops');
+  if (el) { el.replaceChildren(); el.hidden = true; }
+}
+
+function hideSelectedTripData() {
+  if (selectedTrip) { selectedTrip.data = null; selectedTrip.line = null; }
+  putSelectedTripLine([]);
+  const el = document.getElementById('baNextStops');
+  if (el) { el.replaceChildren(); el.hidden = true; }
+}
+
+function drawSelectedTrip(feat) {
+  const sel = selectedTrip;
+  if (!sel || !sel.data || !feat || sel.key !== feat.properties.key) return;
+  const p = feat.properties;
+  const d = sel.data;
+  const entry = d.entry;
+  const refs = (d.references && d.references.stops) || {};
+  const stops = Array.isArray(entry.stopTimes) ? entry.stopTimes : [];
+  const now = Date.now() / 1000;
+
+  let k = -1;
+  if (p.stopSequence !== null && p.stopSequence !== undefined && Number.isFinite(p.stopSequence)) {
+    k = stops.findIndex(st => st && st.stopSequence !== undefined && Number(st.stopSequence) === p.stopSequence &&
+      (!p.stopId || String(st.stopId) === String(p.stopId)));
+  }
+  if (k < 0 && p.stopId) {
+    let bestDiff = Infinity;
+    stops.forEach((st, i) => {
+      if (!st || String(st.stopId) !== String(p.stopId)) return;
+      const t = selectedStopTime(st, false);
+      const diff = t ? Math.abs(t - now) : i;
+      if (diff < bestDiff) { bestDiff = diff; k = i; }
+    });
+  }
+  if (k < 0) k = stops.findIndex(st => {
+    const t = st && selectedStopTime(st, false);
+    return t && t >= now - 60;
+  });
+  if (k < 0) { hideSelectedTripData(); return; }
+
+  let path = decodeSelectedTripPoly(entry.polyline && entry.polyline.points);
+  const coordOf = st => {
+    const r = st && refs[st.stopId];
+    if (!r || r.lat == null || r.lon == null) return null;
+    const c = [+r.lon, +r.lat];
+    return Number.isFinite(c[0]) && Number.isFinite(c[1]) ? c : null;
+  };
+  if (path.length < 2) path = stops.map(coordOf).filter(Boolean);
+
+  const pos = feat.geometry.coordinates.slice();
+  let line = [];
+  if (path.length >= 2) {
+    const cum = [0];
+    for (let i = 1; i < path.length; i++) cum.push(cum[i - 1] + vehDistM(path[i - 1], path[i]));
+    const total = cum[cum.length - 1];
+    const progress = [];
+    let prev = 0;
+    for (let i = 0; i <= k && i < stops.length; i++) {
+      const c = coordOf(stops[i]);
+      if (c) {
+        const pr = selectedTripProject(path, cum, c, Math.max(0, prev - 20), total);
+        if (pr) prev = Math.max(prev, pr.s);
+      }
+      progress.push(prev);
+    }
+    let minS = 0, maxS = total;
+    if (stops.length && coordOf(stops[k])) {
+      minS = k > 0 ? Math.max(0, progress[k - 1] - 40) : 0;
+      maxS = Math.min(total, progress[k] + 40);
+      if (maxS < minS) { minS = 0; maxS = total; }
+    }
+    const proj = selectedTripProject(path, cum, pos, minS, maxS);
+    if (proj) {
+      line = [pos, proj.point].concat(path.slice(proj.i + 1));
+      line = line.filter((c, i, a) => i === 0 || c[0] !== a[i - 1][0] || c[1] !== a[i - 1][1]);
+    }
+  }
+
+  const cat = VEH_CATS[p.cat] || VEH_CATS.bkk_bus;
+  sel.line = line;
+  sel.color = cat.fill;
+  if (map && map.getSource('selected-vehicle-route')) putSelectedTripLine(line, sel.color);
+
+  const el = document.getElementById('baNextStops');
+  if (!el) return;
+  el.replaceChildren();
+  stops.slice(k, k + 3).forEach(st => {
+    if (!st) return;
+    const row = document.createElement('div');
+    row.className = 'ba-next-row';
+    const t = selectedStopTime(st, false);
+    const time = document.createElement('span');
+    time.className = 'ba-next-time';
+    time.textContent = t ? selectedTripClock.format(new Date(t * 1000)) : '';
+    const name = document.createElement('span');
+    name.className = 'ba-next-name';
+    name.textContent = (refs[st.stopId] && refs[st.stopId].name) || String(st.stopId || '');
+    name.title = name.textContent;
+    row.append(time, name);
+
+    let delay = null;
+    if (Number.isFinite(+st.predictedArrivalTime) && +st.predictedArrivalTime > 0 && +st.arrivalTime > 0) {
+      delay = Math.round((+st.predictedArrivalTime - +st.arrivalTime) / 60);
+    } else if (Number.isFinite(+st.predictedDepartureTime) && +st.predictedDepartureTime > 0 && +st.departureTime > 0) {
+      delay = Math.round((+st.predictedDepartureTime - +st.departureTime) / 60);
+    }
+    if (delay !== null) {
+      const badge = document.createElement('span');
+      setDelayBadge(badge, delay);
+      row.appendChild(badge);
+    }
+    el.appendChild(row);
+  });
+  el.hidden = el.childElementCount === 0;
+}
+
+function refreshSelectedTrip(maxAge) {
+  const sel = selectedTrip;
+  if (!sel) return;
+  const seq = ++selectedTripSeq;
+  getSharedTripDetails(sel.tripId, maxAge || 0).then(j => {
+    if (selectedTrip !== sel || seq !== selectedTripSeq) return;
+    const box = document.getElementById('buszAblak');
+    if (!box || !box.classList.contains('open') || state.selectedVehKey !== sel.key) return;
+    const entry = j && j.data && j.data.entry;
+    if (!entry || (!Array.isArray(entry.stopTimes) && !(entry.polyline && entry.polyline.points))) {
+      hideSelectedTripData();
+      return;
+    }
+    sel.data = j.data;
+    const feat = allLiveFeatures.find(f => f.properties.key === sel.key) || sel.feat;
+    if (feat.properties.tripId !== sel.tripId) return;
+    try { drawSelectedTrip(feat); } catch (_) { hideSelectedTripData(); }
+  }).catch(() => {
+    if (selectedTrip === sel && seq === selectedTripSeq) hideSelectedTripData();
+  });
+}
+
+function syncSelectedTrip(feat) {
+  const p = feat.properties;
+  if (!p.tripId) {
+    if (selectedTrip) clearSelectedTrip();
+    return;
+  }
+  if (selectedTrip && selectedTrip.key === p.key && selectedTrip.tripId === p.tripId) return;
+  clearSelectedTrip();
+  selectedTrip = { key: p.key, tripId: p.tripId, feat: feat, data: null, line: null, color: '' };
+  refreshSelectedTrip(2000);
+}
+
 async function fetchTripDelayMin(tripId, stopId) {
   if (!tripId) return null;
   const cached = delayCache.get(tripId);
@@ -2545,7 +2889,7 @@ async function fetchTripDelayMin(tripId, stopId) {
   } else {
     return null;
   }
-  const j = await fetchJsonTimeout(url, hdr, 8000);
+  const j = await getSharedTripDetails(tripId, 2000);
   const st = j && j.data && j.data.entry && Array.isArray(j.data.entry.stopTimes) ? j.data.entry.stopTimes : null;
   if (!st || !st.length) return null;
   const cur = (stopId && st.find(s => s.stopId === stopId)) || st.find(s => s.predictedDepartureTime || s.predictedArrivalTime);
@@ -2601,6 +2945,7 @@ function renderBuszAblak(feat, triggerDelayFetch) {
   setDelayBadge(dlEl, knownDelay);
 
   box.classList.add('open');
+  syncSelectedTrip(feat);
 
   if (triggerDelayFetch && knownDelay === null && p.tripId) {
     const keySnap = p.key;
@@ -2611,6 +2956,7 @@ function renderBuszAblak(feat, triggerDelayFetch) {
 }
 
 function closeBuszAblak() {
+  clearSelectedTrip();
   state.selectedVehKey = null;
   state.followVehKey = null;
   const box = document.getElementById('buszAblak');
@@ -2932,6 +3278,7 @@ map.on('style.load', function() {
   ensureVaTowerLayer();
   ensureMhKioskLayer();
   ensureStarbaseLayer();
+  if (selectedTrip && selectedTrip.line) putSelectedTripLine(selectedTrip.line, selectedTrip.color);
   applyLayerVisibility();
   syncFleetBarUi();
   const boot = document.getElementById('bootStatus');
@@ -3137,7 +3484,7 @@ document.addEventListener('visibilitychange', function() {
 
 // Diagnostics & test hooks
 window.__kt3d = {
-  version: 'KT 3D v0.1.11',
+  version: 'KT 3D v0.1.12',
   map: map,
   state: state,
   get profile() { return state.activeProfile; },
