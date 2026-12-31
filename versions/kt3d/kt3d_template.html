@@ -1462,6 +1462,161 @@ function ensureVaTowerLayer() {
   refreshVaTowers();
 }
 
+
+// === v0.1.7: BKK megálló (MH) – térbeli nyolcszög kijelzőoszlop ===
+// Vékony oszlop, a tetején 8 kijelzőpanel körben, nyolcszög alaprajzzal.
+// Csak a látható megállók kapnak geometriát, zoom >= 16.
+const MH_KIOSK_MINZOOM = 16;
+const MH_KIOSK_SRC = 'bkk-mh-kiosk';
+let mhKioskTimer = null;
+
+function octRing(lon, lat, radiusM, rot) {
+  const mLat = 111320;
+  const mLon = 111320 * Math.cos(lat * Math.PI / 180);
+  const ring = [];
+  for (let i = 0; i <= 8; i++) {
+    const a = rot + (i % 8) * Math.PI / 4;
+    ring.push([
+      lon + (radiusM * Math.cos(a)) / mLon,
+      lat + (radiusM * Math.sin(a)) / mLat
+    ]);
+  }
+  return ring;
+}
+function octPoly(lon, lat, radiusM, rot) {
+  return [octRing(lon, lat, radiusM, rot)];
+}
+function octAnnulus(lon, lat, outerM, innerM, rot) {
+  return [octRing(lon, lat, outerM, rot), octRing(lon, lat, innerM, rot + Math.PI).slice().reverse()];
+}
+
+function makeMhPanelPattern() {
+  const S = 64;
+  const c = document.createElement('canvas');
+  c.width = S; c.height = S;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#0c2c38';
+  ctx.fillRect(0, 0, S, S);
+  ctx.save();
+  ctx.translate(20, 8);
+  ctx.scale(1.15, 1.15);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  const paths = KT_STOP_SIGN_PATHS.map(d => new Path2D(d));
+  ctx.strokeStyle = 'rgba(2,8,16,.9)';
+  ctx.lineWidth = 4.4;
+  paths.forEach(pp => ctx.stroke(pp));
+  ctx.shadowColor = 'rgba(44,230,255,.95)';
+  ctx.shadowBlur = 4;
+  ctx.strokeStyle = '#38f2ff';
+  ctx.lineWidth = 2.5;
+  paths.forEach(pp => ctx.stroke(pp));
+  ctx.restore();
+  return ctx.getImageData(0, 0, S, S);
+}
+
+function buildMhKioskGeoJson() {
+  const features = [];
+  if (!map || map.getZoom() < MH_KIOSK_MINZOOM) return { type: 'FeatureCollection', features };
+  const bnds = map.getBounds();
+  const padLon = (bnds.getEast() - bnds.getWest()) * 0.25;
+  const padLat = (bnds.getNorth() - bnds.getSouth()) * 0.45;
+  const west = bnds.getWest() - padLon, east = bnds.getEast() + padLon;
+  const south = bnds.getSouth() - padLat, north = bnds.getNorth() + padLat;
+  const zoom = map.getZoom();
+  const scale = zoom < 16.8 ? 1.55 : (zoom < 17.6 ? 1.22 : 1);
+  const rot = -Math.PI / 8;
+  BKK_MODES.forEach(m => {
+    if (!state[m.mhState]) return;
+    const src = map.getSource('bkk-' + m.key);
+    if (!src) return;
+    const data = src.serialize().data;
+    const feats = (data && data.features) || [];
+    for (let i = 0; i < feats.length; i++) {
+      const f = feats[i];
+      if (!f.properties || f.properties.va !== 0) continue;
+      const c = f.geometry.coordinates;
+      const lon = c[0], lat = c[1];
+      if (lon < west || lon > east || lat < south || lat > north) continue;
+      const name = String(f.properties.name || '');
+      const meta = { name: name, mode: m.key, role: 'mh' };
+      const poleR = 0.28 * scale;
+      const bodyR = 2.35 * scale;
+      const poleTop = 6.3 * scale;
+      const panelTop = 10.5 * scale;
+      const ringT = 0.28 * scale;
+      pushTowerPart(features, octPoly(lon, lat, poleR, rot), Object.assign({ part: 'pole', h: poleTop, b: 0, color: '#0a3340' }, meta));
+      pushTowerPart(features, octAnnulus(lon, lat, bodyR + 0.22 * scale, bodyR - 0.02 * scale, rot), Object.assign({ part: 'baseRing', h: poleTop + ringT, b: poleTop - ringT, color: '#2ce6ff' }, meta));
+      pushTowerPart(features, octPoly(lon, lat, bodyR, rot), Object.assign({ part: 'panels', h: panelTop, b: poleTop, color: '#123844' }, meta));
+      // 8 sarokél: vékony cián oszlop a nyolcszög csúcsain
+      const edgeR = 0.11 * scale;
+      const mLat = 111320;
+      const mLon = 111320 * Math.cos(lat * Math.PI / 180);
+      for (let k = 0; k < 8; k++) {
+        const a = rot + k * Math.PI / 4;
+        const elon = lon + (bodyR * Math.cos(a)) / mLon;
+        const elat = lat + (bodyR * Math.sin(a)) / mLat;
+        pushTowerPart(features, octPoly(elon, elat, edgeR, rot), Object.assign({ part: 'edge', h: panelTop, b: poleTop, color: '#38f2ff' }, meta));
+      }
+      pushTowerPart(features, octAnnulus(lon, lat, bodyR + 0.28 * scale, bodyR - 0.04 * scale, rot), Object.assign({ part: 'capRing', h: panelTop + ringT, b: panelTop - ringT * 0.35, color: '#2ce6ff' }, meta));
+      pushTowerPart(features, octPoly(lon, lat, bodyR * 0.62, rot), Object.assign({ part: 'cap', h: panelTop + 0.85 * scale, b: panelTop + ringT * 0.4, color: '#1a5564' }, meta));
+    }
+  });
+  return { type: 'FeatureCollection', features };
+}
+function refreshMhKiosks() {
+  if (!map || !map.getSource(MH_KIOSK_SRC)) return;
+  map.getSource(MH_KIOSK_SRC).setData(buildMhKioskGeoJson());
+}
+function scheduleMhKiosks() {
+  if (mhKioskTimer) clearTimeout(mhKioskTimer);
+  mhKioskTimer = setTimeout(() => { mhKioskTimer = null; refreshMhKiosks(); }, 90);
+}
+function ensureMhKioskLayer() {
+  if (!map.hasImage('kt-mh-panel')) {
+    map.addImage('kt-mh-panel', makeMhPanelPattern(), { pixelRatio: 2 });
+  }
+  if (!map.getSource(MH_KIOSK_SRC)) {
+    map.addSource(MH_KIOSK_SRC, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+  }
+  if (!map.getLayer('bkk-mh-kiosk')) {
+    map.addLayer({
+      id: 'bkk-mh-kiosk',
+      type: 'fill-extrusion',
+      source: MH_KIOSK_SRC,
+      minzoom: MH_KIOSK_MINZOOM,
+      paint: {
+        'fill-extrusion-color': ['get', 'color'],
+        'fill-extrusion-height': ['get', 'h'],
+        'fill-extrusion-base': ['get', 'b'],
+        'fill-extrusion-opacity': 0.96,
+        'fill-extrusion-vertical-gradient': true
+      }
+    });
+  }
+  if (!map.getLayer('bkk-mh-kiosk-panel')) {
+    map.addLayer({
+      id: 'bkk-mh-kiosk-panel',
+      type: 'fill-extrusion',
+      source: MH_KIOSK_SRC,
+      minzoom: MH_KIOSK_MINZOOM,
+      filter: ['==', ['get', 'part'], 'panels'],
+      paint: {
+        'fill-extrusion-pattern': 'kt-mh-panel',
+        'fill-extrusion-height': ['get', 'h'],
+        'fill-extrusion-base': ['get', 'b'],
+        'fill-extrusion-opacity': 0.92
+      }
+    });
+  }
+  if (!map.__ktMhKioskBound) {
+    map.__ktMhKioskBound = true;
+    map.on('moveend', scheduleMhKiosks);
+    map.on('zoomend', scheduleMhKiosks);
+  }
+  refreshMhKiosks();
+}
+
 function ensureAllLayers() {
   const eff = loadMapStyle();
   const isNight = (state.theme === 'night');
@@ -1532,6 +1687,9 @@ function ensureAllLayers() {
         'icon-allow-overlap': true,
         'icon-ignore-placement': true,
         'icon-padding': 0
+      },
+      paint: {
+        'icon-opacity': ['step', ['zoom'], 1, MH_KIOSK_MINZOOM, 0]
       }
     });
     map.addLayer({
@@ -1774,6 +1932,7 @@ function applyLayerVisibility() {
   });
   setVis(['live-vehicles-mine-ring', 'live-vehicles-glow', 'live-vehicles-icon', 'live-vehicles-label'], state.showLive);
   if (typeof scheduleVaTowers === 'function') scheduleVaTowers();
+  if (typeof scheduleMhKiosks === 'function') scheduleMhKiosks();
 
   applyBasemapStationFilter();
 
@@ -2568,6 +2727,7 @@ map.on('style.load', function() {
   applyMapProfile();
   ensureAllLayers();
   ensureVaTowerLayer();
+  ensureMhKioskLayer();
   ensureStarbaseLayer();
   applyLayerVisibility();
   syncFleetBarUi();
@@ -2588,7 +2748,7 @@ BKK_MODES.forEach(m => {
 });
 const CLICK_LAYERS = [
   'starbase-hungary-label', 'starbase-hungary-3d',
-  'bkk-va-tower',
+  'bkk-va-tower', 'bkk-mh-kiosk', 'bkk-mh-kiosk-panel',
   'live-vehicles-icon', 'live-vehicles-label', 'live-vehicles-glow', 'live-vehicles-mine-ring',
   'mav-pu-outer', 'mav-pu-inner', 'mav-pu-label',
   'mav-mh-high-outer', 'mav-mh-high-inner', 'mav-mh-low-outer', 'mav-mh-label',
@@ -2634,8 +2794,9 @@ map.on('click', function(e) {
     sw = '<span class="pill-swatch solid" style="background:' + esc(eff.volan_mh.color) + '"></span>';
   } else if (lid.indexOf('bkk-') === 0) {
     const parts = lid.split('-'); // bkk-<mode>-va/mh-...
-    const mk = (lid === 'bkk-va-tower') ? (p.mode || 'busz') : parts[1];
-    const role = (lid === 'bkk-va-tower') ? 'va' : parts[2];
+    const mhKiosk = (lid === 'bkk-mh-kiosk' || lid === 'bkk-mh-kiosk-panel');
+    const mk = (lid === 'bkk-va-tower' || mhKiosk) ? (p.mode || 'busz') : parts[1];
+    const role = (lid === 'bkk-va-tower') ? 'va' : (mhKiosk ? 'mh' : parts[2]);
     const st = eff[mk + '_' + role] || { color: '#38bdf8' };
     sw = '<span class="pill-swatch ' + (role === 'va' ? 'va-ring' : 'solid') + '" style="background:' + esc(st.color) + '"></span>';
   }
