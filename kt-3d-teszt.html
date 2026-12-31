@@ -2,11 +2,11 @@
 <html lang="hu">
 <head>
 <meta charset="utf-8">
-<meta name="kt-version" content="KT 3D v0.1.13">
+<meta name="kt-version" content="KT 3D v0.1.14">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#050b18">
-<title>KT 3D v0.1.13</title>
+<title>KT 3D v0.1.14</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="https://185-208-226-186.sslip.io/maps/lib/maplibre-gl.css">
 <style>
@@ -447,6 +447,7 @@
   }
   /* === v0.1.11: összecsukható réteg- és járműszűrő panel === */
   #hudHeader {
+    position: relative;
     display: flex;
     align-items: center;
     gap: 6px;
@@ -532,6 +533,97 @@
     font-size: 10.5px;
     white-space: nowrap;
   }
+  /* === v0.1.14: keresés === */
+  #btnSearch {
+    pointer-events: auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    align-self: stretch;
+    width: 34px;
+    padding: 0;
+    border-radius: 999px;
+    background: var(--glass-strong);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow);
+    backdrop-filter: blur(14px) saturate(150%);
+    -webkit-backdrop-filter: blur(14px) saturate(150%);
+    color: #e0f2fe;
+    cursor: pointer;
+  }
+  #btnSearch[aria-expanded="true"] {
+    border-color: var(--border-active);
+    color: #38bdf8;
+    box-shadow: var(--shadow), 0 0 12px var(--accent-glow);
+  }
+  #btnSearch:focus-visible { outline: 2px solid #38bdf8; outline-offset: 2px; }
+  #hudTopLeft:has(#ktSearchPanel:not([hidden])) { z-index: 28; }
+  #ktSearchPanel {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    width: 360px;
+    max-width: calc(100vw - 24px);
+    max-height: calc(100vh - 80px);
+    max-height: calc(100dvh - 80px);
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    padding: 8px;
+    border-radius: 14px;
+    background: rgba(10, 20, 40, 0.94);
+    border: 1px solid rgba(56, 189, 248, 0.75);
+    box-shadow: 0 10px 30px rgba(0,0,0,.5), 0 0 12px rgba(56,189,248,.28);
+    backdrop-filter: blur(14px) saturate(150%);
+    -webkit-backdrop-filter: blur(14px) saturate(150%);
+    color: #e0f2fe;
+    pointer-events: auto;
+    z-index: 25;
+    font: 600 13px/1.3 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  #ktSearchPanel[hidden], #ktSearchResults[hidden] { display: none; }
+  .kt-search-bar { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+  #ktSearchInput {
+    box-sizing: border-box;
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 36px;
+    padding: 0 10px;
+    border-radius: 9px;
+    border: 1px solid rgba(125,211,252,.3);
+    background: rgba(2,10,24,.65);
+    color: #f8fafc;
+    outline: none;
+    font: 600 14px/1.2 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  #ktSearchInput:focus { border-color: #38bdf8; box-shadow: 0 0 8px rgba(56,189,248,.35); }
+  #ktSearchInput::placeholder { color: #94a3b8; }
+  #ktSearchInput::-webkit-search-cancel-button { display: none; }
+  #ktSearchClose {
+    flex: 0 0 auto;
+    width: 36px; height: 36px; padding: 0;
+    border-radius: 9px;
+    border: 1px solid rgba(125,211,252,.3);
+    background: transparent;
+    color: #e0f2fe;
+    font-size: 20px;
+    cursor: pointer;
+  }
+  #ktSearchResults { overflow-y: auto; overscroll-behavior: contain; margin-top: 5px; min-height: 0; }
+  .kt-search-group { padding: 7px 6px 3px; color: #38bdf8; font-size: 11px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
+  .kt-search-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    width: 100%; box-sizing: border-box; min-height: 38px;
+    padding: 7px 6px; border: 0; border-bottom: 1px solid rgba(125,211,252,.12);
+    border-radius: 6px; background: transparent; color: #f1f5f9;
+    text-align: left; cursor: pointer; font: inherit;
+  }
+  .kt-search-item:last-child { border-bottom: 0; }
+  .kt-search-item:hover, .kt-search-item:focus-visible { background: rgba(56,189,248,.16); outline: none; }
+  .kt-search-main { min-width: 0; overflow-wrap: anywhere; }
+  .kt-search-sub { flex: 0 1 auto; max-width: 48%; color: #a5b8cc; font-size: 11px; text-align: right; overflow-wrap: anywhere; }
+  .kt-search-empty { padding: 8px 6px; color: #a5b8cc; }
+  @media (max-width: 540px) { #ktSearchInput { font-size: 16px; } }
 </style>
 </head>
 <body class="theme-night">
@@ -539,7 +631,7 @@
 
 <div id="hudTopLeft">
   <div id="hudHeader">
-    <div id="verBadge"><span class="ver-dot"></span><span>KT 3D v0.1.13</span></div>
+    <div id="verBadge"><span class="ver-dot"></span><span>KT 3D v0.1.14</span></div>
     <button id="btnLayerDrawer" type="button" aria-controls="layerDrawer" aria-expanded="true" aria-label="Rétegek és járműszűrők" title="Rétegek és járműszűrők megnyitása / bezárása">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
         <path d="m12 2 10 5-10 5L2 7l10-5Z"/>
@@ -547,6 +639,18 @@
         <path d="m2 17 10 5 10-5"/>
       </svg>
     </button>
+    <button id="btnSearch" type="button" aria-controls="ktSearchPanel" aria-expanded="false" aria-label="Keresés" title="Keresés">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>
+      </svg>
+    </button>
+    <div id="ktSearchPanel" role="search" hidden>
+      <div class="kt-search-bar">
+        <input id="ktSearchInput" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="Megálló, rendszám vagy viszonylat…" aria-label="Megálló, rendszám vagy viszonylat keresése">
+        <button id="ktSearchClose" type="button" aria-label="Keresés bezárása" title="Keresés bezárása">×</button>
+      </div>
+      <div id="ktSearchResults" aria-live="polite" hidden></div>
+    </div>
   </div>
   <div id="layerDrawer">
   <div id="layerPills" class="hud-bar" role="group" aria-label="Térképrétegek">
@@ -2252,6 +2356,7 @@ async function loadVolanStops() {
       else mh.push(feat);
     }
     volanData = { pu, mh };
+    if (typeof ktSearch !== 'undefined') ktSearch.update();
     if (map.getSource('volan-pu')) map.getSource('volan-pu').setData({ type: 'FeatureCollection', features: pu });
     if (map.getSource('volan-mh')) map.getSource('volan-mh').setData({ type: 'FeatureCollection', features: mh });
   } catch (e) {
@@ -2598,6 +2703,7 @@ document.addEventListener('visibilitychange', function() {
 function updateLiveData(feats, meta) {
   prepareVehicleMotion(feats);
   allLiveFeatures = feats;
+  if (typeof ktSearch !== 'undefined') ktSearch.update();
   liveLastMeta = Object.assign({ at: Date.now(), total: feats.length, shown: 0 }, meta || {});
   const before = selectedTrip;
   applyVehicleFilter();
@@ -3542,9 +3648,205 @@ document.addEventListener('visibilitychange', function() {
   if (!document.hidden && state.showLive) fetchLiveVehicles();
 });
 
+// === v0.1.14: megállók és élő járművek keresése ===
+const ktSearch = (function() {
+  const btn = document.getElementById('btnSearch');
+  const panel = document.getElementById('ktSearchPanel');
+  const input = document.getElementById('ktSearchInput');
+  const closeBtn = document.getElementById('ktSearchClose');
+  const results = document.getElementById('ktSearchResults');
+  let index = null;
+  let indexedVolan = null;
+
+  function buildIndex() {
+    const byName = new Map();
+    const all = [];
+    function add(name, lon, lat, source, kind) {
+      name = String(name || '').trim();
+      lon = +lon; lat = +lat;
+      if (!name || !Number.isFinite(lon) || !Number.isFinite(lat)) return;
+      const folded = foldHu(name);
+      let same = byName.get(folded);
+      if (!same) { same = []; byName.set(folded, same); }
+      const near = same.find(x => vehDistM(x.coords, [lon, lat]) < 350);
+      if (near) {
+        if (near.sources.indexOf(source) < 0) near.sources.push(source);
+        return;
+      }
+      const item = { name: name, folded: folded, coords: [lon, lat], sources: [source], kind: kind };
+      same.push(item); all.push(item);
+    }
+    MAV_RAW.forEach(x => { if (x) add(k88mNm(x[0]), x[2], x[1], 'MÁV', 'mav'); });
+    const modes = { busz: 'BKK busz', vill: 'BKK villamos', troli: 'BKK troli', metro: 'BKK metró', hev: 'BKK HÉV' };
+    BKK_MODES.forEach(m => (BKK_RAW[m.key] || []).forEach(x => { if (x) add(x[0], x[2], x[1], modes[m.key], 'bkk'); }));
+    MAVBUSZ_RAW.forEach(x => { if (x) add(x[0], x[2], x[1], 'MÁVBUSZ', 'mavbusz'); });
+    if (volanData) {
+      volanData.pu.concat(volanData.mh).forEach(f => add(f.properties.name, f.geometry.coordinates[0], f.geometry.coordinates[1], 'Volán', 'volan'));
+    }
+    index = all;
+    indexedVolan = volanData;
+  }
+
+  function compact(v) { return foldHu(v).replace(/[\s-]+/g, ''); }
+
+  function find(raw) {
+    const q = foldHu(raw);
+    const cq = compact(raw);
+    const toks = q.split(' ').filter(Boolean);
+    if (!index || indexedVolan !== volanData) buildIndex();
+    const c = map.getCenter();
+    const center = [c.lng, c.lat];
+    const stops = [];
+    for (let i = 0; i < index.length; i++) {
+      const x = index[i];
+      if (!toks.every(t => x.folded.indexOf(t) >= 0)) continue;
+      let rank = 3;
+      if (x.folded === q) rank = 0;
+      else if (x.folded.indexOf(q) === 0) rank = 1;
+      else {
+        const at = x.folded.indexOf(q);
+        if (at > 0 && /[\s,\/(-]/.test(x.folded[at - 1])) rank = 2;
+      }
+      stops.push({ type: 'stop', x: x, rank: rank, dist: vehDistM(center, x.coords) });
+    }
+    stops.sort((a, b) => a.rank - b.rank || a.dist - b.dist);
+
+    const vehicles = [];
+    for (let i = 0; i < allLiveFeatures.length; i++) {
+      const f = allLiveFeatures[i], p = f.properties;
+      const line = compact(p.route), plate = compact(p.plate || '');
+      let rank = -1;
+      if (cq) {
+        if (line && line === cq) rank = 0;
+        else if (plate && plate === cq) rank = 0;
+        else if (line && line.indexOf(cq) === 0) rank = 1;
+        else if (plate && plate.indexOf(cq) === 0) rank = 1;
+        else if (plate && plate.indexOf(cq) >= 0) rank = 2;
+      }
+      if (rank >= 0) vehicles.push({ type: 'vehicle', f: f, rank: rank, dist: vehDistM(center, f.geometry.coordinates) });
+    }
+    vehicles.sort((a, b) => a.rank - b.rank || a.dist - b.dist);
+
+    let nv = Math.min(vehicles.length, 4);
+    let ns = Math.min(stops.length, 8 - nv);
+    nv = Math.min(vehicles.length, 8 - ns);
+    if (vehicles.length && vehicles[0].rank === 0) {
+      nv = Math.min(vehicles.length, 8);
+      ns = Math.min(stops.length, 8 - nv);
+      if (stops.length && vehicles.length >= 8) { nv = 7; ns = 1; }
+    }
+    return { stops: stops.slice(0, ns), vehicles: vehicles.slice(0, nv) };
+  }
+
+  function closeSearch() {
+    panel.hidden = true;
+    btn.setAttribute('aria-expanded', 'false');
+    input.blur();
+  }
+  function openSearch() {
+    panel.hidden = false;
+    btn.setAttribute('aria-expanded', 'true');
+    update();
+    input.focus();
+  }
+
+  function fly(coords) {
+    if (state.navMode) stopNavMode();
+    if (state.followVehKey) {
+      state.followVehKey = null;
+      const sel = state.selectedVehKey && allLiveFeatures.find(f => f.properties.key === state.selectedVehKey);
+      if (sel) renderBuszAblak(sel, false);
+    }
+    if (activePopup) { activePopup.remove(); activePopup = null; }
+    map.flyTo({ center: coords, zoom: 17, essential: true });
+  }
+
+  function choose(r) {
+    closeSearch();
+    if (r.type === 'stop') {
+      fly(r.x.coords);
+      const row = document.createElement('div');
+      row.className = 'kt3d-pop-row';
+      const name = document.createElement('span');
+      name.textContent = r.x.name;
+      row.appendChild(name);
+      activePopup = new maplibregl.Popup({
+        className: 'kt3d-pop', closeButton: true, closeOnClick: true, offset: 12, maxWidth: '280px'
+      }).setLngLat(r.x.coords).setDOMContent(row).addTo(map);
+    } else {
+      const f = allLiveFeatures.find(x => x.properties.key === r.f.properties.key) || r.f;
+      fly(f.geometry.coordinates);
+      renderBuszAblak(f, true);
+    }
+  }
+
+  function group(title, list) {
+    if (!list.length) return;
+    const h = document.createElement('div');
+    h.className = 'kt-search-group';
+    h.textContent = title;
+    results.appendChild(h);
+    list.forEach(r => {
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.className = 'kt-search-item';
+      el.dataset.type = r.type;
+      const main = document.createElement('span');
+      const sub = document.createElement('span');
+      main.className = 'kt-search-main';
+      sub.className = 'kt-search-sub';
+      if (r.type === 'stop') {
+        main.textContent = r.x.name;
+        sub.textContent = r.x.sources.join(', ');
+      } else {
+        const p = r.f.properties;
+        main.textContent = (p.route || '—') + ' · ' + (p.plate || p.vid || '—');
+        sub.textContent = p.headsign ? '→ ' + p.headsign : '';
+        el.dataset.key = p.key;
+      }
+      el.appendChild(main); el.appendChild(sub);
+      el.addEventListener('click', () => choose(r));
+      results.appendChild(el);
+    });
+  }
+
+  function update() {
+    if (panel.hidden) return;
+    results.replaceChildren();
+    const raw = input.value.trim();
+    if (raw.length < 2) { results.hidden = true; return; }
+    const found = find(raw);
+    group('Megállók', found.stops);
+    group('Élő járművek', found.vehicles);
+    if (!found.stops.length && !found.vehicles.length) {
+      const empty = document.createElement('div');
+      empty.className = 'kt-search-empty';
+      empty.textContent = 'Nincs találat';
+      results.appendChild(empty);
+    }
+    results.hidden = false;
+  }
+
+  btn.addEventListener('click', () => { if (panel.hidden) openSearch(); else closeSearch(); });
+  closeBtn.addEventListener('click', () => { closeSearch(); btn.focus(); });
+  input.addEventListener('input', update);
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !panel.hidden) {
+      e.preventDefault();
+      e.stopPropagation();
+      closeSearch();
+      btn.focus();
+    }
+  });
+  // The search panel must not pass gestures through to other controls.
+  panel.addEventListener('wheel', e => e.stopPropagation(), { passive: true });
+  return { update: update };
+})();
+
 // Diagnostics & test hooks
+
 window.__kt3d = {
-  version: 'KT 3D v0.1.13',
+  version: 'KT 3D v0.1.14',
   map: map,
   state: state,
   get profile() { return state.activeProfile; },
