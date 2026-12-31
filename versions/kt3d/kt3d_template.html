@@ -445,13 +445,76 @@
     .ctrl-btn { width: 40px; min-height: 38px; }
     #buszAblak { bottom: max(46px, calc(env(safe-area-inset-bottom) + 38px)); min-width: 248px; }
   }
+  /* === v0.1.11: összecsukható réteg- és járműszűrő panel === */
+  #hudHeader {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  #btnLayerDrawer {
+    pointer-events: auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    align-self: stretch;
+    width: 34px;
+    padding: 0;
+    border-radius: 999px;
+    background: var(--glass-strong);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow);
+    backdrop-filter: blur(14px) saturate(150%);
+    -webkit-backdrop-filter: blur(14px) saturate(150%);
+    color: #e0f2fe;
+    cursor: pointer;
+  }
+  #btnLayerDrawer[aria-expanded="true"] {
+    border-color: var(--border-active);
+    color: #38bdf8;
+    box-shadow: var(--shadow), 0 0 12px var(--accent-glow);
+  }
+  #btnLayerDrawer:focus-visible {
+    outline: 2px solid #38bdf8;
+    outline-offset: 2px;
+  }
+  #layerDrawer {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    pointer-events: none;
+  }
+  #layerDrawer[hidden] { display: none; }
+  @media (max-width: 700px) {
+    #layerDrawer {
+      max-height: calc(100vh - 80px);
+      max-height: calc(100dvh - 80px);
+      overflow-y: auto;
+      scrollbar-width: none;
+    }
+  }
+  @media (max-width: 540px) {
+    #layerDrawer { gap: 5px; }
+  }
+
 </style>
 </head>
 <body class="theme-night">
 <div id="map"></div>
 
 <div id="hudTopLeft">
-  <div id="verBadge"><span class="ver-dot"></span><span>__KT3D_VER__</span></div>
+  <div id="hudHeader">
+    <div id="verBadge"><span class="ver-dot"></span><span>__KT3D_VER__</span></div>
+    <button id="btnLayerDrawer" type="button" aria-controls="layerDrawer" aria-expanded="true" aria-label="Rétegek és járműszűrők" title="Rétegek és járműszűrők megnyitása / bezárása">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+        <path d="m12 2 10 5-10 5L2 7l10-5Z"/>
+        <path d="m2 12 10 5 10-5"/>
+        <path d="m2 17 10 5 10-5"/>
+      </svg>
+    </button>
+  </div>
+  <div id="layerDrawer">
   <div id="layerPills" class="hud-bar" role="group" aria-label="Térképrétegek">
     <button id="btnPu" class="pill-btn on" type="button" aria-pressed="true"><span id="swPu" class="pill-swatch mav-ring"></span><span>MÁV Pu</span></button>
     <button id="btnMh" class="pill-btn on" type="button" aria-pressed="true"><span id="swMh" class="pill-swatch mav-ring"></span><span>MÁV Mh</span></button>
@@ -479,7 +542,31 @@
     <button id="btnOnline" class="pill-btn online-on" type="button" aria-pressed="true" title="ONLINE: minden élő GPS jármű">ONLINE</button>
     <button id="btnMineJump" class="pill-btn mine-chip hidden" type="button" title="Ugrás a saját buszomra"></button>
   </div>
+  </div>
 </div>
+<script>
+(function() {
+  const drawer = document.getElementById('layerDrawer');
+  const button = document.getElementById('btnLayerDrawer');
+  const mq = window.matchMedia('(max-width: 700px)');
+  let saved = null;
+  try { saved = localStorage.getItem('kt_layer_drawer'); } catch (_) {}
+  function render(open) {
+    drawer.hidden = !open;
+    button.setAttribute('aria-expanded', String(open));
+  }
+  render(saved === 'open' ? true : (saved === 'closed' ? false : !mq.matches));
+  button.addEventListener('click', function() {
+    const open = drawer.hidden;
+    saved = open ? 'open' : 'closed';
+    render(open);
+    try { localStorage.setItem('kt_layer_drawer', saved); } catch (_) {}
+  });
+  mq.addEventListener('change', function() {
+    if (saved !== 'open' && saved !== 'closed') render(!mq.matches);
+  });
+})();
+</script>
 
 <div id="hudRight" aria-label="3D kamera és navigáció vezérlők">
   <div class="ctrl-group">
