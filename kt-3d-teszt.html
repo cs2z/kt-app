@@ -2,11 +2,11 @@
 <html lang="hu">
 <head>
 <meta charset="utf-8">
-<meta name="kt-version" content="KT 3D v0.1.12">
+<meta name="kt-version" content="KT 3D v0.1.13">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#050b18">
-<title>KT 3D v0.1.12</title>
+<title>KT 3D v0.1.13</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="https://185-208-226-186.sslip.io/maps/lib/maplibre-gl.css">
 <style>
@@ -539,7 +539,7 @@
 
 <div id="hudTopLeft">
   <div id="hudHeader">
-    <div id="verBadge"><span class="ver-dot"></span><span>KT 3D v0.1.12</span></div>
+    <div id="verBadge"><span class="ver-dot"></span><span>KT 3D v0.1.13</span></div>
     <button id="btnLayerDrawer" type="button" aria-controls="layerDrawer" aria-expanded="true" aria-label="Rétegek és járműszűrők" title="Rétegek és járműszűrők megnyitása / bezárása">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
         <path d="m12 2 10 5-10 5L2 7l10-5Z"/>
@@ -1235,6 +1235,19 @@ const VEH_CATS = {
   mine:     { fill: '#22d3ee', rim: '#ffffff', glow: '#67e8f9' }
 };
 
+// KT-ból átvett viszonylat-/járműszínek. A VEH_CATS csak a szűrési kategóriákhoz és a korábbi színekhez marad.
+const KT_VEH_COLORS = {
+  kt_bkk:     { fill: '#3d8bff', rim: '#e0f2fe', glow: '#3d8bff' },
+  kt_volan:   { fill: '#ffd400', rim: '#fffbeb', glow: '#ffd400' },
+  kt_tram:    { fill: '#ffd800', rim: '#fffbeb', glow: '#ffd800' },
+  kt_trol:    { fill: '#ff3b30', rim: '#fee2e2', glow: '#ff3b30' },
+  kt_hev:     { fill: '#3ee6a4', rim: '#d1fae5', glow: '#3ee6a4' },
+  kt_m1:      { fill: '#ffd800', rim: '#fff3a1', glow: '#ffd800' },
+  kt_m2:      { fill: '#e41f18', rim: '#ff948f', glow: '#e41f18' },
+  kt_m3:      { fill: '#005ca5', rim: '#7cc4ff', glow: '#005ca5' },
+  kt_m4:      { fill: '#4ca22f', rim: '#9ef080', glow: '#4ca22f' }
+};
+
 function makeVehicleIcon(spec) {
   const S = 56;
   const c = document.createElement('canvas');
@@ -1406,9 +1419,10 @@ function ktStopIconSize(sz) {
 }
 
 function registerIcons() {
-  Object.keys(VEH_CATS).forEach(cat => {
+  const arrowSpecs = Object.assign({}, VEH_CATS, KT_VEH_COLORS);
+  Object.keys(arrowSpecs).forEach(cat => {
     const id = 'veh-arrow-' + cat;
-    if (!map.hasImage(id)) map.addImage(id, makeVehicleIcon(VEH_CATS[cat]), { pixelRatio: 2 });
+    if (!map.hasImage(id)) map.addImage(id, makeVehicleIcon(arrowSpecs[cat]), { pixelRatio: 2 });
   });
   if (!map.hasImage('own-gps-puck')) {
     map.addImage('own-gps-puck', makeNavPuckIcon(), { pixelRatio: 2 });
@@ -2063,7 +2077,7 @@ function ensureAllLayers() {
     id: 'live-vehicles-glow', type: 'circle', source: 'live-vehicles',
     paint: {
       'circle-radius': ['interpolate', ['linear'], ['zoom'], 9, 5, 13, 10, 16, 15],
-      'circle-color': ['get', 'color'],
+      'circle-color': ['case', ['==', ['get', 'isMine'], 1], ['get', 'color'], ['get', 'lineColor']],
       'circle-opacity': isNight ? 0.34 : 0.22,
       'circle-blur': 0.75,
       'circle-pitch-alignment': 'map'
@@ -2072,7 +2086,7 @@ function ensureAllLayers() {
   map.addLayer({
     id: 'live-vehicles-icon', type: 'symbol', source: 'live-vehicles',
     layout: {
-      'icon-image': ['concat', 'veh-arrow-', ['case', ['==', ['get', 'isMine'], 1], 'mine', ['get', 'cat']]],
+      'icon-image': ['concat', 'veh-arrow-', ['case', ['==', ['get', 'isMine'], 1], 'mine', ['get', 'colorKey']]],
       'icon-size': ['interpolate', ['linear'], ['zoom'],
         9,  ['case', ['==', ['get', 'isMine'], 1], 0.65, 0.48],
         13, ['case', ['==', ['get', 'isMine'], 1], 1.0,  0.78],
@@ -2099,7 +2113,7 @@ function ensureAllLayers() {
       'text-allow-overlap': false
     },
     paint: {
-      'text-color': ['case', ['==', ['get', 'isMine'], 1], '#a5f3fc', ['get', 'color']],
+      'text-color': ['case', ['==', ['get', 'isMine'], 1], '#a5f3fc', ['get', 'lineColor']],
       'text-halo-color': isNight ? 'rgba(5, 11, 24, 0.96)' : 'rgba(255, 255, 255, 0.96)',
       'text-halo-width': 2.2,
       'text-halo-blur': 0.3
@@ -2281,6 +2295,48 @@ function classifyVehicle(v, routeObj) {
   return 'bkk_bus';
 }
 
+// KT v3: kt-asztali-teszt.html k304IsLiveVolan (élő busz: Volán sárga / BKK kék).
+function k304IsLiveVolan(v, ln, ro) {
+  if (v) {
+    ro = ro || {};
+    const ag = String(ro.agencyId || ''), rid = String(v.routeId || ''), tid = String(v.tripId || '');
+    if (/^volan/i.test(ag) || /^volan_/i.test(rid) || /^volan_/i.test(tid)) return true;
+    if (/^BKK/i.test(ag) || /^BKK_/i.test(rid) || /^BKK_/i.test(tid)) return false;
+  }
+  const s = String(ln || '').trim();
+  if (/^[3-8]\d\d/.test(s)) return true;
+  return false;
+}
+
+const KT_METRO_RIDS = ['BKK_5100', 'BKK_5200', 'BKK_5300', 'BKK_5400'];
+function ktVehicleColorKey(v, rid, ro, ln, cat) {
+  ro = ro || {};
+  const vt = v.vehicleRouteType, rt = ro.type;
+  const routeId = String(rid || '');
+  if (vt === 'SUBWAY' || rt === 'SUBWAY' || KT_METRO_RIDS.indexOf(routeId) >= 0) {
+    const ml = String(ro.shortName || routeId || '').trim().toUpperCase();
+    if (/^M[1-4]$/.test(ml)) return 'kt_m' + ml[1];
+    if (/^5[1-4]00$/.test(ml)) return 'kt_m' + ml[1];
+    const m = ml.match(/M([1-4])/);
+    return m ? 'kt_m' + m[1] : cat;
+  }
+  if (vt === 'TRAM' || rt === 'TRAM') return 'kt_tram';
+  if (vt === 'TROLLEYBUS' || rt === 'TROLLEYBUS') return 'kt_trol';
+  const vid = String(v.vehicleId || '');
+  if (vt === 'SUBURBAN_RAILWAY' || rt === 'SUBURBAN_RAILWAY' || vt === 'HEV' || rt === 'HEV' ||
+      /^HEV_/i.test(vid) || /HEV/i.test(routeId) || (/^H\d/i.test(String(ln || '')) && !/^volan/i.test(String(ro.agencyId || '')) && !/^volan_/i.test(routeId))) return 'kt_hev';
+  // MÁV-vonat és komp: marad a korábbi 3D szín.
+  if (vt === 'RAIL' || rt === 'RAIL' || vt === 'FERRY' || rt === 'FERRY' || /^MAV_/i.test(vid) || /MAV/i.test(routeId)) return cat;
+
+  const vv = { routeId: routeId, tripId: v.tripId || '' };
+  if (k304IsLiveVolan(vv, ln, ro)) return 'kt_volan';
+  const ag = String(ro.agencyId || ''), tid = String(v.tripId || '');
+  if (/^BKK/i.test(ag) || /^BKK_/i.test(routeId) || /^BKK_/i.test(tid)) return 'kt_bkk';
+  // KT k252cls: csak az országos adatból érkező Volán busz sárga.
+  if (v.volanExtra || v.ktVolanExtra) return 'kt_volan';
+  return cat;
+}
+
 function normalizeVehiclesToFeatures(rawList, refs) {
   const trips = (refs && refs.trips) || {};
   const routes = (refs && refs.routes) || {};
@@ -2315,6 +2371,8 @@ function normalizeVehiclesToFeatures(rawList, refs) {
     const vid = String(v.vehicleId || '').trim();
     const cat = classifyVehicle(v, rt);
     const spec = VEH_CATS[cat] || VEH_CATS.bkk_bus;
+    const colorKey = ktVehicleColorKey(v, rid, rt, routeShort, cat);
+    const lineSpec = KT_VEH_COLORS[colorKey] || spec;
     const bearing = Number.isFinite(+v.bearing) ? ((+v.bearing % 360) + 360) % 360 : 0;
     const directDelay = Number.isFinite(+v.scheduleDeviation) ? Math.round(+v.scheduleDeviation / 60)
       : (Number.isFinite(+v.delaySec) ? Math.round(+v.delaySec / 60)
@@ -2327,6 +2385,8 @@ function normalizeVehiclesToFeatures(rawList, refs) {
         key: key,
         cat: cat,
         color: spec.fill,
+        colorKey: colorKey,
+        lineColor: lineSpec.fill,
         bearing: bearing,
         route: routeShort,
         headsign: headsign,
@@ -2806,7 +2866,7 @@ function drawSelectedTrip(feat) {
 
   const cat = VEH_CATS[p.cat] || VEH_CATS.bkk_bus;
   sel.line = line;
-  sel.color = cat.fill;
+  sel.color = p.lineColor || cat.fill;
   if (map && map.getSource('selected-vehicle-route')) putSelectedTripLine(line, sel.color);
 
   const el = document.getElementById('baNextStops');
@@ -2930,7 +2990,7 @@ function renderBuszAblak(feat, triggerDelayFetch) {
   const fEl = document.getElementById('baFollow');
 
   rEl.textContent = p.route || '—';
-  rEl.style.background = p.isMine ? '#22d3ee' : (p.color || '#38bdf8');
+  rEl.style.background = p.isMine ? '#22d3ee' : (p.lineColor || p.color || '#38bdf8');
   pEl.textContent = p.plate || p.vid || '—';
   mEl.style.display = p.isMine ? '' : 'none';
   dEl.textContent = p.headsign ? ('→ ' + p.headsign) : '';
@@ -3484,7 +3544,7 @@ document.addEventListener('visibilitychange', function() {
 
 // Diagnostics & test hooks
 window.__kt3d = {
-  version: 'KT 3D v0.1.12',
+  version: 'KT 3D v0.1.13',
   map: map,
   state: state,
   get profile() { return state.activeProfile; },
