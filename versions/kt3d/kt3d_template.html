@@ -1346,6 +1346,16 @@ function annulusPoly(lon, lat, outerM, innerM, n) {
 function pushTowerPart(features, geom, props) {
   features.push({ type: 'Feature', geometry: { type: 'Polygon', coordinates: geom }, properties: props });
 }
+function shadeHex(hex, f) {
+  const h = String(hex || '#3d8bff').replace('#', '');
+  const n = h.length === 3 ? h.split('').map(ch => ch + ch).join('') : h;
+  const num = parseInt(n, 16);
+  if (!Number.isFinite(num)) return hex;
+  const r = Math.max(0, Math.min(255, Math.round(((num >> 16) & 255) * f)));
+  const g = Math.max(0, Math.min(255, Math.round(((num >> 8) & 255) * f)));
+  const b = Math.max(0, Math.min(255, Math.round((num & 255) * f)));
+  return '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0')).join('');
+}
 function buildVaTowerGeoJson() {
   const features = [];
   if (!map || map.getZoom() < VA_TOWER_MINZOOM) return { type: 'FeatureCollection', features };
@@ -1371,18 +1381,48 @@ function buildVaTowerGeoJson() {
       if (lon < west || lon > east || lat < south || lat > north) continue;
       const name = String(f.properties.name || '');
       const base = { name: name, mode: m.key, kind: 'base' };
-      // kerek talp
-      pushTowerPart(features, discPoly(lon, lat, 4.2, n), { name, mode: m.key, part: 'base', h: 1.5, b: 0, color: col });
-      // karcsú, felfelé keskenyedő szár
-      pushTowerPart(features, discPoly(lon, lat, 1.45, n), { name, mode: m.key, part: 'shaft', h: 12.5, b: 1.5, color: '#7fd4ea' });
-      pushTowerPart(features, discPoly(lon, lat, 1.05, 16), { name, mode: m.key, part: 'shaft2', h: 23.2, b: 12.5, color: '#9be6f6' });
-      // hagymaszerű kilátófej: alsó domborulat + korong
-      pushTowerPart(features, discPoly(lon, lat, 2.7, n), { name, mode: m.key, part: 'headlo', h: 27.4, b: 22.8, color: col });
-      pushTowerPart(features, discPoly(lon, lat, 3.6, n), { name, mode: m.key, part: 'head', h: 31.2, b: 26.6, color: col });
-      // világító cián neon gyűrű a fej körül
-      pushTowerPart(features, annulusPoly(lon, lat, 4.5, 3.55, n), { name, mode: m.key, part: 'ring', h: 30.4, b: 27.4, color: '#38f2ff' });
-      // vékony csúcs
-      pushTowerPart(features, discPoly(lon, lat, 0.42, 10), { name, mode: m.key, part: 'spire', h: 42.0, b: 31.2, color: '#b8fbff' });
+      const nameMode = { name: name, mode: m.key };
+      // v0.1.6: Camlica-sziluett: kis szeles talp, karcsu szar, ives orsotest, hosszu antenna
+      const zoom = map.getZoom();
+      const slices = zoom >= 17.2 ? 22 : (zoom >= 16.2 ? 16 : 11);
+      const sides = zoom >= 17 ? 16 : 12;
+      pushTowerPart(features, discPoly(lon, lat, 4.3, sides), Object.assign({ part: 'plinth', h: 1.3, b: 0, color: col }, nameMode));
+      pushTowerPart(features, discPoly(lon, lat, 3.2, sides), Object.assign({ part: 'plinth2', h: 2.1, b: 1.3, color: shadeHex(col, 0.82) }, nameMode));
+
+      const body0 = 2.1;
+      const body1 = 23.5;
+      const bodyH = body1 - body0;
+      function bodyRadius(u) {
+        if (u < 0.34) {
+          const k = u / 0.34;
+          return 1.05 + 0.35 * k;
+        }
+        if (u < 0.68) {
+          const k = (u - 0.34) / 0.34;
+          const s = k * k * (3 - 2 * k);
+          return 1.40 + (3.55 - 1.40) * s;
+        }
+        const k = (u - 0.68) / 0.32;
+        const s = k * k * (3 - 2 * k);
+        return 3.55 + (0.72 - 3.55) * s;
+      }
+      let widestZ = body0;
+      let widestR = 0;
+      for (let i = 0; i < slices; i++) {
+        const u0 = i / slices;
+        const u1 = (i + 1) / slices;
+        const um = (u0 + u1) / 2;
+        const r = bodyRadius(um);
+        const z0 = body0 + bodyH * u0;
+        const z1 = body0 + bodyH * u1;
+        const band = (i % 2 === 0) ? shadeHex(col, 1.08) : shadeHex(col, 0.78);
+        pushTowerPart(features, discPoly(lon, lat, r, sides), Object.assign({ part: 'body', h: z1, b: z0, color: band }, nameMode));
+        if (r > widestR) { widestR = r; widestZ = (z0 + z1) / 2; }
+      }
+      pushTowerPart(features, annulusPoly(lon, lat, widestR + 0.55, widestR - 0.05, sides), Object.assign({
+        part: 'ring', h: widestZ + 0.45, b: widestZ - 0.45, color: col
+      }, nameMode));
+      pushTowerPart(features, discPoly(lon, lat, 0.28, 8), Object.assign({ part: 'mast', h: 44.5, b: body1, color: shadeHex(col, 1.15) }, nameMode));
     }
   });
   return { type: 'FeatureCollection', features };
@@ -2335,7 +2375,7 @@ document.getElementById('btnNav').addEventListener('click', function() {
 
 // === v0.1.5: Starbase Hungary + Mechazilla (stilizált 3D, fill-extrusion) ===
 // A hely egy konstansban van, így könnyen áthelyezhető.
-const STARBASE_HUNGARY = { lon: 19.2296, lat: 47.4518, name: 'Starbase Hungary' };
+const STARBASE_HUNGARY = { lon: 19.24426, lat: 47.44078, name: 'Starbase Hungary' };
 
 function sbOffset(lon, lat, eastM, northM) {
   const mLat = 111320;
@@ -2369,22 +2409,44 @@ function buildStarbaseGeoJson() {
   const f = [];
   const P = (part, h, b, color) => ({ name, part, h, b, color });
 
-  // indítóállás (orbital launch mount)
-  f.push(sbFeat(sbCircle(lon, lat, 16, 0, 13, 24), P('olm', 14, 0, '#8ea0b3')));
-  f.push(sbFeat(sbCircle(lon, lat, 16, 0, 10.5, 24), P('olm-top', 16.5, 14, '#c5d0da')));
-  f.push(sbFeat(sbCircle(lon, lat, 16, 0, 13.6, 24), P('olm-light', 14.6, 13.4, '#38f2ff')));
+  // burkolt pad
+  f.push(sbFeat(sbRect(lon, lat, -150, -90, 130, 95), P('pad', 0.4, 0, '#3a414c')));
+  f.push(sbFeat(sbRect(lon, lat, -146, -86, 126, 91), P('pad-edge', 0.55, 0.4, '#5c5346')));
 
-  // Super Heavy + Starship, rozsdamentes
-  f.push(sbFeat(sbCircle(lon, lat, 16, 0, 4.5, 20), P('booster', 87, 16.5, '#d5dde6')));
-  f.push(sbFeat(sbCircle(lon, lat, 16, 0, 4.7, 20), P('hotstage', 90, 87, '#38f2ff')));
-  f.push(sbFeat(sbCircle(lon, lat, 16, 0, 4.5, 20), P('ship', 128, 90, '#e7eef4')));
-  f.push(sbFeat(sbCircle(lon, lat, 16, 0, 3.1, 16), P('nose', 138, 128, '#f4f8fb')));
-  f.push(sbFeat(sbCircle(lon, lat, 16, 0, 1.5, 12), P('tip', 144, 138, '#38f2ff')));
+  // orbital launch mount: gyuruasztal 6 labon
+  const ox = 18, oy = 0;
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + Math.PI / 6;
+    const lx = ox + Math.cos(a) * 11.5;
+    const ly = oy + Math.sin(a) * 11.5;
+    f.push(sbFeat(sbRect(lon, lat, lx - 1.1, ly - 1.1, lx + 1.1, ly + 1.1), P('leg', 12, 0.6, '#8d99a6')));
+  }
+  f.push(sbFeat(sbCircle(lon, lat, ox, oy, 15.5, 28), P('olm-ring', 16.5, 12, '#b7c2cc')));
+  f.push(sbFeat(sbCircle(lon, lat, ox, oy, 8.2, 24), P('olm-hole', 16.2, 12.2, '#2a313a')));
+  f.push(sbFeat(sbCircle(lon, lat, ox, oy, 16.2, 28), P('olm-light', 16.9, 16.2, '#ffb15a')));
 
-  // Mechazilla rácsos négyzetes torony, ~145 m
-  const tx = -14;
-  const half = 6.2;
-  const post = 1.15;
+  // Super Heavy + Starship
+  f.push(sbFeat(sbCircle(lon, lat, ox, oy, 4.5, 22), P('booster', 86, 16.9, '#cfd6de')));
+  // grid finnek a booster tetejen
+  [[5.2, 0], [-5.2, 0], [0, 5.2], [0, -5.2]].forEach((d, i) => {
+    f.push(sbFeat(sbRect(lon, lat, ox + d[0] - 1.3, oy + d[1] - 0.45, ox + d[0] + 1.3, oy + d[1] + 0.45), P('gridfin' + i, 84, 76, '#9aa6b2')));
+  });
+  f.push(sbFeat(sbCircle(lon, lat, ox, oy, 4.7, 22), P('hotstage', 89, 86, '#ffb15a')));
+  f.push(sbFeat(sbCircle(lon, lat, ox, oy, 4.5, 22), P('ship', 124, 89, '#e4ebf1')));
+  // hatso szarnyak
+  f.push(sbFeat(sbRect(lon, lat, ox - 8.4, oy - 0.5, ox - 4.4, oy + 0.5), P('aft-l', 104, 92, '#d5dee6')));
+  f.push(sbFeat(sbRect(lon, lat, ox + 4.4, oy - 0.5, ox + 8.4, oy + 0.5), P('aft-r', 104, 92, '#d5dee6')));
+  // elulso szarnyak
+  f.push(sbFeat(sbRect(lon, lat, ox - 7.2, oy - 0.4, ox - 4.3, oy + 0.4), P('fwd-l', 122, 114, '#d5dee6')));
+  f.push(sbFeat(sbRect(lon, lat, ox + 4.3, oy - 0.4, ox + 7.2, oy + 0.4), P('fwd-r', 122, 114, '#d5dee6')));
+  f.push(sbFeat(sbCircle(lon, lat, ox, oy, 3.2, 18), P('nose', 136, 124, '#f7fafc')));
+  f.push(sbFeat(sbCircle(lon, lat, ox, oy, 1.6, 14), P('nose2', 143, 136, '#ffffff')));
+  f.push(sbFeat(sbCircle(lon, lat, ox, oy, 0.6, 10), P('tip', 147, 143, '#fff4d6')));
+
+  // Mechazilla: 4 sarokoszlop + vizszintes es atlos merevites
+  const tx = -16;
+  const half = 6.4;
+  const post = 1.05;
   const corners = [
     [tx - half, -half],
     [tx + half - post, -half],
@@ -2392,20 +2454,53 @@ function buildStarbaseGeoJson() {
     [tx + half - post, half - post]
   ];
   corners.forEach((c, i) => {
-    f.push(sbFeat(sbRect(lon, lat, c[0], c[1], c[0] + post, c[1] + post), P('post' + i, 145, 0, '#9aefff')));
+    f.push(sbFeat(sbRect(lon, lat, c[0], c[1], c[0] + post, c[1] + post), P('post' + i, 146, 0.5, '#d7c4a2')));
   });
-  for (let z = 8; z <= 140; z += 11) {
-    const y0 = z, y1 = z + 1.3;
-    f.push(sbFeat(sbRect(lon, lat, tx - half, -half, tx + half, -half + 0.7), P('band', y1, y0, '#2ce6ff')));
-    f.push(sbFeat(sbRect(lon, lat, tx - half, half - 0.7, tx + half, half), P('band', y1, y0, '#2ce6ff')));
-    f.push(sbFeat(sbRect(lon, lat, tx - half, -half, tx - half + 0.7, half), P('band', y1, y0, '#1ad4ea')));
-    f.push(sbFeat(sbRect(lon, lat, tx + half - 0.7, -half, tx + half, half), P('band', y1, y0, '#1ad4ea')));
+  for (let z = 6; z <= 140; z += 9) {
+    f.push(sbFeat(sbRect(lon, lat, tx - half, -half, tx + half, -half + 0.45), P('band', z + 0.7, z, '#c9b48a')));
+    f.push(sbFeat(sbRect(lon, lat, tx - half, half - 0.45, tx + half, half), P('band', z + 0.7, z, '#c9b48a')));
+    f.push(sbFeat(sbRect(lon, lat, tx - half, -half, tx - half + 0.45, half), P('band', z + 0.7, z, '#b9a57c')));
+    f.push(sbFeat(sbRect(lon, lat, tx + half - 0.45, -half, tx + half, half), P('band', z + 0.7, z, '#b9a57c')));
+    // atlos merevito savok: vekony fuggoleges lecek a mezok kozepen
+    f.push(sbFeat(sbRect(lon, lat, tx - 0.28, -half, tx + 0.28, -half + 0.35), P('brace', z + 8.2, z + 0.8, '#e0c89a')));
+    f.push(sbFeat(sbRect(lon, lat, tx - 0.28, half - 0.35, tx + 0.28, half), P('brace', z + 8.2, z + 0.8, '#e0c89a')));
+    f.push(sbFeat(sbRect(lon, lat, tx - half, -0.28, tx - half + 0.35, 0.28), P('brace', z + 8.2, z + 0.8, '#e0c89a')));
+    f.push(sbFeat(sbRect(lon, lat, tx + half - 0.35, -0.28, tx + half, 0.28), P('brace', z + 8.2, z + 0.8, '#e0c89a')));
   }
-  // két chopstick kar a rakéta felé
-  f.push(sbFeat(sbRect(lon, lat, tx + half - 0.4, -5.2, 14.5, -3.4), P('chop-l', 112, 108.5, '#b8fbff')));
-  f.push(sbFeat(sbRect(lon, lat, tx + half - 0.4, 3.4, 14.5, 5.2), P('chop-r', 112, 108.5, '#b8fbff')));
-  // toronycsúcs fény
-  f.push(sbFeat(sbRect(lon, lat, tx - 1.2, -1.2, tx + 1.2, 1.2), P('beacon', 148, 145, '#38f2ff')));
+
+  // kocsi + ket chopstick
+  f.push(sbFeat(sbRect(lon, lat, tx + half - 0.2, -7.2, tx + half + 2.4, 7.2), P('carriage', 104, 96, '#f0d7a4')));
+  f.push(sbFeat(sbRect(lon, lat, tx + half + 1.2, -6.4, ox - 3.2, -4.3), P('chop-l', 103.2, 99.2, '#ffe1a8')));
+  f.push(sbFeat(sbRect(lon, lat, tx + half + 1.2, 4.3, ox - 3.2, 6.4), P('chop-r', 103.2, 99.2, '#ffe1a8')));
+  // quick-disconnect kar lejjebb
+  f.push(sbFeat(sbRect(lon, lat, tx + half, -1.1, ox - 4.2, 1.1), P('qd', 58, 55.2, '#ffd08a')));
+  f.push(sbFeat(sbRect(lon, lat, tx - 1.1, -1.1, tx + 1.1, 1.1), P('beacon', 150, 146, '#ffb15a')));
+
+  // tank farm: magas fuggoleges silok
+  for (let i = 0; i < 6; i++) {
+    const sx = -118 + i * 13;
+    const sy = 58;
+    f.push(sbFeat(sbCircle(lon, lat, sx, sy, 4.6, 16), P('silo', 28, 0.6, '#c5ced6')));
+    f.push(sbFeat(sbCircle(lon, lat, sx, sy, 4.8, 16), P('silo-top', 30, 28, '#eef3f6')));
+  }
+
+  // high-bay hangar
+  f.push(sbFeat(sbRect(lon, lat, -132, -62, -78, -18), P('hangar', 32, 0.6, '#8f9aa6')));
+  f.push(sbFeat(sbRect(lon, lat, -130, -60, -80, -20), P('hangar-roof', 36, 32, '#d5dde4')));
+  f.push(sbFeat(sbRect(lon, lat, -128, -22, -118, -18), P('hangar-door', 24, 0.6, '#2c333c')));
+
+  // teszt-tartaly kupolak
+  f.push(sbFeat(sbCircle(lon, lat, -62, -48, 7.5, 18), P('dome', 14, 0.6, '#d7dee5')));
+  f.push(sbFeat(sbCircle(lon, lat, -62, -48, 5.2, 16), P('dome2', 20, 14, '#eef3f7')));
+  f.push(sbFeat(sbCircle(lon, lat, -42, -52, 6.2, 18), P('dome', 12, 0.6, '#d7dee5')));
+  f.push(sbFeat(sbCircle(lon, lat, -42, -52, 4.2, 16), P('dome2', 17, 12, '#eef3f7')));
+
+  // meleg helyi fenyek
+  const lights = [[-70, 20], [-20, 40], [40, 36], [55, -30], [-10, -40], [90, 10], [-100, 10]];
+  lights.forEach((q, i) => {
+    f.push(sbFeat(sbRect(lon, lat, q[0] - 0.6, q[1] - 0.6, q[0] + 0.6, q[1] + 0.6), P('light' + i, 9, 0.6, '#6b5a45')));
+    f.push(sbFeat(sbCircle(lon, lat, q[0], q[1], 1.5, 10), P('lamp' + i, 10.2, 9, '#ffb15a')));
+  });
 
   return { type: 'FeatureCollection', features: f };
 }
