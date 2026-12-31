@@ -2476,6 +2476,7 @@ function normalizeVehiclesToFeatures(rawList, refs) {
   const trips = (refs && refs.trips) || {};
   const routes = (refs && refs.routes) || {};
   const byKey = new Map();
+  const feedSources = new Map();
 
   for (let i = 0; i < rawList.length; i++) {
     const v = rawList[i];
@@ -2484,6 +2485,10 @@ function normalizeVehiclesToFeatures(rawList, refs) {
     const vidRaw = String(v.vehicleId || '').trim();
     const key = plateRaw ? ('P:' + normPlate(plateRaw)) : ('V:' + vidRaw);
     if (!key || key === 'V:') continue;
+
+    // v0.1.16: a színezésnél a FUTÁR elsőbbséget kap, ha ugyanaz a jármű több forrásból jön.
+    if (v.kt3dFeedSource === 'futar') feedSources.set(key, 'futar');
+    else if (v.kt3dFeedSource === 'volan-obu' && !feedSources.has(key)) feedSources.set(key, 'volan-obu');
 
     const prev = byKey.get(key);
     const hasTrip = !!v.tripId;
@@ -2510,6 +2515,14 @@ function normalizeVehiclesToFeatures(rawList, refs) {
     const colorKey = ktVehicleColorKey(v, rid, rt, routeShort, cat);
     const lineSpec = KT_VEH_COLORS[colorKey] || spec;
     const plateLivery = ktPlateLivery(plate, plateRules);
+    const feedSource = feedSources.get(key) || '';
+    const nonBus = ['TRAM', 'TROLLEYBUS', 'SUBWAY', 'SUBURBAN_RAILWAY', 'HEV', 'RAIL', 'FERRY'];
+    const isBusColor = ['kt_bkk', 'kt_volan', 'bkk_bus', 'volan'].indexOf(colorKey) >= 0 &&
+      nonBus.indexOf(String(v.vehicleRouteType || '').toUpperCase()) < 0 &&
+      nonBus.indexOf(String((rt && rt.type) || '').toUpperCase()) < 0 &&
+      cat !== 'bkk_tram' && cat !== 'bkk_trol';
+    const sourceColor = isBusColor && feedSource === 'futar' ? 'kt_bkk' :
+      isBusColor && feedSource === 'volan-obu' ? 'kt_volan' : '';
     const bearing = Number.isFinite(+v.bearing) ? ((+v.bearing % 360) + 360) % 360 : 0;
     const directDelay = Number.isFinite(+v.scheduleDeviation) ? Math.round(+v.scheduleDeviation / 60)
       : (Number.isFinite(+v.delaySec) ? Math.round(+v.delaySec / 60)
@@ -2524,9 +2537,10 @@ function normalizeVehiclesToFeatures(rawList, refs) {
         color: spec.fill,
         colorKey: colorKey,
         lineColor: lineSpec.fill,
-        busColorKey: plateLivery || colorKey,
-        busColor: plateLivery === 'kt_bkk' ? '#3d8bff' : plateLivery === 'kt_plate_y' ? '#ffb800' : lineSpec.fill,
-        hasPlateLivery: plateLivery ? 1 : 0,
+        busColorKey: sourceColor || plateLivery || colorKey,
+        busColor: sourceColor ? KT_VEH_COLORS[sourceColor].fill :
+          plateLivery === 'kt_bkk' ? '#3d8bff' : plateLivery === 'kt_plate_y' ? '#ffb800' : lineSpec.fill,
+        hasPlateLivery: (sourceColor || plateLivery) ? 1 : 0,
         bearing: bearing,
         route: routeShort,
         headsign: headsign,
@@ -2766,7 +2780,9 @@ async function fetchLiveVehicles() {
       const R = j.data.references || {};
       Object.assign(refs.trips, R.trips || {});
       Object.assign(refs.routes, R.routes || {});
-      j.data.list.forEach(v => { if (tagExtra && v) v.volanExtra = 1; list.push(v); });
+      // A KT 3D jelenlegi összes élő járművégpontja a BKK FUTÁR adatait adja,
+      // beleértve a /fleet és /fleet?extra=1 szerveres gyorsítótárat is.
+      j.data.list.forEach(v => { if (tagExtra && v) v.volanExtra = 1; if (v) v.kt3dFeedSource = 'futar'; list.push(v); });
       return true;
     };
 
