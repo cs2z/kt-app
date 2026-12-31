@@ -1523,7 +1523,9 @@ function ktStopIconSize(sz) {
 }
 
 function registerIcons() {
-  const arrowSpecs = Object.assign({}, VEH_CATS, KT_VEH_COLORS);
+  const arrowSpecs = Object.assign({}, VEH_CATS, KT_VEH_COLORS, {
+    kt_plate_y: { fill: '#ffb800', rim: '#fffbeb', glow: '#ffb800' }
+  });
   Object.keys(arrowSpecs).forEach(cat => {
     const id = 'veh-arrow-' + cat;
     if (!map.hasImage(id)) map.addImage(id, makeVehicleIcon(arrowSpecs[cat]), { pixelRatio: 2 });
@@ -2181,7 +2183,7 @@ function ensureAllLayers() {
     id: 'live-vehicles-glow', type: 'circle', source: 'live-vehicles',
     paint: {
       'circle-radius': ['interpolate', ['linear'], ['zoom'], 9, 5, 13, 10, 16, 15],
-      'circle-color': ['case', ['==', ['get', 'isMine'], 1], ['get', 'color'], ['get', 'lineColor']],
+      'circle-color': ['case', ['==', ['get', 'isMine'], 1], ['get', 'color'], ['get', 'busColor']],
       'circle-opacity': isNight ? 0.34 : 0.22,
       'circle-blur': 0.75,
       'circle-pitch-alignment': 'map'
@@ -2190,7 +2192,7 @@ function ensureAllLayers() {
   map.addLayer({
     id: 'live-vehicles-icon', type: 'symbol', source: 'live-vehicles',
     layout: {
-      'icon-image': ['concat', 'veh-arrow-', ['case', ['==', ['get', 'isMine'], 1], 'mine', ['get', 'colorKey']]],
+      'icon-image': ['concat', 'veh-arrow-', ['case', ['==', ['get', 'isMine'], 1], 'mine', ['get', 'busColorKey']]],
       'icon-size': ['interpolate', ['linear'], ['zoom'],
         9,  ['case', ['==', ['get', 'isMine'], 1], 0.65, 0.48],
         13, ['case', ['==', ['get', 'isMine'], 1], 1.0,  0.78],
@@ -2442,6 +2444,34 @@ function ktVehicleColorKey(v, rid, ro, ln, cat) {
   return cat;
 }
 
+// === v0.1.15: a busz saját színe a rendszám szerint (KT k270Rule) ===
+function ktPlateLiveryRules() {
+  const parse = k => {
+    let t='';try { t=localStorage.getItem('kt_'+k)||''; } catch (_) {}
+    return String(t).toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean).slice(0,12);
+  };
+  const a=parse('pfx_line'), asp=parse('pfx_asp');
+  let b=['STZ','AAGL','RVY','MOS','MRZ'];
+  if(a.length||asp.length){
+    b=[];
+    (a.length?a:['STZ','AAGL','RVY','MOS','MRZ']).concat(asp.length?asp:['AAGL','STZ']).forEach(x=>{if(b.indexOf(x)<0)b.push(x);});
+  }
+  return {b:b,y:parse('pfx_y'),k:parse('pfx_k'),ka:parse('pfx_ka'),kb:parse('pfx_kb')};
+}
+function ktPlateLivery(plate, rules) {
+  const p=normPlate(plate||'');
+  if(!p)return '';
+  let best=null;
+  for(const r of ['b','y','k','ka','kb']){
+    for(const x of rules[r]){
+      if(x&&p.indexOf(x)===0&&(!best||x.length>best.px.length))best={r:r,px:x};
+    }
+  }
+  if(best&&best.r==='b')return 'kt_bkk';
+  if(best&&best.r==='y')return 'kt_plate_y';
+  return '';
+}
+
 function normalizeVehiclesToFeatures(rawList, refs) {
   const trips = (refs && refs.trips) || {};
   const routes = (refs && refs.routes) || {};
@@ -2465,6 +2495,7 @@ function normalizeVehiclesToFeatures(rawList, refs) {
   }
 
   const feats = [];
+  const plateRules = ktPlateLiveryRules();
   byKey.forEach((v, key) => {
     const tr = v.tripId ? trips[v.tripId] : null;
     const rid = v.routeId || (tr && tr.routeId) || '';
@@ -2478,6 +2509,7 @@ function normalizeVehiclesToFeatures(rawList, refs) {
     const spec = VEH_CATS[cat] || VEH_CATS.bkk_bus;
     const colorKey = ktVehicleColorKey(v, rid, rt, routeShort, cat);
     const lineSpec = KT_VEH_COLORS[colorKey] || spec;
+    const plateLivery = ktPlateLivery(plate, plateRules);
     const bearing = Number.isFinite(+v.bearing) ? ((+v.bearing % 360) + 360) % 360 : 0;
     const directDelay = Number.isFinite(+v.scheduleDeviation) ? Math.round(+v.scheduleDeviation / 60)
       : (Number.isFinite(+v.delaySec) ? Math.round(+v.delaySec / 60)
@@ -2492,6 +2524,9 @@ function normalizeVehiclesToFeatures(rawList, refs) {
         color: spec.fill,
         colorKey: colorKey,
         lineColor: lineSpec.fill,
+        busColorKey: plateLivery || colorKey,
+        busColor: plateLivery === 'kt_bkk' ? '#3d8bff' : plateLivery === 'kt_plate_y' ? '#ffb800' : lineSpec.fill,
+        hasPlateLivery: plateLivery ? 1 : 0,
         bearing: bearing,
         route: routeShort,
         headsign: headsign,
@@ -3098,6 +3133,7 @@ function renderBuszAblak(feat, triggerDelayFetch) {
   rEl.textContent = p.route || '—';
   rEl.style.background = p.isMine ? '#22d3ee' : (p.lineColor || p.color || '#38bdf8');
   pEl.textContent = p.plate || p.vid || '—';
+  pEl.style.color = (!p.isMine && p.hasPlateLivery) ? p.busColor : '';
   mEl.style.display = p.isMine ? '' : 'none';
   dEl.textContent = p.headsign ? ('→ ' + p.headsign) : '';
 
