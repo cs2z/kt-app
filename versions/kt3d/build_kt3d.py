@@ -5,7 +5,7 @@ import json
 import re
 from pathlib import Path
 
-VERSION = 'KT 3D v0.1.17'
+VERSION = 'KT 3D v0.1.18'
 VD = Path(__file__).resolve().parent
 ROOT = VD.parent.parent
 REL = ROOT / 'release'
@@ -62,23 +62,32 @@ def load_bkk_compact():
     return json.dumps(obj, ensure_ascii=False, separators=(',', ':'))
 
 
+def load_budapest_boundary_compact():
+    d = json.loads((VD / 'budapest_boundary.json').read_text(encoding='utf-8'))
+    assert d.get('type') == 'Feature' and d.get('properties', {}).get('osm_relation') == 37244
+    assert d.get('geometry', {}).get('type') in ('LineString', 'MultiLineString')
+    return json.dumps(d, ensure_ascii=False, separators=(',', ':'))
+
 def build_bytes():
     tpl = TEMPLATE.read_text(encoding='utf-8')
     mav = load_mav_compact()
     mavbusz = load_mavbusz_compact()
     volan_pu = load_volan_pu_compact()
     bkk = load_bkk_compact()
+    budapest_boundary = load_budapest_boundary_compact()
     assert tpl.count('__KT3D_VER__') >= 2, 'Missing __KT3D_VER__ placeholders'
     assert tpl.count('__KT3D_MAV_DATA__') == 1, 'Missing __KT3D_MAV_DATA__ placeholder'
     assert tpl.count('__KT3D_MAVBUSZ_DATA__') == 1, 'Missing __KT3D_MAVBUSZ_DATA__ placeholder'
     assert tpl.count('__KT3D_VOLAN_PU_NAMES__') == 1, 'Missing __KT3D_VOLAN_PU_NAMES__ placeholder'
     assert tpl.count('__KT3D_BKK_DATA__') == 1, 'Missing __KT3D_BKK_DATA__ placeholder'
+    assert tpl.count('__KT3D_BUDAPEST_BOUNDARY__') == 1, 'Missing __KT3D_BUDAPEST_BOUNDARY__ placeholder'
     html = (
         tpl.replace('__KT3D_VER__', VERSION)
         .replace('__KT3D_MAV_DATA__', mav)
         .replace('__KT3D_MAVBUSZ_DATA__', mavbusz)
         .replace('__KT3D_VOLAN_PU_NAMES__', volan_pu)
         .replace('__KT3D_BKK_DATA__', bkk)
+        .replace('__KT3D_BUDAPEST_BOUNDARY__', budapest_boundary)
     )
     return html.encode('utf-8')
 

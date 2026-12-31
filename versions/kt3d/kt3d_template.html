@@ -793,6 +793,7 @@ const MAP_PROF_KEY  = 'kt_map_profiles_v1';
 const MAV_RAW = __KT3D_MAV_DATA__;
 const MAVBUSZ_RAW = __KT3D_MAVBUSZ_DATA__;
 const VOLAN_PU_REF = __KT3D_VOLAN_PU_NAMES__;
+const BUDAPEST_BOUNDARY = __KT3D_BUDAPEST_BOUNDARY__;
 const BKK_RAW = __KT3D_BKK_DATA__;
 
 // === Helpers ===
@@ -1962,6 +1963,46 @@ function ensureAllLayers() {
 
   updateSwatches(eff);
   registerIcons();
+
+  // --- v0.1.18: Budapest közigazgatási határa (OSM relation 37244) és házszámok az alaptérkép csempéiből ---
+  const baseLayers = (map.getStyle() && map.getStyle().layers) || [];
+  const firstBaseLabel = baseLayers.find(l => l.type === 'symbol');
+  const beforeBaseLabel = firstBaseLabel ? firstBaseLabel.id : undefined;
+  if (!map.getSource('budapest-boundary')) {
+    map.addSource('budapest-boundary', { type: 'geojson', data: BUDAPEST_BOUNDARY });
+  }
+  if (!map.getLayer('budapest-boundary-line')) {
+    map.addLayer({
+      id: 'budapest-boundary-line', type: 'line', source: 'budapest-boundary',
+      layout: { 'line-join': 'round', 'line-cap': 'round' },
+      paint: {
+        'line-color': isNight ? '#22d3ee' : '#007c99',
+        'line-width': ['interpolate', ['linear'], ['zoom'], 5, 1.1, 11, 1.6, 17, 1.8],
+        'line-dasharray': [3, 2],
+        'line-opacity': isNight ? 0.62 : 0.65
+      }
+    }, beforeBaseLabel);
+  }
+  const baseHasHouseNumbers = baseLayers.some(l => l['source-layer'] === 'housenumber' && l.id !== 'kt3d-housenumber');
+  if (!baseHasHouseNumbers && map.getSource('omt') && !map.getLayer('kt3d-housenumber')) {
+    map.addLayer({
+      id: 'kt3d-housenumber', type: 'symbol', source: 'omt', 'source-layer': 'housenumber', minzoom: 17,
+      layout: {
+        'text-field': ['to-string', ['get', 'housenumber']],
+        'text-font': ['Noto Sans Medium'],
+        'text-size': ['interpolate', ['linear'], ['zoom'], 17, 10, 19, 11, 21, 12],
+        'text-padding': 2,
+        'text-allow-overlap': false,
+        'text-ignore-placement': true
+      },
+      paint: {
+        'text-color': isNight ? '#e2e8f0' : '#1f2937',
+        'text-halo-color': isNight ? '#07101f' : '#ffffff',
+        'text-halo-width': 1.5,
+        'text-opacity': 0.95
+      }
+    }, beforeBaseLabel);
+  }
 
   // --- 1. Volán stops ---
   if (!map.getSource('volan-pu')) {
