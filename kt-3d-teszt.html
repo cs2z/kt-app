@@ -2,11 +2,11 @@
 <html lang="hu">
 <head>
 <meta charset="utf-8">
-<meta name="kt-version" content="KT 3D v0.1.22">
+<meta name="kt-version" content="KT 3D v0.1.23">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#050b18">
-<title>KT 3D v0.1.22</title>
+<title>KT 3D v0.1.23</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="https://185-208-226-186.sslip.io/maps/lib/maplibre-gl.css">
 <style>
@@ -378,6 +378,8 @@
     cursor: pointer;
     transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
   }
+  #baDrone { margin-left: 0; }
+  #baDrone[hidden] { display: none; }
   .ba-follow.on {
     background: rgba(14, 165, 233, 0.28);
     border-color: #38bdf8;
@@ -1120,7 +1122,7 @@
 
 <div id="hudTopLeft">
   <div id="hudHeader">
-    <div id="verBadge"><span class="ver-dot"></span><span>KT 3D v0.1.22</span></div>
+    <div id="verBadge"><span class="ver-dot"></span><span>KT 3D v0.1.23</span></div>
     <button id="btnLayerDrawer" type="button" aria-controls="layerDrawer" aria-expanded="true" aria-label="Rétegek és járműszűrők" title="Rétegek és járműszűrők megnyitása / bezárása">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
         <path d="m12 2 10 5-10 5L2 7l10-5Z"/>
@@ -1298,6 +1300,7 @@
   <div class="ba-foot">
     <span id="baDelay" class="ba-delay"></span>
     <button id="baFollow" class="ba-follow" type="button" aria-pressed="false">◎ Követés</button>
+    <button id="baDrone" class="ba-follow" type="button" aria-pressed="false" hidden>Drón nézet</button>
   </div>
 </div>
 </div>
@@ -2064,6 +2067,19 @@ function ktStopIconSize(sz) {
 }
 
 function registerIcons() {
+  if (!map.hasImage('veh-arrow-kt-area-asp')) {
+    map.addImage('veh-arrow-kt-area-asp', makeVehicleIcon({ fill: '#9aa4b2', rim: '#c9d1da', glow: '#8a96a6' }), { pixelRatio: 2 });
+  }
+  if (!map.hasImage('veh-arrow-kt-area-off')) {
+    const c = document.createElement('canvas');
+    c.width = 32; c.height = 32;
+    const ctx = c.getContext('2d');
+    ctx.beginPath(); ctx.arc(16, 16, 12, 0, Math.PI * 2);
+    ctx.fillStyle = '#7d8794'; ctx.fill();
+    ctx.setLineDash([5, 3]);
+    ctx.lineWidth = 3; ctx.strokeStyle = '#c9d1da'; ctx.stroke();
+    map.addImage('veh-arrow-kt-area-off', ctx.getImageData(0, 0, 32, 32), { pixelRatio: 2 });
+  }
   const arrowSpecs = Object.assign({}, VEH_CATS, KT_VEH_COLORS, {
     kt_plate_y: { fill: '#ffb800', rim: '#fffbeb', glow: '#ffb800' }
   });
@@ -2770,7 +2786,7 @@ function ensureAllLayers() {
     id: 'live-vehicles-glow', type: 'circle', source: 'live-vehicles',
     paint: {
       'circle-radius': ['interpolate', ['linear'], ['zoom'], 9, 5, 13, 10, 16, 15],
-      'circle-color': ['case', ['==', ['get', 'isMine'], 1], ['get', 'color'], ['get', 'busColor']],
+      'circle-color': ['case', ['==', ['get', 'isMine'], 1], ['get', 'color'], ['==', ['get', 'areaState'], 'OFF'], '#7d8794', ['==', ['get', 'areaState'], 'ASP'], '#9aa4b2', ['get', 'busColor']],
       'circle-opacity': isNight ? 0.34 : 0.22,
       'circle-blur': 0.75,
       'circle-pitch-alignment': 'map'
@@ -2779,7 +2795,7 @@ function ensureAllLayers() {
   map.addLayer({
     id: 'live-vehicles-icon', type: 'symbol', source: 'live-vehicles',
     layout: {
-      'icon-image': ['concat', 'veh-arrow-', ['case', ['==', ['get', 'isMine'], 1], 'mine', ['get', 'busColorKey']]],
+      'icon-image': ['concat', 'veh-arrow-', ['case', ['==', ['get', 'isMine'], 1], 'mine', ['==', ['get', 'areaState'], 'OFF'], 'kt-area-off', ['==', ['get', 'areaState'], 'ASP'], 'kt-area-asp', ['get', 'busColorKey']]],
       'icon-size': ['interpolate', ['linear'], ['zoom'],
         9,  ['case', ['==', ['get', 'isMine'], 1], 0.65, 0.48],
         13, ['case', ['==', ['get', 'isMine'], 1], 1.0,  0.78],
@@ -2795,7 +2811,7 @@ function ensureAllLayers() {
   map.addLayer({
     id: 'live-vehicles-label', type: 'symbol', source: 'live-vehicles', minzoom: 13,
     layout: {
-      'text-field': ['case', ['==', ['get', 'isMine'], 1], ['concat', '★ ', ['get', 'route']], ['get', 'route']],
+      'text-field': ['case', ['==', ['get', 'isMine'], 1], ['concat', '★ ', ['get', 'route']], ['in', ['coalesce', ['get', 'areaState'], ''], ['literal', ['ASP','OFF']]], ['get', 'areaState'], ['get', 'route']],
       'text-font': ['Noto Sans Bold'],
       'text-size': ['interpolate', ['linear'], ['zoom'], 13, 10.5, 16, 12.5],
       'text-anchor': 'bottom',
@@ -2806,7 +2822,7 @@ function ensureAllLayers() {
       'text-allow-overlap': false
     },
     paint: {
-      'text-color': ['case', ['==', ['get', 'isMine'], 1], '#a5f3fc', ['get', 'lineColor']],
+      'text-color': ['case', ['==', ['get', 'isMine'], 1], '#a5f3fc', ['in', ['coalesce', ['get', 'areaState'], ''], ['literal', ['ASP','OFF']]], '#c9d1da', ['get', 'lineColor']],
       'text-halo-color': isNight ? 'rgba(5, 11, 24, 0.96)' : 'rgba(255, 255, 255, 0.96)',
       'text-halo-width': 2.2,
       'text-halo-blur': 0.3
@@ -3173,6 +3189,8 @@ function normalizeVehiclesToFeatures(rawList, refs) {
           plateLivery === 'kt_bkk' ? '#3d8bff' : plateLivery === 'kt_plate_y' ? '#ffb800' : lineSpec.fill,
         hasPlateLivery: (sourceColor || plateLivery) ? 1 : 0,
         bearing: bearing,
+        inactiveState: (v.stale || (Number(v.lastUpdateTime) > 0 && Date.now() / 1000 - (Number(v.lastUpdateTime) > 1e12 ? Number(v.lastUpdateTime) / 1000 : Number(v.lastUpdateTime)) > 900)) ? 'OFF' : (!v.tripId ? 'ASP' : ''),
+        areaState: '',
         route: routeShort,
         headsign: headsign,
         plate: plate,
@@ -3217,10 +3235,159 @@ function syncFleetBarUi() {
   }
 }
 
+var selectedBusFeature = null;
+
+function getSelectedBusFeature(key) {
+  if (!key) return null;
+  const live = allLiveFeatures.find(f => f.properties.key === key);
+  if (live) return live;
+  if (String(key).indexOf('PLAN:') === 0) {
+    const planned = plannedFeatures.find(f => f.properties.key === key);
+    if (planned) return planned;
+  }
+  return selectedBusFeature && selectedBusFeature.properties.key === key ? selectedBusFeature : null;
+}
+
+function selectedVehicleNeedsMapMarker() {
+  return !!(state.selectedVehKey && selectedBusFeature && !selectedBusFeature.properties.planned &&
+    !visibleLiveFeatures.some(f => f.properties.key === state.selectedVehKey));
+}
+
+function updateLiveVehicleMap() {
+  const src = map.getSource('live-vehicles');
+  if (!src) return;
+  const features = selectedVehicleNeedsMapMarker() ?
+    visibleLiveFeatures.concat([getSelectedBusFeature(state.selectedVehKey)]) : visibleLiveFeatures;
+  src.setData({ type: 'FeatureCollection', features: features });
+}
+
+function rememberBusWindowFeature(feat) {
+  const changed = state.selectedVehKey !== feat.properties.key;
+  const previousExtra = selectedVehicleNeedsMapMarker();
+  selectedBusFeature = feat;
+  return function() {
+    if (changed && (previousExtra || selectedVehicleNeedsMapMarker())) updateLiveVehicleMap();
+  };
+}
+
+// KT v3: zoom >= 14; a KT-zóna sugara alapból 2,5 km.
+var ktAreaCache = null;
+var ktAreaFetching = false;
+var ktAreaPending = false;
+var ktAreaTimer = 0;
+var ktAreaBound = false;
+const KT_AREA_ZOOM = 14;
+
+function ktAreaRadius() {
+  let km = parseFloat(lsGet('k297_km'));
+  if (!Number.isFinite(km) || km < .5 || km > 10) km = 2.5;
+  return Math.round(km * 2) / 2 * 1000;
+}
+
+function mergeKtAreaVehicles(baseFeatures) {
+  const base = baseFeatures.filter(f => !f.properties.areaOnly);
+  if (!ktAreaCache) return base;
+  const keys = new Set(base.map(f => f.properties.key));
+  const vids = new Set(base.map(f => f.properties.vid).filter(Boolean));
+  ktAreaCache.features.forEach(f => {
+    if (!keys.has(f.properties.key) && !(f.properties.vid && vids.has(f.properties.vid))) {
+      base.push(f);
+      keys.add(f.properties.key);
+      if (f.properties.vid) vids.add(f.properties.vid);
+    }
+  });
+  return base;
+}
+
+async function requestKtAreaVehicles(lat, lon, radius, depth) {
+  const j = await futarGet('vehicles-for-location.json', {
+    lat: lat.toFixed(5), lon: lon.toFixed(5), radius: String(Math.round(radius)),
+    includeReferences: 'trips,routes'
+  });
+  if (!j || !j.data || !Array.isArray(j.data.list)) throw new Error('vehicles');
+  const list = j.data.list.slice();
+  const refs = j.data.references || {};
+  const result = { list: list, refs: { trips: Object.assign({}, refs.trips || {}), routes: Object.assign({}, refs.routes || {}) } };
+  if (j.data.limitExceeded && depth < 1) {
+    const subR = radius * .5;
+    const offsets = [[0,0]];
+    for (let i = 0; i < 6; i++) {
+      const a = i * Math.PI / 3;
+      offsets.push([Math.cos(a) * radius * .55, Math.sin(a) * radius * .55]);
+    }
+    for (const off of offsets) {
+      const la = lat + off[1] / 111320;
+      const lo = lon + off[0] / (111320 * Math.cos(lat * Math.PI / 180));
+      try {
+        const sub = await requestKtAreaVehicles(la, lo, subR, depth + 1);
+        result.list.push(...sub.list);
+        Object.assign(result.refs.trips, sub.refs.trips);
+        Object.assign(result.refs.routes, sub.refs.routes);
+      } catch (_) {}
+    }
+  }
+  return result;
+}
+
+async function fetchKtAreaVehicles() {
+  if (!state.showLive || (!srvCfg() && !bkkKey())) return;
+  if (map.getZoom() < KT_AREA_ZOOM) return;
+  if (ktAreaFetching) { ktAreaPending = true; return; }
+  ktAreaFetching = true;
+  try {
+    const c = map.getCenter();
+    const radius = ktAreaRadius();
+    ktAreaLastRequest = { lat: c.lat, lon: c.lng, at: Date.now() };
+    const j = await requestKtAreaVehicles(c.lat, c.lng, radius, 0);
+    const list = j.list.filter(Boolean).map(v => Object.assign({}, v, { kt3dFeedSource: 'futar' }));
+    const features = normalizeVehiclesToFeatures(list, j.refs);
+    features.forEach(f => { f.properties.areaOnly = 1; });
+    ktAreaCache = { features: features, lat: c.lat, lon: c.lng, at: Date.now() };
+    allLiveFeatures = mergeKtAreaVehicles(allLiveFeatures);
+    if (typeof refreshPlannedVehicles === 'function') refreshPlannedVehicles();
+    applyVehicleFilter();
+  } catch (_) {
+    // Hibás helyi lekérésnél a meglévő járműadatok megmaradnak.
+  } finally {
+    ktAreaFetching = false;
+    if (ktAreaPending) {
+      ktAreaPending = false;
+      const c = map.getCenter();
+      if (map.getZoom() >= KT_AREA_ZOOM && ktAreaLastRequest &&
+          distM(c.lat, c.lng, ktAreaLastRequest.lat, ktAreaLastRequest.lon) > 300) {
+        fetchKtAreaVehicles();
+      }
+    }
+  }
+}
+var ktAreaLastRequest = null;
+
+function bindKtAreaVehicles() {
+  if (ktAreaBound) return;
+  ktAreaBound = true;
+  map.on('moveend', function() {
+    clearTimeout(ktAreaTimer);
+    ktAreaTimer = setTimeout(function() {
+      if (allLiveFeatures.length) applyVehicleFilter(true);
+      if (document.hidden || !state.showLive || map.getZoom() < KT_AREA_ZOOM) return;
+      const c = map.getCenter();
+      if (ktAreaFetching) { ktAreaPending = true; return; }
+      if (!ktAreaLastRequest ||
+          distM(c.lat, c.lng, ktAreaLastRequest.lat, ktAreaLastRequest.lon) > 300 ||
+          Date.now() - ktAreaLastRequest.at >= LIVE_POLL_MS) {
+        fetchKtAreaVehicles();
+      }
+    }, 500);
+  });
+}
+
 function applyVehicleFilter(fromAnim) {
   const my = state.myPlate;
   const activePx = LINE_PLATE_PREFIXES.filter(px => state.fleetOff.indexOf(px) < 0);
   const out = [];
+  const areaActive = !!(map && map.getZoom() >= KT_AREA_ZOOM);
+  const areaCenter = areaActive ? map.getCenter() : null;
+  const areaRadius = areaActive ? ktAreaRadius() : 0;
 
   for (let i = 0; i < allLiveFeatures.length; i++) {
     const f = allLiveFeatures[i];
@@ -3228,7 +3395,13 @@ function applyVehicleFilter(fromAnim) {
     const isMine = !!(my && p.plateNorm && p.plateNorm === my);
     p.isMine = isMine ? 1 : 0;
 
-    if (state.fleetOnline || isMine) {
+    const inArea = areaActive && distM(areaCenter.lat, areaCenter.lng, f.geometry.coordinates[1], f.geometry.coordinates[0]) <= areaRadius;
+    p.areaState = inArea ? (p.inactiveState || '') : '';
+    if (inArea) {
+      out.push(f);
+    } else if (p.areaOnly && !isMine) {
+      // A helyi lekérésből származó jármű csak a közeli nézet körén belül látható.
+    } else if (state.fleetOnline || isMine) {
       out.push(f);
     } else if (p.plateNorm && activePx.some(px => p.plateNorm.indexOf(px) === 0)) {
       out.push(f);
@@ -3239,23 +3412,35 @@ function applyVehicleFilter(fromAnim) {
   liveLastMeta.total = allLiveFeatures.length;
   liveLastMeta.shown = out.length;
 
-  if (map.getSource('live-vehicles')) {
-    map.getSource('live-vehicles').setData({ type: 'FeatureCollection', features: out });
-  }
+  updateLiveVehicleMap();
   const cnt = document.getElementById('liveCnt');
   if (cnt) cnt.textContent = out.length > 0 ? (' ' + out.length) : '';
   syncFleetBarUi();
 
   // Keep open busz ablak & camera-follow synced with fresh / interpolated position
   if (state.selectedVehKey) {
-    const sel = allLiveFeatures.find(f => f.properties.key === state.selectedVehKey);
+    let sel = allLiveFeatures.find(f => f.properties.key === state.selectedVehKey);
+    if (!sel && selectedBusFeature && selectedBusFeature.properties.key === state.selectedVehKey && !selectedBusFeature.properties.planned) {
+      const previous = selectedBusFeature.properties;
+      sel = allLiveFeatures.find(f =>
+        (previous.vid && f.properties.vid === previous.vid) ||
+        (previous.plateNorm && f.properties.plateNorm === previous.plateNorm));
+      if (sel) {
+        const following = state.followVehKey === state.selectedVehKey;
+        state.selectedVehKey = sel.properties.key;
+        selectedBusFeature = sel;
+        if (following) state.followVehKey = sel.properties.key;
+        updateLiveVehicleMap();
+      }
+    }
     if (sel) {
       if (!fromAnim) renderBuszAblak(sel, false);
       else if (selectedTrip && selectedTrip.data && selectedTrip.key === sel.properties.key) {
         try { drawSelectedTrip(sel); } catch (_) { hideSelectedTripData(); }
       }
       if (state.followVehKey === sel.properties.key && !state.navMode) {
-        if (fromAnim) map.jumpTo({ center: sel.geometry.coordinates });
+        if (droneActive()) updateDroneCamera(sel, fromAnim);
+        else if (fromAnim) map.jumpTo({ center: sel.geometry.coordinates });
         else map.easeTo({ center: sel.geometry.coordinates, duration: 600 });
       }
     } else if (fromAnim) {
@@ -3381,6 +3566,7 @@ document.addEventListener('visibilitychange', function() {
 });
 
 function updateLiveData(feats, meta) {
+  feats = mergeKtAreaVehicles(feats);
   prepareVehicleMotion(feats);
   allLiveFeatures = feats;
   if (typeof refreshPlannedVehicles === 'function') refreshPlannedVehicles();
@@ -3390,7 +3576,7 @@ function updateLiveData(feats, meta) {
   applyVehicleFilter();
   startVehicleAnim();
   if (state.selectedVehKey) {
-    const current = allLiveFeatures.find(f => f.properties.key === state.selectedVehKey);
+    const current = getSelectedBusFeature(state.selectedVehKey);
     if (!current) {
       if (selectedTrip) clearSelectedTrip();
     } else if (before && selectedTrip === before) {
@@ -3554,7 +3740,10 @@ function refreshPlannedVehicles() {
     if (!sel || !state.showPlanned) closeBuszAblak();
     else {
       renderBuszAblak(sel, false);
-      if (state.followVehKey === sel.properties.key && !state.navMode) map.jumpTo({ center: sel.geometry.coordinates });
+      if (state.followVehKey === sel.properties.key && !state.navMode) {
+        if (droneActive()) updateDroneCamera(sel, true);
+        else map.jumpTo({ center: sel.geometry.coordinates });
+      }
     }
   }
 }
@@ -3635,6 +3824,7 @@ function drawPlannedTrip(feat) {
 
 async function fetchLiveVehicles() {
   if (liveFetching || !state.showLive) return;
+  fetchKtAreaVehicles();
   liveFetching = true;
   try {
     const list = [];
@@ -3682,6 +3872,7 @@ async function fetchLiveVehicles() {
 }
 
 function startLivePolling() {
+  bindKtAreaVehicles();
   if (liveTimer) clearInterval(liveTimer);
   fetchLiveVehicles();
   liveTimer = setInterval(() => {
@@ -4002,6 +4193,7 @@ function setDelayBadge(el, delayMin) {
 function renderBuszAblak(feat, triggerDelayFetch) {
   const box = document.getElementById('buszAblak');
   if (!box || !feat) return;
+  const refreshMarker = rememberBusWindowFeature(feat);
   const p = feat.properties;
   const wasOpen = box.classList.contains('open');
   const prevKey = state.selectedVehKey;
@@ -4025,8 +4217,10 @@ function renderBuszAblak(feat, triggerDelayFetch) {
     fEl.classList.toggle('on', following);
     fEl.setAttribute('aria-pressed', String(following));
     fEl.textContent = following ? '◉ Követés aktív' : '◎ Követés';
+    if (typeof syncDrone === 'function') queueMicrotask(syncDrone);
     box.classList.add('open');
   if (typeof ktWin !== 'undefined' && (!wasOpen || prevKey !== p.key || triggerDelayFetch)) ktWin.focus(box);
+    refreshMarker();
     drawPlannedTrip(feat);
     return;
   }
@@ -4050,12 +4244,14 @@ function renderBuszAblak(feat, triggerDelayFetch) {
   fEl.classList.toggle('on', following);
   fEl.setAttribute('aria-pressed', String(following));
   fEl.textContent = following ? '◉ Követés aktív' : '◎ Követés';
+  if (typeof syncDrone === 'function') queueMicrotask(syncDrone);
 
   const cached = p.tripId ? delayCache.get(p.tripId) : null;
   const knownDelay = (p.delayMin !== null && p.delayMin !== undefined) ? p.delayMin : (cached ? cached.min : null);
   setDelayBadge(dlEl, knownDelay);
 
   box.classList.add('open');
+  refreshMarker();
   syncSelectedTrip(feat);
 
   if (triggerDelayFetch && knownDelay === null && p.tripId) {
@@ -4067,8 +4263,11 @@ function renderBuszAblak(feat, triggerDelayFetch) {
 }
 
 function closeBuszAblak() {
+  const hadExtra = selectedVehicleNeedsMapMarker();
   clearSelectedTrip();
+  selectedBusFeature = null;
   state.selectedVehKey = null;
+  if (hadExtra) updateLiveVehicleMap();
   state.followVehKey = null;
   const box = document.getElementById('buszAblak');
   if (box) box.classList.remove('open');
@@ -4082,18 +4281,204 @@ document.getElementById('baFollow').addEventListener('click', function() {
   } else {
     if (state.navMode) stopNavMode();
     state.followVehKey = state.selectedVehKey;
-    const sel = allLiveFeatures.find(f => f.properties.key === state.selectedVehKey) || plannedFeatures.find(f => f.properties.key === state.selectedVehKey);
+    const sel = getSelectedBusFeature(state.selectedVehKey);
     if (sel) map.easeTo({ center: sel.geometry.coordinates, zoom: Math.max(map.getZoom(), 15.5), duration: 550 });
   }
-  const sel = allLiveFeatures.find(f => f.properties.key === state.selectedVehKey);
+  const sel = getSelectedBusFeature(state.selectedVehKey);
   if (sel) renderBuszAblak(sel, false);
 });
 
+// === Drón nézet követett járműnél ===
+var drone = { on: false, zoom: 17.4, panWasEnabled: true, until: 0, pointers: new Map() };
+
+function droneActive() {
+  return !!(drone.on && state.followVehKey && state.followVehKey === state.selectedVehKey && !state.navMode);
+}
+
+function stopDrone() {
+  if (!drone.on) return;
+  drone.on = false;
+  drone.pointers.clear();
+  drone.until = 0;
+  if (drone.panWasEnabled) map.dragPan.enable();
+  map.getCanvas().style.touchAction = drone.touchAction || '';
+}
+
+function syncDrone() {
+  if (drone.on && !droneActive()) stopDrone();
+  const b = document.getElementById('baDrone');
+  if (!b) return;
+  const show = !!(state.followVehKey && state.followVehKey === state.selectedVehKey && !state.navMode &&
+    document.getElementById('buszAblak').classList.contains('open'));
+  if (b.hidden !== !show) b.hidden = !show;
+  const active = droneActive();
+  b.classList.toggle('on', active);
+  b.setAttribute('aria-pressed', String(active));
+}
+
+function droneTick(now) {
+  drone.raf = 0;
+  if (!droneActive()) {
+    drone.lastTick = 0;
+    syncDrone();
+    return;
+  }
+  const dt = drone.lastTick ? Math.min(100, Math.max(0, now - drone.lastTick)) : 16;
+  drone.lastTick = now;
+  if (!drone.pointers.size && Date.now() >= drone.until && !drone.userZoom) {
+    const sel = getSelectedBusFeature(state.selectedVehKey);
+    if (sel) {
+      const current = map.getCenter();
+      const target = sel.geometry.coordinates;
+      const heading = Number.isFinite(+sel.properties.bearing) ? +sel.properties.bearing : map.getBearing();
+      const bearing = map.getBearing();
+      const delta = vehShortestDelta(bearing, heading);
+      const distance = distM(current.lat, current.lng, target[1], target[0]);
+      if (Math.abs(delta) > .01 || distance > .02 || Math.abs(map.getPitch() - 60) > .01 || Math.abs(map.getZoom() - drone.zoom) > .00001) {
+        const alpha = 1 - Math.exp(-dt / 220);
+        const nextBearing = Math.abs(delta) <= .01 ? heading : bearing + delta * alpha;
+        const nextCenter = distance <= .02 || distance > 1000 ? target :
+          [current.lng + (target[0] - current.lng) * alpha, current.lat + (target[1] - current.lat) * alpha];
+        map.jumpTo({
+          center: nextCenter,
+          zoom: drone.zoom,
+          bearing: nextBearing,
+          pitch: 60
+        });
+      }
+    }
+  }
+  drone.raf = requestAnimationFrame(droneTick);
+}
+
+function updateDroneCamera(sel, immediate) {
+  if (!sel || !droneActive()) return;
+  if (!drone.raf) {
+    drone.lastTick = 0;
+    drone.raf = requestAnimationFrame(droneTick);
+  }
+}
+
+document.getElementById('baDrone').addEventListener('click', function() {
+  if (droneActive()) {
+    stopDrone();
+    map.stop();
+    syncDrone();
+    return;
+  }
+  if (!state.followVehKey || state.followVehKey !== state.selectedVehKey || state.navMode) return;
+  const sel = getSelectedBusFeature(state.selectedVehKey);
+  if (!sel) return;
+  map.stop();
+  drone.on = true;
+  drone.panWasEnabled = map.dragPan.isEnabled();
+  map.dragPan.disable();
+  drone.touchAction = map.getCanvas().style.touchAction;
+  map.getCanvas().style.touchAction = 'none';
+
+  // Approximately 220 m above ground, above normal rooftops.
+  const lat = sel.geometry.coordinates[1];
+  const fov = map.getVerticalFieldOfView ? map.getVerticalFieldOfView() : 36.86989764584402;
+  const distancePx = (map.getCanvas().clientHeight / 2) / Math.tan(fov * Math.PI / 360);
+  const targetDistance = 220 / Math.cos(60 * Math.PI / 180);
+  const worldMeters = 40075016.686 * Math.cos(lat * Math.PI / 180);
+  drone.zoom = Math.log2(worldMeters * distancePx / (512 * targetDistance));
+  drone.zoom = Math.max(map.getMinZoom(), Math.min(map.getMaxZoom(), drone.zoom));
+  drone.until = Date.now() + 750;
+  map.easeTo({
+    center: sel.geometry.coordinates,
+    zoom: drone.zoom,
+    bearing: Number(sel.properties.bearing) || 0,
+    pitch: 60,
+    duration: 700
+  });
+  setTimeout(function() {
+    if (!droneActive()) return;
+    drone.until = 0;
+    const current = getSelectedBusFeature(state.selectedVehKey);
+    if (current && !drone.pointers.size) updateDroneCamera(current, true);
+  }, 760);
+  syncDrone();
+});
+
+(function() {
+  const el = map.getCanvasContainer();
+  let dragBase = null;
+  function resetDrag() {
+    if (drone.pointers.size === 1) {
+      dragBase = { y: Array.from(drone.pointers.values())[0], zoom: map.getZoom() };
+    } else dragBase = null;
+  }
+  el.addEventListener('pointerdown', function(e) {
+    if (!droneActive() || e.target !== map.getCanvas()) return;
+    drone.pointers.set(e.pointerId, e.clientY);
+    if (drone.until) {
+      drone.until = 0;
+      drone.zoom = map.getZoom();
+      map.stop();
+    }
+    resetDrag();
+  }, true);
+  window.addEventListener('pointermove', function(e) {
+    if (!drone.pointers.has(e.pointerId) || !droneActive()) return;
+    drone.pointers.set(e.pointerId, e.clientY);
+    if (drone.pointers.size === 1 && dragBase) {
+      const z = dragBase.zoom + (e.clientY - dragBase.y) / 180;
+      drone.zoom = Math.max(map.getMinZoom(), Math.min(map.getMaxZoom(), z));
+      const sel = getSelectedBusFeature(state.selectedVehKey);
+      if (sel) map.jumpTo({
+        center: sel.geometry.coordinates,
+        zoom: drone.zoom,
+        bearing: map.getBearing(),
+        pitch: 60
+      });
+    }
+  }, true);
+  function end(e) {
+    if (!drone.pointers.has(e.pointerId)) return;
+    if (drone.pointers.size > 1) drone.zoom = map.getZoom();
+    drone.pointers.delete(e.pointerId);
+    if (!droneActive()) return;
+    resetDrag();
+    if (!drone.pointers.size) {
+      setTimeout(function() {
+        if (!droneActive() || drone.pointers.size) return;
+        const sel = getSelectedBusFeature(state.selectedVehKey);
+        if (sel) updateDroneCamera(sel, true);
+      }, 0);
+    }
+  }
+  window.addEventListener('pointerup', end, true);
+  window.addEventListener('pointercancel', end, true);
+  map.on('zoom', function(e) {
+    if (!droneActive() || Date.now() < drone.until) return;
+    if (drone.pointers.size > 1 || (e && e.originalEvent)) drone.zoom = map.getZoom();
+    else if (!drone.pointers.size && drone.userZoom) drone.zoom = map.getZoom();
+  });
+  ['btnZoomIn','btnZoomOut'].forEach(id => {
+    const b = document.getElementById(id);
+    if (b) b.addEventListener('click', function() {
+      if (droneActive()) {
+        drone.until = 0;
+        drone.userZoom = true;
+      }
+    }, true);
+  });
+  map.on('zoomend', function() {
+    if (droneActive() && drone.userZoom) {
+      drone.zoom = map.getZoom();
+      drone.userZoom = false;
+    }
+  });
+  map.on('render', syncDrone);
+})();
+
 // Cancel vehicle follow on manual drag
 map.on('dragstart', function() {
+  if (droneActive()) return;
   if (state.followVehKey) {
     state.followVehKey = null;
-    const sel = state.selectedVehKey && allLiveFeatures.find(f => f.properties.key === state.selectedVehKey);
+    const sel = state.selectedVehKey && getSelectedBusFeature(state.selectedVehKey);
     if (sel) renderBuszAblak(sel, false);
   }
 });
@@ -4741,7 +5126,7 @@ const ktSearch = (function() {
     if (state.navMode) stopNavMode();
     if (state.followVehKey) {
       state.followVehKey = null;
-      const sel = state.selectedVehKey && allLiveFeatures.find(f => f.properties.key === state.selectedVehKey);
+      const sel = state.selectedVehKey && getSelectedBusFeature(state.selectedVehKey);
       if (sel) renderBuszAblak(sel, false);
     }
     if (activePopup) { activePopup.remove(); activePopup = null; }
@@ -4994,7 +5379,7 @@ var stopLineBadges = (function() {
 // Diagnostics & test hooks
 
 window.__kt3d = {
-  version: 'KT 3D v0.1.22',
+  version: 'KT 3D v0.1.23',
   map: map,
   state: state,
   get profile() { return state.activeProfile; },
