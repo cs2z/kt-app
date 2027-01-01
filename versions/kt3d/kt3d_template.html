@@ -4876,11 +4876,13 @@ var stopLineBadges = (function() {
     e.el = el;
   }
   const active = new Set();
+  let layout = [];
   function update() {
     const zoom = map.getZoom(), pitchDeg = map.getPitch();
     if (zoom < 17 || pitchDeg < MH_FLAT_PITCH) {
       active.forEach(e => { e.el.style.display = 'none'; });
       active.clear();
+      layout = [];
       return;
     }
     const canvas = map.getCanvas();
@@ -4897,6 +4899,7 @@ var stopLineBadges = (function() {
     const D = h / 2 / Math.tan(fov / 2);
     const scale = zoom < 16.8 ? 1.55 : (zoom < 17.6 ? 1.22 : 1);
     const meter = world * c.meterInMercatorCoordinateUnits();
+    const visible = [];
     for (let i = 0; i < entr.length; i++) {
       const e = entr[i];
       let show = !!(state[e.va ? e.m.vaState : e.m.mhState] && map.getLayer(e.va ? 'bkk-va-tower' : 'bkk-mh-kiosk'));
@@ -4922,14 +4925,51 @@ var stopLineBadges = (function() {
       }
       if (show) {
         if (!e.el) create(e);
-        const tr = 'translate(' + x.toFixed(2) + 'px,' + (y - 5).toFixed(2) + 'px) translate(-50%,-100%)';
-        if (e.last !== tr) { e.el.style.transform = tr; e.last = tr; }
         if (!active.has(e)) { e.el.style.display = 'flex'; active.add(e); }
+        visible.push({ e: e, x: x, y: y, at: x });
       } else if (active.has(e)) {
         e.el.style.display = 'none';
         active.delete(e);
       }
     }
+    // Spread only overlapping columns horizontally, preserving their left-to-right order.
+    const same = visible.length === layout.length && visible.every((v, i) =>
+      v.e === layout[i].e && v.x === layout[i].x && v.y === layout[i].y);
+    if (same && layout.every(v => v.width && v.e.height)) return;
+    layout = visible;
+    const sorted = visible.slice().sort((a, b) => a.x - b.x || a.y - b.y);
+    sorted.forEach(v => {
+      const e = v.e;
+      if (!e.width || !e.height) {
+        e.width = e.el.offsetWidth;
+        e.height = e.el.offsetHeight;
+      }
+      v.width = e.width;
+      v.top = v.y - 5 - e.height;
+      v.bottom = v.y - 5;
+    });
+    for (let iter = 0; iter < 60; iter++) {
+      let changed = false;
+      for (let i = 0; i < sorted.length; i++) {
+        const a = sorted[i];
+        for (let j = i + 1; j < sorted.length; j++) {
+          const b = sorted[j];
+          if (a.bottom <= b.top || b.bottom <= a.top) continue;
+          const need = (a.width + b.width) / 2 + 3;
+          const overlap = need - (b.at - a.at);
+          if (overlap <= .01) continue;
+          a.at -= overlap / 2;
+          b.at += overlap / 2;
+          changed = true;
+        }
+      }
+      if (!changed) break;
+    }
+    visible.forEach(v => {
+      const e = v.e;
+      const tr = 'translate(' + v.at.toFixed(2) + 'px,' + (v.y - 5).toFixed(2) + 'px) translate(-50%,-100%)';
+      if (e.last !== tr) { e.el.style.transform = tr; e.last = tr; }
+    });
   }
   function hit(point) {
     let found = null;
@@ -5505,7 +5545,6 @@ async function openBkkStopWindow(info) {
         '<button type="button" class="js-m-live on">Közelgő (3 óra)</button>' +
         '<button type="button" class="js-m-day">Egész nap</button>' +
       '</div>' +
-      '<div class="js-plats" style="display:flex;flex-wrap:wrap;gap:4px;"></div>' +
     '</div>' +
     '<div class="kt-fw-chips js-lines" hidden></div>' +
     '<div class="kt-fw-body js-body"><div class="kt-dep-msg">Megálló azonosítása…</div></div>' +
@@ -5513,7 +5552,6 @@ async function openBkkStopWindow(info) {
 
   ktWin.bindHead(winId, rec.el.querySelector('.kt-fw-head'));
   const platBadge = rec.el.querySelector('.kt-fw-plat');
-  const platsBox = rec.el.querySelector('.js-plats');
   const linesBox = rec.el.querySelector('.js-lines');
   const bodyBox = rec.el.querySelector('.js-body');
   const srcEl = rec.el.querySelector('.js-src');
@@ -5543,26 +5581,6 @@ async function openBkkStopWindow(info) {
       platBadge.hidden = false;
     } else {
       platBadge.hidden = true;
-    }
-    if (st.stops.length > 1) {
-      platsBox.innerHTML = st.stops.map((s, idx) => {
-        const lbl = s.platformCode ? ('k. ' + s.platformCode) : (s.code || ('#' + (idx + 1)));
-        const on = cur && cur.id === s.id ? ' on' : '';
-        return '<button type="button" class="kt-pchip' + on + '" data-sid="' + esc(s.id) + '" title="' + esc(s.name + (s.direction ? ' (' + s.direction + ')' : '')) + '">' + esc(lbl) + '</button>';
-      }).join('');
-      platsBox.querySelectorAll('button[data-sid]').forEach(b => {
-        b.addEventListener('click', () => {
-          const found = st.stops.find(x => x.id === b.dataset.sid);
-          if (found && (!st.activeStop || st.activeStop.id !== found.id)) {
-            st.activeStop = found;
-            st.liveRows = null; st.dayRows = null; st.lineFilter = '';
-            renderPlatforms();
-            loadDepartures(true);
-          }
-        });
-      });
-    } else {
-      platsBox.innerHTML = '';
     }
   }
 
