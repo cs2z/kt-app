@@ -2,11 +2,11 @@
 <html lang="hu">
 <head>
 <meta charset="utf-8">
-<meta name="kt-version" content="KT 3D v0.1.20">
+<meta name="kt-version" content="KT 3D v0.1.21">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#050b18">
-<title>KT 3D v0.1.20</title>
+<title>KT 3D v0.1.21</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="https://185-208-226-186.sslip.io/maps/lib/maplibre-gl.css">
 <style>
@@ -626,8 +626,10 @@
   @media (max-width: 540px) { #ktSearchInput { font-size: 16px; } }
   #kt3dStopLines { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
   .kt3d-stop-lines { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; pointer-events: none; width: max-content; }
-  .kt3d-stop-lines > span { display: flex; align-items: center; justify-content: center; width: 100%; min-width: 30px; height: 16px; padding: 0 4px; border: 1px solid rgba(6,16,30,.8); border-radius: 3px; box-shadow: 0 1px 2px rgba(0,0,0,.45); font: 800 11px/1 ui-monospace, Menlo, Consolas, monospace; white-space: nowrap; }
-  .kt3d-stop-lines > .kt3d-lines-more { background: #172033; color: #fff; border-color: #e2e8f0; }
+  .kt3d-stop-lines > span { display: flex; align-items: center; justify-content: center; width: 100%; min-width: 30px; height: 16px; padding: 0 4px; border: 1px solid transparent; background: transparent; box-shadow: none; color: var(--line-color); font: 900 12px/1 ui-monospace, Menlo, Consolas, monospace; white-space: nowrap; text-shadow: 0 -0.6px 0.4px rgba(255,255,255,.65), 0 0.7px 0 var(--line-mid), 0.5px 1.3px 0 var(--line-dark), 0.7px 2px 0 var(--line-dark), 0 0 3px rgba(3,10,22,.95), 0 0 6px rgba(3,10,22,.8); }
+  .kt3d-stop-lines > .kt3d-lines-more { --line-color: #e2e8f0; --line-mid: #64748b; --line-dark: #1e293b; }
+  body.theme-day .kt3d-stop-lines > span { text-shadow: 0 -0.5px 0.3px rgba(255,255,255,.65), 0 0.7px 0 var(--line-mid), 0.5px 1.3px 0 var(--line-dark), 0.7px 2px 0 var(--line-dark), 1px 0 1px var(--line-dark), -1px 0 1px var(--line-dark), 0 0 2px var(--line-dark), 0 0 5px rgba(255,255,255,.9); }
+  body.theme-day .kt3d-stop-lines > .kt3d-lines-more { --line-color: #334155; --line-mid: #94a3b8; --line-dark: #ffffff; text-shadow: 0 0.7px 0 var(--line-mid), 0.5px 1.3px 0 #64748b, 0.7px 2px 0 #475569, 0 0 3px rgba(255,255,255,.95); }
 
   /* === Batch 1: Kapcsolat/BKK-kulcs beállítások + szerverállapot === */
   #btnSettings {
@@ -1118,7 +1120,7 @@
 
 <div id="hudTopLeft">
   <div id="hudHeader">
-    <div id="verBadge"><span class="ver-dot"></span><span>KT 3D v0.1.20</span></div>
+    <div id="verBadge"><span class="ver-dot"></span><span>KT 3D v0.1.21</span></div>
     <button id="btnLayerDrawer" type="button" aria-controls="layerDrawer" aria-expanded="true" aria-label="Rétegek és járműszűrők" title="Rétegek és járműszűrők megnyitása / bezárása">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
         <path d="m12 2 10 5-10 5L2 7l10-5Z"/>
@@ -4843,12 +4845,9 @@ var stopLineBadges = (function() {
       entr.push({ m: m, name: x[0], va: !!x[3], mx: mc.x, my: mc.y, ids: ids, el: null });
     });
   });
-  function textColor(hex) {
+  function shadeLine(hex, f) {
     const n = parseInt(hex.slice(1), 16);
-    const c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(v => {
-      v /= 255; return v <= .04045 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4);
-    });
-    return (.2126 * c[0] + .7152 * c[1] + .0722 * c[2]) > .179 ? '#06101e' : '#ffffff';
+    return 'rgb(' + [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(v => Math.round(v * f)).join(',') + ')';
   }
   function create(e) {
     const el = document.createElement('div');
@@ -4862,8 +4861,9 @@ var stopLineBadges = (function() {
       const color = (KT_VEH_COLORS[key] || VEH_CATS[key] || KT_VEH_COLORS.kt_bkk).fill;
       const badge = document.createElement('span');
       badge.textContent = r[0];
-      badge.style.backgroundColor = color;
-      badge.style.color = textColor(color);
+      badge.style.setProperty('--line-color', color);
+      badge.style.setProperty('--line-mid', shadeLine(color, .65));
+      badge.style.setProperty('--line-dark', shadeLine(color, .30));
       el.appendChild(badge);
     });
     if (e.ids.length > 8) {
@@ -4954,7 +4954,7 @@ var stopLineBadges = (function() {
 // Diagnostics & test hooks
 
 window.__kt3d = {
-  version: 'KT 3D v0.1.20',
+  version: 'KT 3D v0.1.21',
   map: map,
   state: state,
   get profile() { return state.activeProfile; },
