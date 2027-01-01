@@ -1115,6 +1115,43 @@
     #ktWinDock { pointer-events: none; }
     #ktWinDock .kt-fw, #ktWinDock #buszAblak.open { flex: 0 0 auto; }
   }
+
+  /* v0.1.24: Csomóponti végállomás, vasútállomás és vonat ablak */
+  .kt-fw-mav, .kt-fw-train { border-color: rgba(61,139,255,.72); }
+  .kt-mav-loco { flex: 0 0 auto; display: inline-flex; align-items: center; }
+  .kt-mav-loco svg.kv7loco { width: 24px; height: 16px; display: block; }
+  .kt-mav-row { display: grid; grid-template-columns: minmax(42px,max-content) minmax(0,1fr) 42px 5.2em; column-gap: 6px; align-items: center; padding: 4px 2px; border-bottom: 1px solid rgba(148,163,184,.14); }
+  .kt-mav-row.vonat { cursor: pointer; }
+  .kt-mav-row.vonat:hover { background: rgba(61,139,255,.12); }
+  .kt-mav-row .kt-mav-lab { justify-self: start; max-width: 12ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 800; font-size: 11.5px; padding: 1px 5px; border-radius: 5px; }
+  .kt-mav-row.vonat .kt-mav-lab { background: #1E3F7E; color: #F8C766; border: 1px solid #6F93D6; }
+  .kt-mav-dir { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; }
+  .kt-mav-tm { color: #ffe14d; text-shadow: 0 0 5px rgba(255,225,77,.55); font-variant-numeric: tabular-nums; }
+  .kt-mav-cd { text-align: right; white-space: nowrap; font-size: 12px; color: #cbd5e1; }
+  .kt-mav-row.past { opacity: .55; }
+  .kt-mav-row.past .kt-mav-tm { color: #8792a3; text-shadow: none; }
+  .kt-train-lbl { flex: 0 0 auto; font-weight: 900; padding: 1px 6px; border-radius: 5px; background: #1E3F7E; color: #F8C766; border: 1px solid #6F93D6; }
+  .kt-train-stop { display: grid; grid-template-columns: 16px minmax(0,1fr) auto; column-gap: 6px; align-items: center; padding: 3px 2px; cursor: pointer; border-bottom: 1px solid rgba(148,163,184,.12); }
+  .kt-train-stop:hover { background: rgba(61,139,255,.12); }
+  .kt-train-stop.past { opacity: .55; }
+  .kt-train-stop.cur { background: rgba(255,212,0,.16); box-shadow: inset 4px 0 0 #ffd400; }
+  .kt-train-stop.next { box-shadow: inset 4px 0 0 #3d8bff; }
+  .kt-train-tm { font-variant-numeric: tabular-nums; color: #ffe14d; }
+  .kt-train-stop.past .kt-train-tm { color: #8792a3; }
+  .kt-hub-flag { flex: 0 0 auto; font-size: 15px; }
+  .kt-hub-sub { margin: 8px 2px 4px; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: #9fb3c8; }
+  .kt-hub-all, .kt-hub-lines { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+  .kt-hub-mav { background: #1E3F7E !important; color: #F8C766 !important; border: 1px solid #6F93D6; cursor: pointer; }
+  .kt-hub-bay { display: grid; grid-template-columns: minmax(34px,max-content) minmax(0,1fr) auto; gap: 8px; align-items: center; padding: 5px 3px; border-top: 1px solid rgba(255,159,26,.25); cursor: pointer; }
+  .kt-hub-bay:hover { background: rgba(255,159,26,.08); }
+  .kt-hub-bay.on { background: rgba(57,255,20,.08); box-shadow: inset 3px 0 0 #39ff14; }
+  .kt-hub-code { font-weight: 900; color: #ffb547; }
+  .kt-hub-dist { font-size: 11px; color: #9fb3c8; font-variant-numeric: tabular-nums; }
+  .kt-hub-none { color: #7d8ca3; }
+  .kt-hub-note { margin: 4px 2px; font-size: 11px; color: #9fb3c8; }
+  .kt-hub-deps { margin-top: 8px; border-top: 1px solid var(--border); }
+  .kt-hub-depbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .kt-hub-deptitle { font-weight: 800; }
 </style>
 </head>
 <body class="theme-night">
@@ -1180,7 +1217,7 @@
     </div>
     <div id="ktSearchPanel" role="search" hidden>
       <div class="kt-search-bar">
-        <input id="ktSearchInput" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="Megálló, rendszám vagy viszonylat…" aria-label="Megálló, rendszám vagy viszonylat keresése">
+        <input id="ktSearchInput" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="Megálló, rendszám, viszonylat, vonat, HÉV vagy cím…" aria-label="Megálló, rendszám, viszonylat, vonat, HÉV vagy cím keresése">
         <button id="ktSearchClose" type="button" aria-label="Keresés bezárása" title="Keresés bezárása">×</button>
       </div>
       <div id="ktSearchResults" aria-live="polite" hidden></div>
@@ -4812,7 +4849,8 @@ map.on('click', function(e) {
     const badgeStop = stopLineBadges.hit(e.point);
     if (badgeStop) {
       if (activePopup) { activePopup.remove(); activePopup = null; }
-      openBkkStopWindow(badgeStop);
+      const hubB = kt3dHubAt(badgeStop.lat, badgeStop.lon);
+      if (hubB) openHubWindow(hubB); else openBkkStopWindow(badgeStop);
       return;
     }
   }
@@ -4855,7 +4893,13 @@ map.on('click', function(e) {
       stopLon = +p.stopLon;
       stopLat = +p.stopLat;
     }
+    const hubC = kt3dHubAt(stopLat, stopLon);
+    if (hubC) { openHubWindow(hubC); return; }
     openBkkStopWindow({ name: p.name || '', lat: stopLat, lon: stopLon, mode: mk, isTerm: isTerm });
+    return;
+  }
+  if (lid.indexOf('mav-pu-') === 0 || lid.indexOf('mav-mh-') === 0) {
+    openMavStationWindow({ raw: p.raw || p.name || '', name: p.name || '', lat: coords[1], lon: coords[0], pu: lid.indexOf('mav-pu-') === 0 });
     return;
   }
   if ((lid.indexOf('volan-pu-') === 0 || lid.indexOf('volan-mh-') === 0) && typeof openVolanStopWindow === 'function') {
@@ -5885,6 +5929,39 @@ function openBuszFromDeparture(dep) {
   }
 }
 
+// --- v0.1.24: mód szerinti megálló-azonosítás (HÉV, villamos, metró, troli, busz) ---
+const KT3D_MODE_STOP_TYPES = { busz: ['BUS'], vill: ['TRAM'], troli: ['TROLLEYBUS'], metro: ['SUBWAY'], hev: ['SUBURBAN_RAILWAY'] };
+function kt3dStopFromFutar(s, info) {
+  const nf = foldHu(info.name || '');
+  return {
+    id: s.id, name: s.name || info.name || '', lat: +s.lat, lon: +s.lon,
+    code: s.code || '', direction: s.direction || '', platformCode: s.platformCode || '',
+    sameName: foldHu(s.name || '') === nf, d: distM(info.lat, info.lon, +s.lat, +s.lon), stopType: s.type || ''
+  };
+}
+async function kt3dModeStop(info, withDist) {
+  const want = KT3D_MODE_STOP_TYPES[info.mode || 'busz'];
+  if (!want) return null;
+  const pick = list => {
+    const m = list.filter(s => want.indexOf(s.stopType) >= 0);
+    if (!m.length) return null;
+    const same = m.filter(s => s.sameName);
+    return (same.length ? same : m).slice().sort((a, b) => a.d - b.d)[0];
+  };
+  const local = pick(withDist);
+  if (local) return local;
+  // A metró felszíni jele távolabb lehet a perontól: nagyobb körben keressük a megfelelő módú megállót.
+  try {
+    const j = await futarGet('stops-for-location.json', {
+      lat: String(info.lat), lon: String(info.lon), radius: '400', includeReferences: 'routes'
+    });
+    const list = ((j.data || {}).list || []).filter(s => s && s.id && s.locationType !== 1).map(s => kt3dStopFromFutar(s, info));
+    return pick(list);
+  } catch (_) {
+    return null;
+  }
+}
+
 // --- 3. BKK megálló- és végállomásablak indulásokkal (twOpen, tmDep, k77Sched) ---
 async function openBkkStopWindow(info) {
   const winId = 'bkk:' + foldHu(info.name || '') + ':' + info.lat.toFixed(4) + ',' + info.lon.toFixed(4);
@@ -6131,12 +6208,20 @@ async function openBkkStopWindow(info) {
       direction: s.direction || '',
       platformCode: s.platformCode || '',
       sameName: foldHu(s.name || '') === nf,
+      stopType: s.type || '',
       d: distM(info.lat, info.lon, +s.lat, +s.lon)
     })).sort((a, b) => (b.sameName - a.sameName) || (a.d - b.d));
 
     const same = withDist.filter(s => s.sameName);
     st.stops = (same.length ? same : withDist).slice(0, 8);
     st.activeStop = st.stops[0] || null;
+    // v0.1.24: a megálló a megnyitott jel módjához igazodjon (villamos / troli / metró / HÉV / busz).
+    const modeStop = await kt3dModeStop(info, withDist);
+    if (st.closed) return;
+    if (modeStop) {
+      st.activeStop = modeStop;
+      if (!st.stops.some(x => x.id === modeStop.id)) st.stops = [modeStop].concat(st.stops);
+    }
     if (!st.activeStop) {
       st.loading = false;
       st.err = 'Nem található BKK megálló-azonosító ezen a ponton.';
@@ -6581,6 +6666,788 @@ async function openVolanStopWindow(info) {
     renderBody();
   }
 }
+
+
+// ===================== v0.1.24: 2. csomag =====================
+
+async function kt3dSrvJson(path, ms) {
+  if (!srvCfg()) { const e = new Error('noserver'); e.code = 'noserver'; throw e; }
+  const ac = new AbortController();
+  const tm = setTimeout(() => ac.abort(), ms || 15000);
+  try {
+    const r = await fetch(srvUrl() + path, { headers: { 'X-KT-Token': srvTok() }, signal: ac.signal });
+    let j = null;
+    try { j = await r.json(); } catch (_) {}
+    if (r.status === 401 || r.status === 403) { const e = new Error('A KT szerver elutasította a hozzáférést (kliens token).'); e.code = 'auth'; throw e; }
+    if (!r.ok || !j) { const e = new Error('A KT szerver hibát jelzett (' + r.status + (j && j.status ? ' ' + j.status : '') + ').'); e.code = 'http'; throw e; }
+    return j;
+  } finally {
+    clearTimeout(tm);
+  }
+}
+
+function kt3dMidMs(ymd) {
+  const y = +ymd.slice(0, 4), m = +ymd.slice(4, 6) - 1, d = +ymd.slice(6, 8);
+  const guess = Date.UTC(y, m, d);
+  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Budapest', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(guess));
+  const o = {};
+  parts.forEach(p => { o[p.type] = +p.value; });
+  const asUtc = Date.UTC(o.year, o.month - 1, o.day, o.hour, o.minute, o.second);
+  return guess - (asUtc - guess);
+}
+function kt3dHmSec(s) {
+  if (s == null || s === '' || !isFinite(+s)) return '';
+  s = ((+s % 86400) + 86400) % 86400;
+  return String(Math.floor(s / 3600)).padStart(2, '0') + ':' + String(Math.floor(s / 60) % 60).padStart(2, '0');
+}
+function kt3dMavErrText(e) {
+  if (e && e.code === 'noserver') return 'A vonatadatokhoz KT szerver token szükséges (⚙).';
+  return 'Vonat: ' + ((e && e.message) || 'a lekérés nem sikerült.');
+}
+
+// ---------- 2. MÁV vasútállomás ablak ----------
+const KV7LOCO_3D = '<svg class="kv7loco" viewBox="0 0 30 20" aria-hidden="true" focusable="false"><g fill="#ffd400"><circle cx="5.2" cy="1.9" r="1.5" opacity=".75"/><rect x="4" y="3.4" width="3.6" height="4.4" rx=".5"/><rect x="2.6" y="7.4" width="14.4" height="5.8" rx="1.2"/><rect x="9.4" y="5.4" width="2.6" height="2.4" rx=".6"/><path d="M16.2 3.2h8.6v10H16.2z"/><rect x="15.4" y="2.2" width="10.2" height="1.6" rx=".5"/><path d="M1.6 13.4h25.6v1.9H1.6z"/><path d="M2.4 13.4.2 18.2h4z"/><circle cx="8" cy="17" r="2.6"/><circle cx="14.2" cy="17" r="2.6"/><circle cx="22.4" cy="16.6" r="3"/></g><rect x="18.2" y="5" width="4.6" height="3.4" rx=".5" fill="#03080f"/><g fill="#03080f"><circle cx="8" cy="17" r=".9"/><circle cx="14.2" cy="17" r=".9"/><circle cx="22.4" cy="16.6" r="1.1"/></g></svg>';
+
+async function kt3dMavDepartures(nm, lat, lon) {
+  const today = k77Ymd();
+  const base = '/api/mav/departures?name=' + encodeURIComponent(nm) + '&lat=' + (+lat) + '&lon=' + (+lon) + '&date=' + today;
+  const seen = new Set(), all = [];
+  let frm = 0, tot = null, ymd = today, pages = 0;
+  while (pages < 12) {
+    let j;
+    try { j = await kt3dSrvJson(base + '&from=' + frm + '&limit=100', 15000); }
+    catch (e) { if (!pages) throw e; break; }
+    if (j.status && j.status !== 'OK') { if (!pages) throw new Error('hibás szerverválasz (' + j.status + ')'); break; }
+    pages++;
+    if (pages === 1) { ymd = j.date || today; tot = +j.total; }
+    const L = j.trips || [];
+    let nw = 0, mx = -1;
+    for (const t of L) {
+      const dep = +t.dep;
+      if (!isFinite(dep)) continue;
+      if (dep > mx) mx = dep;
+      const k = String(t.tid) + '|' + dep;
+      if (seen.has(k)) continue;
+      seen.add(k); all.push(t); nw++;
+    }
+    if (j.from == null || L.length < 100 || !nw || mx < 0 || (isFinite(tot) && all.length >= tot)) break;
+    frm = mx;
+  }
+  const mid = kt3dMidMs(String(ymd));
+  return all.map(t => {
+    const dep = +t.dep;
+    const b = String(t.label || t.num || t.tid || '').trim(), n = String(t.tsn || '').trim();
+    const label = (!n || new RegExp('(^|\\D)' + n.replace(/[^0-9A-Za-z]/g, '') + '(\\D|$)').test(b)) ? b : (b ? b + ' · ' + n : n);
+    return { kind: 'vonat', t: mid + dep * 1000, label: label, dir: String(t.to || t.hs || t.dir || '').trim(), from: String(t.from || '').trim(), tid: t.tid != null ? String(t.tid) : '', ymd: String(ymd), src: 'mav' };
+  });
+}
+
+async function kt3dFutarRailDepartures(lat, lon) {
+  const j = await futarGet('stops-for-location.json', { lat: String(lat), lon: String(lon), radius: '300' });
+  const rails = ((j.data || {}).list || []).filter(s => s && s.type === 'RAIL' && s.locationType !== 1)
+    .sort((a, b) => distM(lat, lon, +a.lat, +a.lon) - distM(lat, lon, +b.lat, +b.lon));
+  if (!rails.length) return [];
+  const sid = rails[0].id;
+  const rows = await k77StopDay(sid, false);
+  const mid = kt3dMidMs(k77Ymd());
+  return rows.filter(r => r.type === 'RAIL').map(r => ({
+    kind: 'vonat', t: (r.sch < 86400 * 2 ? mid + r.sch * 1000 : r.sch * 1000), label: r.ln, dir: r.hs || '', from: '',
+    tid: r.tripId, ymd: k77Ymd(), src: 'futar'
+  }));
+}
+
+async function kt3dMavBuses(lat, lon) {
+  const R = 150;
+  const j = await futarGet('arrivals-and-departures-for-location.json', {
+    lat: String(lat), lon: String(lon), radius: String(R), minutesBefore: '1', minutesAfter: '180', includeReferences: 'routes,stops,trips'
+  });
+  const data = (j && j.data) || {}, refs = data.references || {};
+  const list = data.list || (data.entry ? [{ stopId: data.entry.stopId, arrivalsAndDepartures: data.entry.arrivalsAndDepartures || data.entry.stopTimes }] : []);
+  const now = Date.now(), lo = now - 60e3, hi = now + 180 * 60e3;
+  const rows = [];
+  const eat = (stopId, ad) => {
+    if (!ad) return;
+    const tr = (refs.trips || {})[ad.tripId] || {};
+    const rid = ad.routeId || tr.routeId || '';
+    const ro = (refs.routes || {})[rid] || {};
+    const type = String(ro.type || '');
+    if (type && type !== 'BUS' && type !== 'COACH' && type !== 'TROLLEYBUS') return;
+    const st = (refs.stops || {})[stopId || ad.stopId] || {};
+    if (isFinite(+st.lat) && distM(lat, lon, +st.lat, +st.lon) > R + 0.5) return;
+    const sec = ad.predictedDepartureTime || ad.departureTime;
+    if (!sec) return;
+    const ms = sec * 1000;
+    if (ms < lo || ms > hi) return;
+    rows.push({ kind: type === 'TROLLEYBUS' ? 'troli' : 'busz', t: ms, label: String(ro.shortName || rid || '').replace(/^volan_/i, ''), dir: String(ad.stopHeadsign || tr.tripHeadsign || '').trim(), routeType: type, ylw: /^volan/i.test(String(ro.agencyId || '')) || /^volan_/i.test(String(rid)), routeId: rid });
+  };
+  for (const it of list) {
+    if (!it) continue;
+    if (it.arrivalsAndDepartures) it.arrivalsAndDepartures.forEach(ad => eat(it.stopId || it.id, ad));
+    else if (Array.isArray(it.stopTimes)) it.stopTimes.forEach(ad => { if (ad && !ad.canceled) eat(ad.stopId || it.stopId, ad.routeId ? ad : Object.assign({}, ad, { routeId: it.routeId })); });
+    else eat(it.stopId, it);
+  }
+  return rows;
+}
+
+async function openMavStationWindow(info) {
+  const nm = k88mNm(info.raw || info.name || '');
+  const winId = 'mav:' + foldHu(info.raw || nm) + ':' + info.lat.toFixed(4) + ',' + info.lon.toFixed(4);
+  if (ktWin.has(winId)) { ktWin.focus(ktWin.get(winId).el); return; }
+  const st = { closed: false, rows: null, errs: [], loading: true, timer: null, tick: null, source: '', scrolled: false };
+  const rec = ktWin.open(winId, { className: 'kt-fw-mav', ariaLabel: nm + ' – vasútállomás ablak', onClose: () => {
+    st.closed = true; if (st.timer) clearInterval(st.timer); if (st.tick) clearInterval(st.tick);
+  } });
+  rec.el.innerHTML =
+    '<div class="kt-fw-head">' +
+      '<span class="kt-mav-loco" aria-hidden="true">' + KV7LOCO_3D + '</span>' +
+      '<span class="kt-fw-title" title="' + esc(nm) + '">' + esc(nm) + '</span>' +
+      '<span class="kt-fw-kind">Vasútállomás</span>' +
+      '<button class="kt-fw-icbtn js-ref" type="button" title="Frissítés" aria-label="Frissítés">↻</button>' +
+      '<button class="kt-fw-icbtn js-cls" type="button" title="Bezárás" aria-label="Vasútállomás ablak bezárása">×</button>' +
+    '</div>' +
+    '<div class="kt-fw-body js-body"><div class="kt-dep-msg">Betöltés…</div></div>' +
+    '<div class="kt-fw-foot"><span class="js-src"></span><span class="js-upd"></span></div>';
+  ktWin.bindHead(winId, rec.el.querySelector('.kt-fw-head'));
+  rec.el.querySelector('.js-cls').addEventListener('click', () => ktWin.close(winId));
+  rec.el.querySelector('.js-ref').addEventListener('click', () => load(true));
+  const body = rec.el.querySelector('.js-body');
+
+  function render() {
+    if (st.closed) return;
+    if (st.loading && !st.rows) { body.innerHTML = '<div class="kt-dep-msg">Betöltés…</div>'; return; }
+    const rows = st.rows || [];
+    let h = '';
+    if (!rows.length) h += '<div class="kt-dep-msg">Nincs adat.</div>';
+    else {
+      const now = Date.now();
+      h += '<div class="kt-mav-list">' + rows.map((r, i) => {
+        const sec = Math.round(r.t / 1000);
+        const past = r.t < now - 30000;
+        if (r.kind === 'vonat') {
+          const dir = r.from && r.dir && r.from !== r.dir ? r.from + ' – ' + r.dir : (r.dir || r.from);
+          return '<div class="kt-mav-row vonat' + (past ? ' past' : '') + '" data-idx="' + i + '" role="button" tabindex="0" title="Vonat ablak megnyitása">' +
+            '<span class="kt-mav-lab">' + esc(r.label || '?') + '</span>' +
+            '<span class="kt-mav-dir" title="' + esc(dir) + '">' + esc(dir) + '</span>' +
+            '<b class="kt-mav-tm">' + fmtClockSec(sec) + '</b>' +
+            '<b class="kt-mav-cd" data-t="' + sec + '">' + (past ? '' : fmtCountdownSec(sec)) + '</b></div>';
+        }
+        return '<div class="kt-mav-row busz' + (past ? ' past' : '') + '">' +
+          renderLineBadgeHtml(r.label, r.routeType, r.ylw, 'kt-mav-lab kt-dep-ln') +
+          '<span class="kt-mav-dir" title="' + esc(r.dir) + '">' + esc(r.dir || '') + '</span>' +
+          '<b class="kt-mav-tm">' + fmtClockSec(sec) + '</b>' +
+          '<b class="kt-mav-cd" data-t="' + sec + '">' + (past ? '' : fmtCountdownSec(sec)) + '</b></div>';
+      }).join('') + '</div>';
+    }
+    st.errs.forEach(e => { h += '<div class="kt-dep-msg err">' + esc(e) + '</div>'; });
+    const sc = body.scrollTop;
+    body.innerHTML = h;
+    body.scrollTop = sc;
+    body.querySelectorAll('.kt-mav-row.vonat').forEach(el => {
+      const open = () => { const r = rows[+el.dataset.idx]; if (r) openTrainWindow({ tid: r.tid, ymd: r.ymd, lbl: r.label, to: r.dir, from: r.from, lat: info.lat, lon: info.lon, src: r.src }); };
+      el.addEventListener('click', open);
+      el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
+    });
+  }
+
+  async function load(force) {
+    if (st.closed) return;
+    st.loading = true;
+    render();
+    const errs = [];
+    let trains = [], buses = [];
+    try { trains = await kt3dMavDepartures(nm, info.lat, info.lon); st.source = 'KT szerver · MÁV menetrend'; }
+    catch (e) {
+      try {
+        trains = await kt3dFutarRailDepartures(info.lat, info.lon);
+        st.source = 'BKK FUTÁR · vasúti menetrend (vonatszám nélkül)';
+        if (!trains.length) errs.push(kt3dMavErrText(e));
+      } catch (e2) { errs.push(kt3dMavErrText(e)); }
+    }
+    try { buses = await kt3dMavBuses(info.lat, info.lon); }
+    catch (e) { errs.push('Busz: a FUTÁR lekérés nem sikerült.'); }
+    if (st.closed) return;
+    st.rows = trains.concat(buses).sort((a, b) => a.t - b.t || a.kind.localeCompare(b.kind) || String(a.label).localeCompare(String(b.label), 'hu'));
+    st.errs = errs;
+    st.loading = false;
+    rec.el.querySelector('.js-src').textContent = st.source;
+    rec.el.querySelector('.js-upd').textContent = 'Frissítve: ' + fmtClockSec(Date.now() / 1000);
+    render();
+    if (!st.scrolled && st.rows.length) {
+      st.scrolled = true;
+      const now = Date.now() / 1000;
+      const nx = Array.from(body.querySelectorAll('.kt-mav-row')).find(el => +el.querySelector('.kt-mav-cd').dataset.t >= now);
+      if (nx) setTimeout(() => { try { body.scrollTop += nx.getBoundingClientRect().top - body.getBoundingClientRect().top; } catch (_) {} }, 20);
+    }
+  }
+  st.tick = setInterval(() => {
+    if (st.closed) return;
+    const n = Date.now() / 1000;
+    body.querySelectorAll('.kt-mav-cd[data-t]').forEach(e => {
+      const t = +e.dataset.t, past = t < n - 30;
+      const v = past ? '' : fmtCountdownSec(t);
+      if (e.textContent !== v) e.textContent = v;
+      const row = e.closest('.kt-mav-row');
+      if (row) row.classList.toggle('past', past);
+    });
+  }, 1000);
+  await load(true);
+  st.timer = setInterval(() => { if (!st.closed) load(false); }, 60000);
+}
+
+// ---------- 2b. Vonat ablak ----------
+async function kt3dTrainTrip(st) {
+  if (st.src !== 'futar') {
+    try {
+      const j = await kt3dSrvJson('/api/mav/trip?tid=' + encodeURIComponent(st.tid) + '&date=' + encodeURIComponent(st.ymd || k77Ymd()), 15000);
+      if (Array.isArray(j.stops)) return { stops: j.stops, trip: j.trip || {}, active: j.active, src: 'mav' };
+    } catch (e) {
+      if (st.src === 'mav') throw e;
+    }
+  }
+  const j = await futarGet('trip-details.json', { tripId: st.tid, includeReferences: 'stops,routes,trips' });
+  const e = (j.data || {}).entry || {}, RS = ((j.data || {}).references || {}).stops || {};
+  const mid = kt3dMidMs(k77Ymd());
+  const stops = (e.stopTimes || []).map(s => {
+    const q = RS[s.stopId] || {};
+    const arr = s.arrivalTime || s.departureTime, dep = s.departureTime || s.arrivalTime;
+    return [s.stopId, q.name || '', +q.lon, +q.lat, arr ? Math.round((arr * 1000 - mid) / 1000) : null, dep ? Math.round((dep * 1000 - mid) / 1000) : null];
+  });
+  if (!stops.length) throw new Error('a menet nem tölthető be');
+  return { stops: stops, trip: {}, src: 'futar' };
+}
+
+async function openTrainWindow(st) {
+  const winId = 'train:' + st.src + ':' + st.tid + ':' + (st.ymd || '');
+  if (ktWin.has(winId)) { ktWin.focus(ktWin.get(winId).el); return; }
+  const rec = ktWin.open(winId, { className: 'kt-fw-train', ariaLabel: 'Vonat ablak ' + (st.lbl || '') });
+  rec.el.innerHTML =
+    '<div class="kt-fw-head">' +
+      '<span class="kt-mav-loco" aria-hidden="true">' + KV7LOCO_3D + '</span>' +
+      '<span class="kt-train-lbl js-lbl">' + esc(st.lbl || st.tid) + '</span>' +
+      '<span class="kt-fw-title js-rel"></span>' +
+      '<span class="kt-fw-kind">Vonat</span>' +
+      '<button class="kt-fw-icbtn js-cls" type="button" title="Bezárás" aria-label="Vonat ablak bezárása">×</button>' +
+    '</div>' +
+    '<div class="kt-fw-body js-body"><div class="kt-dep-msg">menet betöltése…</div></div>' +
+    '<div class="kt-fw-foot"><span class="js-src"></span><span></span></div>';
+  ktWin.bindHead(winId, rec.el.querySelector('.kt-fw-head'));
+  rec.el.querySelector('.js-cls').addEventListener('click', () => ktWin.close(winId));
+  const body = rec.el.querySelector('.js-body');
+  let J = null, err = '';
+  try { J = await kt3dTrainTrip(st); } catch (e) { err = 'Vonat: ' + ((e && e.message) || 'a menet nem tölthető be'); }
+  if (!ktWin.has(winId)) return;
+  const S = (J && J.stops) || [], T = (J && J.trip) || {};
+  const from = S.length ? S[0][1] : (st.from || T.from || ''), to = S.length ? S[S.length - 1][1] : (st.to || T.to || '');
+  rec.el.querySelector('.js-rel').textContent = (from || '?') + ' – ' + (to || '?');
+  rec.el.querySelector('.js-rel').title = (from || '?') + ' – ' + (to || '?');
+  if (J && J.trip && J.trip.label && !st.lbl) rec.el.querySelector('.js-lbl').textContent = J.trip.label;
+  rec.el.querySelector('.js-src').textContent = J ? (J.src === 'mav' ? 'KT szerver · MÁV menetrend' : 'BKK FUTÁR · vasúti menet') : '';
+  if (err) { body.innerHTML = '<div class="kt-dep-msg err">' + esc(err) + '</div>'; return; }
+  const today = k77Ymd();
+  const nowSec = (st.ymd && st.ymd !== today) ? null : Math.round((Date.now() - kt3dMidMs(today)) / 1000);
+  let cur = -1;
+  if (nowSec != null && S.length > 1) {
+    const t0 = +(S[0][5] || S[0][4]), t1 = +(S[S.length - 1][4] || S[S.length - 1][5]);
+    if (isFinite(t0) && isFinite(t1) && nowSec >= t0 && nowSec <= t1) {
+      cur = 0;
+      for (let i = 0; i < S.length; i++) { const d = +(S[i][5] || S[i][4]); if (isFinite(d) && d <= nowSec) cur = i; }
+    }
+  }
+  let h = '';
+  if (J.active === false) h += '<div class="kt-dep-msg">ma nem közlekedik</div>';
+  if (nowSec != null && cur < 0 && S.length) h += '<div class="kt-dep-msg">nincs aktuális menet · menetrend: ' + kt3dHmSec(+(S[0][5] || S[0][4])) + ' → ' + kt3dHmSec(+(S[S.length - 1][4] || S[S.length - 1][5])) + '</div>';
+  h += '<div class="kt-train-stops">' + S.map((s, i) => {
+    const a = kt3dHmSec(s[4]), d = kt3dHmSec(s[5]);
+    const tm = (!a || a === d) ? (d || a) : a + '/' + d;
+    const past = cur >= 0 && i < cur;
+    const cls = (cur >= 0 && i === cur) ? ' cur' : ((cur >= 0 && i === cur + 1) ? ' next' : '');
+    return '<div class="kt-train-stop' + (past ? ' past' : '') + cls + '" data-lon="' + s[2] + '" data-lat="' + s[3] + '"><span class="kt-train-dot">' + (i === 0 || i === S.length - 1 ? '●' : '·') + '</span><span class="kt-train-nm">' + esc(s[1]) + '</span><b class="kt-train-tm">' + esc(tm) + '</b></div>';
+  }).join('') + '</div>';
+  body.innerHTML = h;
+  body.querySelectorAll('.kt-train-stop').forEach(el => el.addEventListener('click', () => {
+    const lon = +el.dataset.lon, lat = +el.dataset.lat;
+    if (isFinite(lat) && isFinite(lon)) map.easeTo({ center: [lon, lat], zoom: Math.max(map.getZoom(), 14), duration: 500 });
+  }));
+  const tgt = body.querySelector('.kt-train-stop.next') || body.querySelector('.kt-train-stop.cur');
+  if (tgt) setTimeout(() => { try { body.scrollTop += tgt.getBoundingClientRect().top - body.getBoundingClientRect().top - 40; } catch (_) {} }, 20);
+}
+
+
+// ---------- 1. „Csomóponti végállomás” ablak ----------
+// KT v3.34 K233HUB: egyetlen csomópont-jel a vasútállomás közepén; bökése a Csomóponti végállomás ablakot nyitja.
+const KT3D_HUBS = [{ bkk: 'BKK_F02210', lbl: 'Kelenföld vasútállomás M, Budapest Kelenföld', name: 'Kelenföld vasútállomás M', lat: 47.46517, lon: 19.02262 }];
+function kt3dHubAt(lat, lon) {
+  return KT3D_HUBS.find(h => distM(h.lat, h.lon, +lat, +lon) <= 12) || null;
+}
+function kt3dHubNameKey(s) {
+  return foldHu(s || '').replace(/^budapest /, '').replace(/ (m|h|mav|autobusz allomas)$/, '').trim();
+}
+
+async function kt3dHubBays(hub) {
+  const ymd = k77Ymd();
+  const B = [];
+  const add = b => {
+    const m = B.find(x => distM(x.lat, x.lon, b.lat, b.lon) <= 5);
+    if (!m) { B.push(b); return; }
+    b.lines.forEach(l => { if (!m.lines.some(x => x.ln === l.ln && x.ylw === l.ylw)) m.lines.push(l); });
+    m.ids.push(b.id);
+    if (!m.code && b.code) m.code = b.code;
+  };
+  const j = await futarGet('stops-for-location.json', { lat: hub.lat.toFixed(5), lon: hub.lon.toFixed(5), radius: '300' });
+  const L = ((j.data || {}).list || []);
+  const hubKey = kt3dHubNameKey(hub.name);
+  const S = new Map();
+  L.forEach(x => {
+    if (!x || !x.id || x.lat == null || x.locationType === 1) return;
+    if (/TRAM|SUBWAY|RAIL|FERRY/.test(String(x.type || ''))) return;
+    if (String(x.id) === hub.bkk || kt3dHubNameKey(x.name) === hubKey) S.set(String(x.id), x);
+  });
+  await Promise.all(Array.from(S.values()).map(async x => {
+    const M = new Map();
+    try {
+      const rows = await k77StopDay(String(x.id), false);
+      rows.forEach(r => {
+        if (/TRAM|SUBWAY|RAIL|FERRY/.test(String(r.type || ''))) return;
+        const kk = r.ln + '|' + (r.ylw ? 1 : 0);
+        if (!M.has(kk)) M.set(kk, { ln: r.ln, ylw: !!r.ylw, type: r.type || '', routeId: r.routeId || '' });
+      });
+    } catch (_) {}
+    if (!M.size) return;
+    add({ id: String(x.id), ids: [String(x.id)], n: x.name || hub.name, code: x.platformCode || '', lat: +x.lat, lon: +x.lon, src: 'b',
+      lines: Array.from(M.values()).sort((a, b) => natSortHu(a.ln, b.ln)) });
+  }));
+  let volanNote = '';
+  if (srvCfg()) {
+    try {
+      const dy = 300 / 111320, dx = dy / Math.cos(hub.lat * Math.PI / 180);
+      const bb = [hub.lon - dx, hub.lat - dy, hub.lon + dx, hub.lat + dy].map(x => x.toFixed(6)).join(',');
+      const m = await fetchJsonTimeout(srvUrl() + '/api/volan/map?what=terms&limit=200&bbox=' + bb, { 'X-KT-Token': srvTok() }, 10000);
+      const ids = new Map();
+      if (m && Array.isArray(m.terms)) m.terms.forEach(x => {
+        if (!x) return;
+        const kq = kt3dHubNameKey(x[1]);
+        if (hubKey && kq && (kq === hubKey || (hubKey.length >= 6 && kq.length >= 6 && (kq.indexOf(hubKey) >= 0 || hubKey.indexOf(kq) >= 0)))) ids.set(String(x[0]), { id: String(x[0]), n: x[1], lat: +x[2], lon: +x[3] });
+      });
+      await Promise.all(Array.from(ids.values()).map(async x => {
+        const q = await fetchJsonTimeout(srvUrl() + '/api/volan/departures?stop=' + encodeURIComponent(x.id) + '&date=' + ymd, { 'X-KT-Token': srvTok() }, 12000);
+        if (!q || !Array.isArray(q.list)) return;
+        const M = new Map();
+        q.list.forEach(d => { const l = String(d[1] || ''); if (l && !M.has(l)) M.set(l, { ln: l, ylw: true, type: 'BUS', routeId: '' }); });
+        if (!M.size || isNaN(x.lat) || isNaN(x.lon)) return;
+        add({ id: 'VG:' + x.id, ids: ['VG:' + x.id], n: x.n || hub.name, code: '', lat: x.lat, lon: x.lon, src: 'v', lines: Array.from(M.values()).sort((a, b) => natSortHu(a.ln, b.ln)) });
+      }));
+    } catch (e) { volanNote = 'Volán kocsiállások: a lekérés nem sikerült.'; }
+  } else {
+    volanNote = 'Volán kocsiállások: KT szerver token szükséges (⚙).';
+  }
+  B.forEach(b => b.lines.sort((a, c) => natSortHu(a.ln, c.ln) || (a.ylw ? 1 : 0) - (c.ylw ? 1 : 0)));
+  B.sort((a, b) => distM(a.lat, a.lon, hub.lat, hub.lon) - distM(b.lat, b.lon, hub.lat, hub.lon));
+  return { bays: B, volanNote: volanNote };
+}
+
+async function openHubWindow(hub) {
+  const winId = 'hub:' + hub.bkk;
+  if (ktWin.has(winId)) { ktWin.focus(ktWin.get(winId).el); return; }
+  const st = { closed: false, bays: null, sel: -1, mode: 'live', lineFilter: '', dep: {}, timer: null, mav: [] };
+  const rec = ktWin.open(winId, { className: 'kt-fw-hub', ariaLabel: hub.lbl + ' – Csomóponti végállomás ablak', onClose: () => {
+    st.closed = true; if (st.timer) clearInterval(st.timer);
+  } });
+  rec.el.innerHTML =
+    '<div class="kt-fw-head">' +
+      '<span class="kt-hub-flag" aria-hidden="true">🏁</span>' +
+      '<span class="kt-fw-title" title="' + esc(hub.lbl) + '">' + esc(hub.lbl) + '</span>' +
+      '<span class="kt-fw-kind">Csomóponti végállomás</span>' +
+      '<button class="kt-fw-icbtn js-ref" type="button" title="Frissítés" aria-label="Frissítés">↻</button>' +
+      '<button class="kt-fw-icbtn js-cls" type="button" title="Bezárás" aria-label="Csomóponti végállomás ablak bezárása">×</button>' +
+    '</div>' +
+    '<div class="kt-fw-body js-body"><div class="kt-dep-msg">Kocsiállások betöltése…</div></div>' +
+    '<div class="kt-fw-foot"><span class="js-src">BKK FUTÁR</span><span class="js-upd"></span></div>';
+  ktWin.bindHead(winId, rec.el.querySelector('.kt-fw-head'));
+  rec.el.querySelector('.js-cls').addEventListener('click', () => ktWin.close(winId));
+  rec.el.querySelector('.js-ref').addEventListener('click', () => { st.dep = {}; loadBays(true); });
+  const body = rec.el.querySelector('.js-body');
+
+  function lineChip(l, cls) {
+    const c = ktLineBadgeColors(l.ln, l.type, l.ylw, l.routeId);
+    return '<span class="' + (cls || 'kt-dep-ln') + '" style="background:' + c.bg + ';color:' + c.fg + '">' + esc(l.ln) + '</span>';
+  }
+
+  function render() {
+    if (st.closed) return;
+    if (!st.bays) { body.innerHTML = '<div class="kt-dep-msg">Kocsiállások betöltése…</div>'; return; }
+    const B = st.bays.bays;
+    const U = [];
+    B.forEach(b => b.lines.forEach(l => { if (!U.some(x => x.ln === l.ln && x.ylw === l.ylw)) U.push(l); }));
+    U.sort((a, c) => natSortHu(a.ln, c.ln) || (a.ylw ? 1 : 0) - (c.ylw ? 1 : 0));
+    let h = '<div class="kt-hub-sec">';
+    h += '<div class="kt-hub-sub">a végállomásról induló összes viszonylat (' + (U.length + st.mav.length) + ')</div>';
+    h += '<div class="kt-hub-all">' + U.map(l => lineChip(l)).join('') +
+      st.mav.map(l => '<span class="kt-dep-ln kt-hub-mav" role="button" tabindex="0" data-mav="' + esc(l.nm) + '" title="' + esc(l.ln) + ': vonat – ' + esc(l.nm) + ' állomás ablaka">' + esc(l.ln) + '</span>').join('') + '</div>';
+    h += '<div class="kt-hub-sub">kocsiállások (' + B.length + ') · induló viszonylatok</div>';
+    if (!B.length) h += '<div class="kt-dep-msg">Nincs induló kocsiállás.</div>';
+    h += B.map((b, i) => {
+      const d = Math.round(distM(b.lat, b.lon, hub.lat, hub.lon));
+      return '<div class="kt-hub-bay' + (st.sel === i ? ' on' : '') + '" data-i="' + i + '" role="button" tabindex="0" title="Kocsiállás: ' + esc(b.n) + (b.code ? ' (' + esc(b.code) + ')' : '') + ' – indulások innen">' +
+        '<span class="kt-hub-code">' + esc(b.code || (b.src === 'v' ? 'Volán' : '–')) + '</span>' +
+        '<span class="kt-hub-lines">' + (b.lines.length ? b.lines.map(l => lineChip(l)).join('') : '<span class="kt-hub-none">—</span>') + '</span>' +
+        '<span class="kt-hub-dist">' + d + ' m</span></div>';
+    }).join('');
+    if (st.bays.volanNote) h += '<div class="kt-hub-note">' + esc(st.bays.volanNote) + '</div>';
+    h += '</div>';
+    if (st.sel >= 0 && B[st.sel]) {
+      const b = B[st.sel];
+      h += '<div class="kt-hub-deps"><div class="kt-fw-bar kt-hub-depbar"><span class="kt-hub-deptitle">Indulások: ' + esc(b.code ? 'k. ' + b.code : b.n) + '</span>' +
+        '<div class="kt-seg" role="tablist"><button type="button" class="js-m-live' + (st.mode === 'live' ? ' on' : '') + '">Közelgő (3 óra)</button>' +
+        '<button type="button" class="js-m-day' + (st.mode === 'day' ? ' on' : '') + '">Egész nap</button></div></div>' +
+        '<div class="js-hubdeps">' + depHtml(b) + '</div></div>';
+    }
+    const sc = body.scrollTop;
+    body.innerHTML = h;
+    body.scrollTop = sc;
+    body.querySelectorAll('.kt-hub-bay').forEach(el => {
+      const go = () => { const i = +el.dataset.i; st.sel = (st.sel === i) ? -1 : i; st.lineFilter = ''; render(); if (st.sel >= 0) loadDeps(false); };
+      el.addEventListener('click', go);
+    });
+    body.querySelectorAll('.kt-hub-mav').forEach(el => el.addEventListener('click', () => {
+      const m = st.mav.find(x => x.nm === el.dataset.mav);
+      if (m) openMavStationWindow({ raw: m.raw, name: m.nm, lat: m.lat, lon: m.lon });
+    }));
+    const lv = body.querySelector('.js-m-live'), dy = body.querySelector('.js-m-day');
+    if (lv) lv.addEventListener('click', () => { st.mode = 'live'; render(); loadDeps(false); });
+    if (dy) dy.addEventListener('click', () => { st.mode = 'day'; render(); loadDeps(false); });
+  }
+
+  function depHtml(b) {
+    const key = b.id + '|' + st.mode;
+    const d = st.dep[key];
+    if (!d || (d.loading && !d.rows)) return '<div class="kt-dep-msg">Indulások betöltése…</div>';
+    if (d.err && !d.rows) return '<div class="kt-dep-msg err">' + esc(d.err) + '</div>';
+    const rows = d.rows || [];
+    if (!rows.length) return '<div class="kt-dep-msg">' + (st.mode === 'live' ? 'Nincs indulás a következő 3 órában.' : 'Nincs menetrendi indulás a mai napra.') + '</div>';
+    const now = Date.now() / 1000;
+    return rows.map((r, i) => {
+      const past = r.eff < now - 30;
+      const hasLiveVeh = !!(r.veh || r.plate);
+      let dl = '<span class="kt-dep-dl sched">menetrend</span>';
+      if (r.live && r.dl !== null && !isNaN(r.dl)) {
+        const dm = Math.round(r.dl / 60);
+        dl = dm > 0 ? '<span class="kt-dep-dl late">+' + dm + ' p</span>' : (dm < 0 ? '<span class="kt-dep-dl early">' + dm + ' p</span>' : '<span class="kt-dep-dl ontime">● 0 p</span>');
+      } else if (r.live) dl = '<span class="kt-dep-dl ontime">● élő</span>';
+      const cd = (st.mode === 'live' || (!past && r.eff - now < 10800)) ? '<span class="kt-dep-cd">' + fmtCountdownSec(r.eff) + '</span>' : '';
+      const plate = r.plate ? '<span class="kt-dep-plate" title="Busz ablak megnyitása">' + esc(r.plate) + '</span>' : '';
+      return '<div class="kt-dep-row' + (past ? ' past' : '') + (hasLiveVeh ? ' clickable' : '') + '" data-idx="' + i + '">' +
+        renderLineBadgeHtmlWithRoute(r) +
+        '<span class="kt-dep-hs" title="' + esc(r.hs) + '">' + esc(r.hs || '–') + '</span>' + plate +
+        '<span class="kt-dep-tm">' + fmtClockSec(r.eff) + '</span>' + dl + cd + '</div>';
+    }).join('');
+  }
+
+  async function loadDeps(force) {
+    const b = st.bays && st.bays.bays[st.sel];
+    if (!b || st.closed) return;
+    const key = b.id + '|' + st.mode;
+    const d = st.dep[key] = Object.assign(st.dep[key] || {}, { loading: true, err: '' });
+    render();
+    try {
+      if (b.src === 'v') {
+        const q = await k69Load(b.id.slice(3), force);
+        d.rows = (q.list || []).map(x => {
+          const sch = +x[0];
+          return { ln: String(x[1] || ''), type: 'BUS', ylw: true, hs: String(x[2] || ''), sch: sch, eff: sch, dl: null, live: false, tripId: String(x[3] || ''), routeId: '', plate: '', veh: null };
+        }).filter(r => st.mode === 'day' || (r.eff >= Date.now() / 1000 - 60 && r.eff <= Date.now() / 1000 + 3 * 3600)).sort((a, c) => a.eff - c.eff);
+      } else if (st.mode === 'live') {
+        const j = await futarGet('arrivals-and-departures-for-stop.json', { stopId: b.id, minutesBefore: '0', minutesAfter: '180', limit: '40', includeVehicleFromTrip: 'true', includeReferences: 'trips,routes,stops' });
+        const R = (j.data && j.data.references) || {}, T = R.trips || {}, RO = R.routes || {};
+        d.rows = (((j.data || {}).entry || {}).stopTimes || []).filter(s => !s.canceled && (s.departureTime || s.predictedDepartureTime)).map(s => {
+          const t = T[s.tripId] || {}, ro = RO[t.routeId] || {};
+          const sch = s.departureTime || s.predictedDepartureTime, pr = s.predictedDepartureTime || null;
+          const v = (s.vehicle && s.vehicle.tripId === s.tripId) ? s.vehicle : null;
+          return { ln: ro.shortName || String(t.routeId || '?').replace(/^BKK_/, ''), type: ro.type || '', ylw: /^volan/i.test(String(ro.agencyId || '')) || /^volan_/i.test(String(t.routeId || '')),
+            hs: s.stopHeadsign || t.tripHeadsign || '', sch: sch, eff: pr || sch, dl: (pr && sch) ? (pr - sch) : null, live: !!pr || !!v, tripId: s.tripId || '', routeId: t.routeId || '', plate: v ? normPlate(v.licensePlate || '') : '', veh: v };
+        }).sort((a, c) => a.eff - c.eff);
+      } else {
+        d.rows = await k77StopDay(b.id, force);
+      }
+    } catch (e) {
+      d.err = (e && e.message) || 'Hiba a lekéréskor';
+    } finally {
+      d.loading = false;
+      if (!st.closed) {
+        render();
+        const box = body.querySelector('.js-hubdeps');
+        if (box && d.rows) box.querySelectorAll('.kt-dep-row.clickable').forEach(el => el.addEventListener('click', () => { const r = d.rows[+el.dataset.idx]; if (r) openBuszFromDeparture(r); }));
+      }
+    }
+  }
+
+  async function loadMav() {
+    const near = MAV_RAW.filter(x => x && isFinite(+x[1]) && distM(+x[1], +x[2], hub.lat, hub.lon) <= 500)
+      .sort((a, b) => distM(+a[1], +a[2], hub.lat, hub.lon) - distM(+b[1], +b[2], hub.lat, hub.lon));
+    const out = [], seen = new Set();
+    for (const x of near) {
+      const nm = k88mNm(x[0]);
+      let labels = [];
+      try {
+        const rows = srvCfg() ? await kt3dMavDepartures(nm, +x[1], +x[2]) : await kt3dFutarRailDepartures(+x[1], +x[2]);
+        labels = Array.from(new Set(rows.map(r => String(r.label || '').split(' · ')[0].trim()).filter(Boolean))).sort(natSortHu);
+      } catch (_) {}
+      labels.forEach(l => { if (!seen.has(l)) { seen.add(l); out.push({ ln: l, nm: nm, raw: x[0], lat: +x[1], lon: +x[2] }); } });
+    }
+    if (st.closed) return;
+    st.mav = out;
+    render();
+  }
+
+  async function loadBays() {
+    try {
+      const r = await kt3dHubBays(hub);
+      if (st.closed) return;
+      st.bays = r;
+      if (st.sel >= r.bays.length) st.sel = -1;
+      render();
+      rec.el.querySelector('.js-upd').textContent = 'Frissítve: ' + fmtClockSec(Date.now() / 1000);
+    } catch (e) {
+      if (st.closed) return;
+      body.innerHTML = '<div class="kt-dep-msg err">' + esc((e && e.message) || 'A kocsiállások nem tölthetők be') + '</div>';
+    }
+  }
+  await loadBays();
+  loadMav();
+  st.timer = setInterval(() => { if (!st.closed && st.sel >= 0 && st.mode === 'live') loadDeps(false); }, 30000);
+}
+
+
+// ---------- 4. Kereső bővítés: vonatok, HÉV, címek ----------
+const ktSearchX = (function() {
+  const input = document.getElementById('ktSearchInput');
+  const results = document.getElementById('ktSearchResults');
+  if (!input || !results) return null;
+  let tok = 0, tm = 0, ctrl = null;
+  let trainState = { q: '', rows: null, err: '', loading: false };
+  let addrState = { q: '', rows: null, loading: false };
+
+  function looksLikeTrain(q) {
+    const c = foldHu(q).replace(/\s+/g, '');
+    return /^\d{1,6}$/.test(c) || /^(ic|ec|en|se|ex|s|z|g|ir|sz|gy|o|er|rj|rjx|railjet|esz|d)\d{1,6}$/.test(c) || /^h[5-9]$/.test(c);
+  }
+
+  function groupEl(title) {
+    const h = document.createElement('div');
+    h.className = 'kt-search-group';
+    h.textContent = title;
+    return h;
+  }
+  function itemEl(main, sub, type) {
+    const el = document.createElement('button');
+    el.type = 'button';
+    el.className = 'kt-search-item';
+    el.dataset.type = type;
+    const a = document.createElement('span'), b = document.createElement('span');
+    a.className = 'kt-search-main'; b.className = 'kt-search-sub';
+    a.textContent = main; b.textContent = sub || '';
+    el.appendChild(a); el.appendChild(b);
+    return el;
+  }
+  function noteEl(text) {
+    const d = document.createElement('div');
+    d.className = 'kt-search-empty';
+    d.textContent = text;
+    return d;
+  }
+  function dropEmpty() {
+    results.querySelectorAll('.kt-search-empty').forEach(e => { if (e.textContent === 'Nincs találat') e.remove(); });
+  }
+
+  function hevStops(line) {
+    const stops = (BKK_RAW.hev || []), ids = (BKK_STOP_ROUTES.hev || []);
+    const out = [];
+    stops.forEach((x, i) => {
+      const rs = ids[i] || [];
+      if (rs.some(j => String((BKK_STOP_ROUTES.r || [])[j] && BKK_STOP_ROUTES.r[j][0] || '').toUpperCase() === line)) out.push(x);
+    });
+    return out;
+  }
+
+  function renderExtras() {
+    results.querySelectorAll('[data-ktx]').forEach(e => e.remove());
+    const raw = input.value.trim();
+    if (raw.length < 2) return;
+    const frag = document.createDocumentFragment();
+    const wrap = (el) => { el.dataset.ktx = '1'; return el; };
+    const line = foldHu(raw).replace(/\s+/g, '').toUpperCase();
+    if (/^H[5-9]$/.test(line)) {
+      const hs = hevStops(line);
+      frag.appendChild(wrap(groupEl('HÉV ' + line + ' megállói (' + hs.length + ')')));
+      hs.forEach(x => {
+        const el = itemEl(x[0], 'BKK HÉV ' + line, 'hev');
+        el.addEventListener('click', () => {
+          closePanel();
+          map.flyTo({ center: [x[2], x[1]], zoom: 17, essential: true });
+          openBkkStopWindow({ name: x[0], lat: x[1], lon: x[2], mode: 'hev', isTerm: !!x[3] });
+        });
+        frag.appendChild(wrap(el));
+      });
+    }
+    if (looksLikeTrain(raw)) {
+      frag.appendChild(wrap(groupEl('Vonatok')));
+      if (!srvCfg()) frag.appendChild(wrap(noteEl('A vonatkereső a KT szerver vasúti menetrendjét használja – nincs beállított / bekapcsolt szerver (⚙).')));
+      else if (trainState.q !== raw || trainState.loading) frag.appendChild(wrap(noteEl('Vonatok keresése…')));
+      else if (trainState.err) frag.appendChild(wrap(noteEl(trainState.err)));
+      else if (!trainState.rows || !trainState.rows.length) frag.appendChild(wrap(noteEl('Ma nincs ilyen közlekedő vonat: ' + raw)));
+      else trainState.rows.slice(0, 12).forEach(t => {
+        const el = itemEl(String(t.label || t.tid) + (t.bus ? ' · pótlóbusz-menet' : ''), String(t.from || '') + ' ' + kt3dHmSec(+t.dep) + ' → ' + String(t.to || '') + ' ' + kt3dHmSec(+t.arr), 'train');
+        el.addEventListener('click', () => {
+          closePanel();
+          openTrainWindow({ tid: String(t.tid), ymd: k77Ymd(), lbl: String(t.label || ''), to: t.to || '', from: t.from || '', src: 'mav' });
+        });
+        frag.appendChild(wrap(el));
+      });
+    }
+    if (raw.length >= 3) {
+    frag.appendChild(wrap(groupEl('Címek')));
+    if (addrState.q !== raw || addrState.loading) frag.appendChild(wrap(noteEl('Címek keresése…')));
+    else if (!addrState.rows || !addrState.rows.length) frag.appendChild(wrap(noteEl('Nincs címtalálat')));
+    else addrState.rows.forEach(a => {
+      const el = itemEl(a.title, a.sub, 'address');
+      el.addEventListener('click', () => {
+        closePanel();
+        if (state.navMode) stopNavMode();
+        if (activePopup) { activePopup.remove(); activePopup = null; }
+        map.flyTo({ center: [a.lon, a.lat], zoom: 17, essential: true });
+        const row = document.createElement('div');
+        row.className = 'kt3d-pop-row';
+        const nm = document.createElement('span');
+        nm.textContent = a.title + (a.sub ? ' · ' + a.sub : '');
+        row.appendChild(nm);
+        activePopup = new maplibregl.Popup({ className: 'kt3d-pop', closeButton: true, closeOnClick: true, offset: 12, maxWidth: '280px' }).setLngLat([a.lon, a.lat]).setDOMContent(row).addTo(map);
+      });
+      frag.appendChild(wrap(el));
+    });
+    }
+    const had = results.querySelector('.kt-search-empty');
+    results.appendChild(frag);
+    if (results.querySelector('.kt-search-item')) dropEmpty();
+    results.hidden = false;
+  }
+
+  function closePanel() {
+    const c = document.getElementById('ktSearchClose');
+    const panel = document.getElementById('ktSearchPanel');
+    if (panel) panel.hidden = true;
+    const btn = document.getElementById('btnSearch');
+    if (btn) btn.setAttribute('aria-expanded', 'false');
+    input.blur();
+  }
+
+  function isHuPhoton(pr) {
+    const cc = String(pr.countrycode || '').toUpperCase();
+    if (cc) return cc === 'HU';
+    const c = foldHu(pr.country || '');
+    return !c || c === 'hungary' || c === 'magyarorszag';
+  }
+  function parsePhoton(j) {
+    const feats = (j && Array.isArray(j.features)) ? j.features : [];
+    const hu = [], any = [];
+    feats.forEach(f => {
+      const co = f && f.geometry && f.geometry.coordinates, pr = f && f.properties;
+      if (!co || co.length < 2 || !pr) return;
+      const lon = +co[0], lat = +co[1];
+      if (!isFinite(lat) || !isFinite(lon)) return;
+      const street = String(pr.street || '').trim(), hn = String(pr.housenumber || '').trim(), name = String(pr.name || '').trim();
+      let title = '';
+      if (street && hn) title = street + ' ' + hn + '.';
+      else if (name && street && foldHu(name) !== foldHu(street)) title = name + ' (' + street + (hn ? ' ' + hn + '.' : '') + ')';
+      else title = street || name || String(pr.city || pr.locality || '').trim();
+      if (!title) return;
+      const subParts = [];
+      const city = String(pr.city || pr.town || pr.village || pr.locality || '').trim();
+      const dist = String(pr.district || pr.suburb || '').trim();
+      const pc = String(pr.postcode || '').trim();
+      if (city) subParts.push(city);
+      if (dist && foldHu(dist) !== foldHu(city)) subParts.push(dist);
+      if (pc) subParts.push(pc);
+      const item = { title: title, sub: subParts.join(' · '), lat: lat, lon: lon };
+      if (isHuPhoton(pr)) hu.push(item);
+      any.push(item);
+    });
+    return hu.length ? hu : any;
+  }
+  function parseNominatim(arr) {
+    if (!Array.isArray(arr)) return [];
+    const out = [];
+    arr.forEach(r => {
+      if (!r) return;
+      const lat = +r.lat, lon = +r.lon;
+      if (!isFinite(lat) || !isFinite(lon)) return;
+      const a = r.address || {};
+      const road = String(a.road || a.pedestrian || a.footway || a.square || r.name || '').trim();
+      const hn = String(a.house_number || '').trim();
+      const title = road ? (hn ? road + ' ' + hn + '.' : road) : String(r.display_name || '').split(',')[0].trim();
+      if (!title) return;
+      const subParts = [];
+      const city = String(a.city || a.town || a.village || a.municipality || '').trim();
+      const dist = String(a.city_district || a.suburb || '').trim();
+      const pc = String(a.postcode || '').trim();
+      if (city) subParts.push(city);
+      if (dist && foldHu(dist) !== foldHu(city)) subParts.push(dist);
+      if (pc) subParts.push(pc);
+      out.push({ title: title, sub: subParts.join(' · '), lat: lat, lon: lon });
+    });
+    return out;
+  }
+  async function fetchAddresses(q, signal) {
+    try {
+      const u = 'https://photon.komoot.io/api/?q=' + encodeURIComponent(q) + '&limit=6&lat=47.4979&lon=19.0402&lang=default';
+      const res = await fetch(u, { signal: signal, headers: { 'Accept': 'application/json' } });
+      if (res && res.ok) {
+        const hits = parsePhoton(await res.json());
+        if (hits.length) return hits.slice(0, 6);
+      }
+    } catch (e) { if (e && e.name === 'AbortError') throw e; }
+    try {
+      const u = 'https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&countrycodes=hu&limit=6&q=' + encodeURIComponent(q);
+      const res = await fetch(u, { signal: signal, headers: { 'Accept': 'application/json' } });
+      if (res && res.ok) return parseNominatim(await res.json()).slice(0, 6);
+    } catch (e) { if (e && e.name === 'AbortError') throw e; }
+    return [];
+  }
+
+  async function run(q, my) {
+    const jobs = [];
+    if (q.length >= 3) {
+    addrState = { q: q, rows: null, loading: true };
+    jobs.push(fetchAddresses(q, ctrl.signal).then(rows => { if (my === tok) addrState = { q: q, rows: rows, loading: false }; }).catch(() => { if (my === tok) addrState = { q: q, rows: [], loading: false }; }));
+    }
+    if (looksLikeTrain(q) && srvCfg()) {
+      trainState = { q: q, rows: null, err: '', loading: true };
+      jobs.push(kt3dSrvJson('/api/mav/search?q=' + encodeURIComponent(q) + '&date=' + k77Ymd() + '&limit=100', 12000).then(j => {
+        if (my !== tok) return;
+        trainState = { q: q, rows: j.trips || [], err: '', loading: false };
+      }).catch(e => { if (my === tok) trainState = { q: q, rows: [], err: kt3dMavErrText(e), loading: false }; }));
+    }
+    renderExtras();
+    await Promise.all(jobs);
+    if (my === tok && input.value.trim() === q) renderExtras();
+  }
+
+  input.addEventListener('input', () => {
+    const q = input.value.trim();
+    clearTimeout(tm);
+    tok++;
+    if (ctrl) { try { ctrl.abort(); } catch (_) {} }
+    renderExtras();
+    if (q.length < 2) return;
+    const my = tok;
+    tm = setTimeout(() => { ctrl = new AbortController(); run(q, my); }, 350);
+  });
+  // A meglévő találatok újrarajzolása után a bővített csoportok visszakerülnek.
+  const mo = new MutationObserver(() => {
+    if (results.hidden) return;
+    if (!results.querySelector('[data-ktx]')) renderExtras();
+  });
+  mo.observe(results, { childList: true });
+  return { render: renderExtras };
+})();
 
 })();
 </script>
