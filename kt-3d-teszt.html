@@ -2,11 +2,11 @@
 <html lang="hu">
 <head>
 <meta charset="utf-8">
-<meta name="kt-version" content="KT 3D v0.1.30.1">
+<meta name="kt-version" content="KT 3D v0.1.31">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#050b18">
-<title>KT 3D v0.1.30.1</title>
+<title>KT 3D v0.1.31</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="https://185-208-226-186.sslip.io/maps/lib/maplibre-gl.css">
 <style>
@@ -1231,6 +1231,9 @@
   .pot-card-btns{display:flex;justify-content:flex-end;gap:8px}
   .pot-card-btns button{padding:8px 12px;border-radius:6px;font:800 13px/1 system-ui,sans-serif;cursor:pointer;border:1px solid rgba(148,163,184,.4);background:rgba(15,23,42,.8);color:#e2e8f0}
   .pot-card-btns button.ok{background:#39ff14;color:#041208;border-color:#9eff8a}
+  /* v0.1.31: Volán / metró valószínű folytatás */
+  .pot-prob{display:inline-block;margin-left:4px;padding:0 4px;border:1px dashed #ffd166;border-radius:3px;color:#ffd166;font:800 10px/1.4 system-ui,sans-serif;vertical-align:baseline}
+  .pot-note{margin:0 0 6px;padding:4px 6px;border-left:2px dashed #ffd166;color:#ffe2a3;font-size:11px;line-height:1.35}
 
 </style>
 
@@ -1271,7 +1274,7 @@
 
 <div id="hudTopLeft">
   <div id="hudHeader">
-    <div id="verBadge"><span class="ver-dot"></span><span>v0.1.30.1</span></div>
+    <div id="verBadge"><span class="ver-dot"></span><span>v0.1.31</span></div>
     <button id="btnLayerDrawer" type="button" aria-controls="layerDrawer" aria-expanded="true" aria-label="Rétegek és járműszűrők" title="Rétegek és járműszűrők megnyitása / bezárása">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
         <path d="m12 2 10 5-10 5L2 7l10-5Z"/>
@@ -6260,7 +6263,7 @@ var stopLineBadges = (function() {
 // Diagnostics & test hooks
 
 window.__kt3d = {
-  version: 'KT 3D v0.1.30.1',
+  version: 'KT 3D v0.1.31',
   map: map,
   state: state,
   get profile() { return state.activeProfile; },
@@ -7428,10 +7431,19 @@ async function openVolanStopWindow(info) {
         '<span class="kt-dep-hs" title="' + esc(x[2] || '') + '">' + esc(x[2] || '–') + '</span>' +
         '<span class="kt-dep-tm">' + fmtClockSec(x[0]) + '</span>' +
         cd +
+        (x[3] ? '<button type="button" class="p-btn p-dep" title="Pótlás" aria-label="Pótlás" data-pidx="' + i + '">P</button>' : '') +
       '</div>';
     }).join('');
+    bodyBox.querySelectorAll('.p-dep[data-pidx]').forEach(btnEl => {
+      btnEl.addEventListener('click', e => {
+        e.preventDefault(); e.stopPropagation();
+        const x = rows[Number(btnEl.dataset.pidx)];
+        if (x && x[3] && typeof window.ktPotlasFromDeparture === 'function') window.ktPotlasFromDeparture({ tripId: String(x[3]), ln: String(x[1] || ''), hs: String(x[2] || ''), ylw: true, type: 'BUS', routeId: '', plate: '' }, btnEl);
+      });
+    });
     bodyBox.querySelectorAll('.kt-dep-row.clickable').forEach(rowEl => {
-      rowEl.addEventListener('click', async () => {
+      rowEl.addEventListener('click', async e => {
+        if (e.target && e.target.closest && e.target.closest('.p-dep')) return;
         const x = rows[Number(rowEl.dataset.idx)];
         if (!x) return;
         // If live vehicle exists for this trip, open busz ablak
@@ -8558,6 +8570,7 @@ const ktSearchX = (function() {
   map.on('style.load', () => { setTimeout(() => { try { refreshBusOverlays(); } catch (_) {} }, 300); });
   setInterval(() => { try { refreshBusOverlays(); } catch (_) {} }, 5000);
 
+  window.__setLkp31 = (pn, o) => { LKP[pn] = o; };
   // label interactions: a tap opens the busz ablak directly
   function featureForPlate(pn) {
     return visibleLiveFeatures.find(f => f.properties.plateNorm === pn) || allLiveFeatures.find(f => f.properties.plateNorm === pn) || null;
@@ -9510,10 +9523,11 @@ const ktSearchX = (function() {
   }
 
   function potEligibleRow(r) {
-    if (!r || !r.tripId || r.ylw) return false;
-    if (isVolanId(r.routeId, r.tripId, '', '')) return false;
-    if (isMetroLine(r.ln, r.routeId, '')) return false;
+    if (!r || !r.tripId) return false;
     const tp = String(r.type || '').toUpperCase();
+    // v0.1.31: Volán (MÁV-csoport) and metro / földalatti departures are eligible too.
+    if (r.ylw || isVolanId(r.routeId, r.tripId, '', '')) return tp !== 'RAIL';
+    if (tp === 'SUBWAY' || isMetroLine(r.ln, r.routeId, '')) return true;
     if (tp && tp !== 'BUS' && tp !== 'TRAM' && tp !== 'TROLLEYBUS') return false;
     if (!tp && /^H[5-9]$/i.test(String(r.ln || '').trim())) return false;
     return true;
@@ -9523,14 +9537,13 @@ const ktSearchX = (function() {
   function potEligibleVeh(feat) {
     if (!feat || !feat.properties) return false;
     const p = feat.properties;
-    if (p.planned || p.cat === 'mav') return false;
+    if (p.cat === 'mav') return false;
     const lk = p.plateNorm ? LKP[p.plateNorm] : null;
     const rid = p.routeId || (lk && lk.rid) || '';
     const tid = p.tripId || p.lastTripId || (lk && lk.trip) || '';
     const blk = p.blockId || (lk && lk.blk) || '';
-    const ck = p.colorKey || (lk && lk.ck) || '';
-    if (isMetroLine(p.route, rid, ck)) return false;
-    if (isVolanId(rid, tid, p.vid, ck)) return false;
+    // v0.1.31: timetable-planned Volán vehicles can be taken over by their trip.
+    if (p.planned) return !!tid;
     if (p.offGhost) return !!(tid || blk);
     return !!(tid || blk);
   }
@@ -9609,7 +9622,8 @@ const ktSearchX = (function() {
       depS: t.depS || '',
       arrS: t.arrS || '',
       can: !!t.can,
-      dx: t.dx ? 1 : 0
+      dx: t.dx ? 1 : 0,
+      prob: t.prob ? 1 : 0
     };
   }
 
@@ -9737,7 +9751,7 @@ const ktSearchX = (function() {
     el.classList.toggle('collapsed', collapsed);
     const nx = potNextTrip(POT);
     const tm = nx ? fmtClock(nx.pdep || nx.dep || nx.arr) : '–:–';
-    el.querySelector('.fdwtile').textContent = 'P ' + (POT.myPlate || state.myPlate || '') + ' · ' + (POT.ln || '?') + ' · forda ' + (POT.fl || '?') + ' · ' + tm;
+    el.querySelector('.fdwtile').textContent = 'P ' + (POT.myPlate || state.myPlate || '') + ' · ' + (POT.ln || '?') + ' · ' + potChainTag(POT) + ' · ' + tm;
     el.setAttribute('role', collapsed ? 'group' : 'dialog');
     if (collapsed) {
       let dock = document.getElementById('ktFdwDock');
@@ -9758,13 +9772,13 @@ const ktSearchX = (function() {
     if (!el || !POT) return;
     const nx = potNextTrip(POT);
     const now = nowS128();
-    el.querySelector('.fdwt').innerHTML = '<span class="pot-badge">P</span> Pótlóbusz ' + esc128(POT.myPlate || state.myPlate || '') + ' · ' + esc128(POT.ln || '?') + ' · forda ' + esc128(POT.fl || '?') + (POT.srcPlate ? ' ← ' + esc128(POT.srcPlate) : '');
+    el.querySelector('.fdwt').innerHTML = '<span class="pot-badge">P</span> Pótlóbusz ' + esc128(POT.myPlate || state.myPlate || '') + ' · ' + esc128(POT.ln || '?') + ' · ' + esc128(potChainTag(POT)) + (POT.srcPlate ? ' ← ' + esc128(POT.srcPlate) : '');
     const b = el.querySelector('.fdwb');
     let nextHtml = '';
     if (nx) {
       const dep = nx.pdep || nx.dep;
       nextHtml = '<div class="pot-next">' +
-        '<div class="qtk">KÖVETKEZŐ MENET · ' + esc128(nx.ln || POT.ln || '?') + '</div>' +
+        '<div class="qtk">KÖVETKEZŐ MENET · ' + esc128(nx.ln || POT.ln || '?') + (nx.prob ? ' <span class="pot-prob">valószínű</span>' : '') + '</div>' +
         '<div><b>' + fmtClock(dep) + '</b> ' + esc128(nx.depN || '') + ' → <b>' + fmtClock(nx.arr) + '</b> ' + esc128(nx.arrN || nx.head || '') + '</div>' +
         '<div id="ktPotlasStops" class="pot-stops">' + (potStopsForId === nx.id ? potStopsHtml : '') + '</div>' +
       '</div>';
@@ -9776,10 +9790,11 @@ const ktSearchX = (function() {
       return '<div class="fdr ' + cls + (t.can ? ' can' : '') + '" data-tid="' + esc128(t.id) + '">' +
         '<span class="fdt">' + fmtClock(t.pdep || t.dep) + '</span>' +
         '<span class="fdn">' + esc128(t.ln || POT.ln || '?') + '</span>' +
-        '<span class="fdrt">' + esc128(t.depN || '') + ' → ' + esc128(t.arrN || t.head || '') + '</span>' +
+        '<span class="fdrt">' + (t.prob ? '<span class="pot-prob">valószínű</span> ' : '') + esc128(t.depN || '') + ' → ' + esc128(t.arrN || t.head || '') + '</span>' +
         '<span class="fda">' + fmtClock(t.arr) + '</span></div>';
     }).join('');
-    b.innerHTML = nextHtml + '<div class="fdsum">Átvett forda: ' + (POT.trips || []).length + ' menet</div>' + rowsHtml;
+    const probNote = potIsProb(POT) ? '<div class="pot-note">A folytatás <b>valószínű</b>: ' + (POT.mode === 'metro' ? 'a végállomásról ellenkező irányba induló következő menetek' : 'azonos viszonylatnak az érkezési végállomásról induló következő menetei') + '. Nem igazolt forda' + (POT.mode === 'volan' ? ' (a Volán forda nem nyilvános)' : '') + '.</div>' : '';
+    b.innerHTML = probNote + nextHtml + '<div class="fdsum">' + (potIsProb(POT) ? 'Átvett menet és valószínű folytatás: ' : 'Átvett forda: ') + (POT.trips || []).length + ' menet</div>' + rowsHtml;
     b.querySelectorAll('.fdr[data-tid]').forEach(row => {
       row.addEventListener('click', () => {
         potActiveTripId = row.dataset.tid || '';
@@ -9816,12 +9831,121 @@ const ktSearchX = (function() {
     potTm = setInterval(() => { if (!el.isConnected || !POT) { clearInterval(potTm); return; } potRenderState(el); }, 30000);
   }
 
+  // ===== v0.1.31: Volán and metro takeover with probable continuation =====
+  function potModeOf(rid, tid, ln, type, ylw, ck) {
+    const tp = String(type || '').toUpperCase();
+    if (tp === 'SUBWAY' || isMetroLine(ln, rid, ck)) return 'metro';
+    if (ylw || isVolanId(rid, tid, '', ck)) return 'volan';
+    return 'bkk';
+  }
+  function potIsProb(o) { return !!(o && o.chain === 'prob'); }
+  function potChainTag(o) { return potIsProb(o) ? 'valószínű folytatás' : ('forda ' + ((o && o.fl) || '?')); }
+
+  async function potTripInfo(tripId) {
+    const j = await potFetchTripFull(tripId);
+    const entry = j && j.data && j.data.entry;
+    const refs = (j && j.data && j.data.references) || {};
+    const tr = (refs.trips && refs.trips[tripId]) || {};
+    const rid = tr.routeId || '';
+    const ro = (refs.routes && refs.routes[rid]) || {};
+    const rs = refs.stops || {};
+    const sts = (entry && Array.isArray(entry.stopTimes)) ? entry.stopTimes : [];
+    if (!sts.length) return null;
+    const a = sts[0], z = sts[sts.length - 1];
+    const zs = rs[z.stopId] || {};
+    return {
+      id: tripId, ln: ro.shortName || ro.iconDisplayText || '', route: rid, head: tr.tripHeadsign || '',
+      dir: tr.directionId != null ? String(tr.directionId) : '', block: tr.blockId || '',
+      type: ro.type || '', agency: ro.agencyId || '', sd: (entry && entry.serviceDate) || '',
+      dep: a.departureTime || a.arrivalTime || null, pdep: a.predictedDepartureTime || null,
+      depN: (rs[a.stopId] && rs[a.stopId].name) || '', depS: a.stopId || '',
+      arr: z.arrivalTime || z.departureTime || null, parr: z.predictedArrivalTime || null,
+      arrN: zs.name || '', arrS: z.stopId || '', arrLat: zs.lat, arrLon: zs.lon, dx: 1
+    };
+  }
+
+  function potNameKey(n) {
+    return foldHu(n || '').replace(/\b(budapest|mav|h|m)\b/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim();
+  }
+
+  async function potTerminusStops(info, mode) {
+    const ids = [info.arrS];
+    if (info.arrLat == null || info.arrLon == null) return ids;
+    try {
+      const j = await futarGet('stops-for-location.json', { lat: info.arrLat, lon: info.arrLon, radius: 300 });
+      const L = (j && j.data && (j.data.list || (j.data.entry && j.data.entry.list))) || [];
+      const k0 = potNameKey(info.arrN);
+      L.forEach(x => {
+        if (!x || !x.id || ids.includes(String(x.id)) || x.locationType === 1) return;
+        const id = String(x.id);
+        if (mode === 'metro' ? String(x.type || '') !== 'SUBWAY' : !/^volan_/i.test(id)) return;
+        const k = potNameKey(x.name);
+        if (k0 && k && (k === k0 || k.indexOf(k0) >= 0 || k0.indexOf(k) >= 0)) ids.push(id);
+      });
+    } catch (_) {}
+    return ids;
+  }
+
+  async function potNextProbable(info, mode, routeId, seen) {
+    const arr = info.parr || info.arr;
+    if (!arr || !info.arrS) return null;
+    const win = mode === 'metro' ? 30 * 60 : 90 * 60;
+    const ids = await potTerminusStops(info, mode);
+    const cands = [];
+    for (const sid of ids) {
+      try {
+        const j = await futarGet('arrivals-and-departures-for-stop.json', { stopId: sid, time: Math.round(arr - 120), minutesBefore: 0, minutesAfter: Math.round(win / 60) + 2, limit: 120, includeReferences: 'trips,stops,routes' });
+        const R = (j && j.data && j.data.references) || {}, T = R.trips || {}, RS = R.stops || {}, RO = R.routes || {};
+        (((j && j.data && j.data.entry) || {}).stopTimes || []).forEach(st => {
+          const t = T[st.tripId];
+          if (!t || seen.has(st.tripId) || st.canceled) return;
+          if (String(t.routeId || '') !== String(routeId || '')) return;
+          if (st.stopSequence != null && st.stopSequence > 1) return;
+          const dep = st.departureTime || st.predictedDepartureTime;
+          if (!dep || dep < arr - 120 || dep > arr + win) return;
+          const dir = t.directionId != null ? String(t.directionId) : '';
+          cands.push({ id: st.tripId, dep: dep, pdep: st.predictedDepartureTime || null, dir: dir, block: t.blockId || '',
+            ln: (RO[t.routeId] || {}).shortName || '', head: t.tripHeadsign || '', depS: st.stopId || sid, depN: (RS[st.stopId || sid] || {}).name || '' });
+        });
+      } catch (_) {}
+    }
+    if (!cands.length) return null;
+    const opp = info.dir !== '' ? cands.filter(c => c.dir !== '' && c.dir !== info.dir) : [];
+    const pool = opp.length ? opp : cands.filter(c => !(info.dir !== '' && c.dir === info.dir && mode === 'metro'));
+    if (!pool.length) return null;
+    pool.sort((a, b) => a.dep - b.dep);
+    return pool[0];
+  }
+
+  async function potProbableChain(tripId, mode, maxN) {
+    const first = await potTripInfo(tripId);
+    if (!first) return { first: null, trips: [] };
+    const trips = [first];
+    const seen = new Set([tripId]);
+    let cur = first;
+    const routeId = first.route;
+    for (let i = 0; i < (maxN || 8); i++) {
+      const nx = await potNextProbable(cur, mode, routeId, seen);
+      if (!nx) break;
+      seen.add(nx.id);
+      let info = null;
+      try { info = await potTripInfo(nx.id); } catch (_) {}
+      if (!info) break;
+      info.prob = 1;
+      if (!info.ln) info.ln = nx.ln;
+      trips.push(info);
+      cur = info;
+    }
+    return { first: first, trips: trips };
+  }
+
   async function potBuildAndActivate(opts) {
     const myPlate = await potEnsureMyPlate();
     if (!myPlate) return false;
     let { srcPlate, srcVid, ln, rid, blk, sd, tripId, headsign } = opts;
     sd = sd || sdToday129();
     let curTripObj = null;
+    let mode = opts.mode || '';
 
     if (tripId && (!blk || !rid || !ln)) {
       const j = await potFetchTripFull(tripId);
@@ -9847,28 +9971,54 @@ const ktSearchX = (function() {
       }
     }
 
-    let L = null;
-    if (blk) {
-      try { L = await dayPlan129(blk, sd, rid ? [rid] : []); } catch (_) { L = null; }
+    if (!mode || mode === 'bkk') {
+      const det = potModeOf(rid, tripId, ln, '', false, '');
+      if (det !== 'bkk') mode = det;
+      else mode = mode || 'bkk';
     }
-    let rem = potSelectRemaining(L, tripId);
-    if (!rem.length && curTripObj) rem = [curTripObj];
+    let L = null;
+    let chain = 'forda';
+    let rem = [];
+    if (mode === 'volan' || mode === 'metro') {
+      // Metro block data, when present, gives the real forda; otherwise a probable continuation.
+      if (mode === 'metro' && blk) {
+        try { L = await dayPlan129(blk, sd, rid ? [rid] : []); } catch (_) { L = null; }
+        rem = potSelectRemaining(L, tripId);
+        if (rem.length && tripId && !rem.some(t => t.id === tripId) && curTripObj && (curTripObj.arr || 0) >= nowS128() - 900) rem = [];
+      }
+      if (!rem.length) {
+        chain = 'prob';
+        blk = mode === 'volan' ? '' : blk;
+        if (tripId) {
+          try { rem = (await potProbableChain(tripId, mode, 8)).trips; } catch (_) { rem = []; }
+        }
+        if (!rem.length && curTripObj) rem = [curTripObj];
+      }
+    } else {
+      if (blk) {
+        try { L = await dayPlan129(blk, sd, rid ? [rid] : []); } catch (_) { L = null; }
+      }
+      rem = potSelectRemaining(L, tripId);
+      if (!rem.length && curTripObj) rem = [curTripObj];
+    }
     if (!rem.length) {
-      baMsg('A forda nem állítható össze ehhez a járathoz.');
+      baMsg(chain === 'prob' ? 'A menet nem állítható össze ehhez a járathoz.' : 'A forda nem állítható össze ehhez a járathoz.');
       return false;
     }
 
     // Fill details for the first 4 remaining trips immediately so departure/arrival & stop names are ready
-    try { await tiFill129(rem.slice(0, 4)); } catch (_) {}
+    if (chain !== 'prob') { try { await tiFill129(rem.slice(0, 4)); } catch (_) {} }
     POT = {
       v: 1,
+      mode: mode,
+      chain: chain,
       myPlate: myPlate,
       srcPlate: srcPlate || '',
       srcVid: srcVid || '',
       ln: ln || (rem[0] && rem[0].ln) || '?',
       rid: rid || (rem[0] && rem[0].route) || '',
       blk: blk || '',
-      fl: fordaLabelOf(blk) || (ln || '?'),
+      fl: chain === 'prob' ? '' : (fordaLabelOf(blk) || (ln || '?')),
       sd: sd,
       at: nowS128(),
       curTripId: (rem[0] && rem[0].id) || tripId || '',
@@ -9879,7 +10029,7 @@ const ktSearchX = (function() {
     if (selectedBusFeature) renderBuszAblak(selectedBusFeature, false);
 
     // Background-fill any remaining trips beyond the first 4
-    const rest = rem.slice(4).filter(t => !t.dx);
+    const rest = chain === 'prob' ? [] : rem.slice(4).filter(t => !t.dx);
     if (rest.length) {
       tiFill129(rest).then(() => {
         if (!POT || POT.blk !== blk) return;
@@ -9898,7 +10048,7 @@ const ktSearchX = (function() {
     const lk = p.plateNorm ? LKP[p.plateNorm] : null;
     if (btnEl) btnEl.classList.add('busy');
     try {
-      baMsg('Pótlás forda betöltése…');
+      baMsg('Pótlás betöltése…');
       const ok = await potBuildAndActivate({
         srcPlate: p.plateNorm || p.plate || '',
         srcVid: p.vid || '',
@@ -9907,9 +10057,10 @@ const ktSearchX = (function() {
         blk: p.blockId || (lk && lk.blk) || '',
         sd: p.serviceDate || (lk && lk.sd) || sdToday129(),
         tripId: p.tripId || p.lastTripId || (lk && lk.trip) || '',
-        headsign: p.headsign || (lk && lk.hs) || ''
+        headsign: p.headsign || (lk && lk.hs) || '',
+        mode: (p.cat === 'volan' || p.lastCat === 'volan' || p.planned) ? 'volan' : potModeOf(p.routeId || (lk && lk.rid) || '', p.tripId || p.lastTripId || (lk && lk.trip) || '', p.route || (lk && lk.ln) || '', '', false, p.colorKey || (lk && lk.ck) || '')
       });
-      if (ok) baMsg('Pótlás átvéve: ' + POT.ln + ' · forda ' + POT.fl);
+      if (ok) baMsg('Pótlás átvéve: ' + POT.ln + ' · ' + potChainTag(POT));
     } finally {
       if (btnEl) btnEl.classList.remove('busy');
     }
@@ -9927,7 +10078,8 @@ const ktSearchX = (function() {
         blk: '',
         sd: sdToday129(),
         tripId: r.tripId,
-        headsign: r.hs || ''
+        headsign: r.hs || '',
+        mode: potModeOf(r.routeId || '', r.tripId || '', r.ln || '', r.type || '', !!r.ylw, '')
       });
     } finally {
       if (btnEl) btnEl.classList.remove('busy');
@@ -9959,9 +10111,9 @@ const ktSearchX = (function() {
           }
           const nx = potNextTrip(POT);
           pb.innerHTML =
-            '<div class="ba-potbox-row"><span class="pot-badge">P</span><b>PÓTLÁS · ' + esc128(POT.ln || '?') + ' · forda ' + esc128(POT.fl || '?') + '</b>' + (POT.srcPlate ? '<span>← ' + esc128(POT.srcPlate) + '</span>' : '') + '</div>' +
+            '<div class="ba-potbox-row"><span class="pot-badge">P</span><b>PÓTLÁS · ' + esc128(POT.ln || '?') + ' · ' + esc128(potChainTag(POT)) + '</b>' + (POT.srcPlate ? '<span>← ' + esc128(POT.srcPlate) + '</span>' : '') + '</div>' +
             (nx ? '<div>Következő: <b>' + fmtClock(nx.pdep || nx.dep) + '</b> ' + esc128(nx.depN || '') + ' → ' + esc128(nx.arrN || nx.head || '') + '</div>' : '') +
-            '<div class="ba-potbox-acts"><button type="button" class="ba-potopen">▤ Átvett forda</button><button type="button" class="pot-end">Átvétel vége</button></div>';
+            '<div class="ba-potbox-acts"><button type="button" class="ba-potopen">▤ ' + (potIsProb(POT) ? 'Átvett menet' : 'Átvett forda') + '</button><button type="button" class="pot-end">Átvétel vége</button></div>';
           pb.querySelector('.ba-potopen').onclick = e => { e.preventDefault(); e.stopPropagation(); potOpen(true); };
           pb.querySelector('.pot-end').onclick = e => { e.preventDefault(); e.stopPropagation(); potEnd(); };
         } else if (pb) {
