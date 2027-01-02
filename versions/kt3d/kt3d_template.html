@@ -1201,9 +1201,9 @@
 .k3ibx .dn.dG{color:#3eff8f}.k3ibx .dn.dL{color:#4da6ff}.k3ibx .dn.dE{color:#ff4552}
 .k3ibx.mini .blk{display:flex;align-items:baseline;gap:6px}
 .k3ibx.mini .blk .l1,.k3ibx.mini .blk .l2{display:inline;margin:0}
-.k3ibx.mini.mdG .blk{box-shadow:inset 0 -2px 0 #39ff14,0 0 4px rgba(92,225,255,.35)}
-.k3ibx.mini.mdB .blk{box-shadow:inset 0 -2px 0 #4da3ff,0 0 4px rgba(92,225,255,.35)}
-.k3ibx.mini.mdR .blk{box-shadow:inset 0 -2px 0 #ff4552,0 0 4px rgba(92,225,255,.35)}
+.k3ibx.mdG .blk{box-shadow:inset 0 -2px 0 #39ff14,0 0 4px rgba(92,225,255,.35)}
+.k3ibx.mdB .blk{box-shadow:inset 0 -2px 0 #4da3ff,0 0 4px rgba(92,225,255,.35)}
+.k3ibx.mdR .blk{box-shadow:inset 0 -2px 0 #ff4552,0 0 4px rgba(92,225,255,.35)}
 .k3ibx.asp .blk{border-color:#9aa4b2;color:#e3e7ec}.k3ibx.asp .blk .ln{color:#c3cad4}
 .k3ibx.stale{opacity:.6}.k3ibx.stale .blk{border-style:dashed}
 .k3ibx.mine .blk{background:#000;border:2px solid #39ff14;box-shadow:0 0 14px #39ff14,0 0 4px #39ff14}
@@ -1216,6 +1216,13 @@
 .k3ibx .lkpb{position:absolute;left:12px;top:-30px;min-width:150px;padding:3px 6px 4px;background:rgba(12,15,20,.95);border:1px dashed rgba(201,209,218,.75);border-radius:2px;color:#c9d1da;font-size:11px;pointer-events:auto;cursor:pointer}
 .k3ibx .lkph{display:flex;gap:6px}.k3ibx .lkph b{color:#e6ebf0}.k3ibx .lkln{color:#9aa4b2}.k3ibx .lkpt{color:#aeb7c2}.k3ibx .lkpw{color:#ffcf6b;margin-top:2px}
 .k3ibx.mine .lkph b{color:#39ff14}
+.k3ibx .blk{display:flex;align-items:baseline;white-space:pre}
+.k3ibx .blk .sep,.k3ibx .lkpb .sep{white-space:pre}
+.k3ibx .air{position:absolute;left:0;top:-14px;transform:translate(-50%,-100%);pointer-events:auto;cursor:pointer;background:none;border:0;box-shadow:none;padding:0;font:900 14px/1.2 ui-monospace,Menlo,Consolas,monospace;color:#5ce1ff;text-shadow:-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000,1px 1px 0 #000,0 2px 3px #000}
+.k3ibx.asp .air,.k3ibx.ghost .air{color:#c9d1da}
+.k3ibx.mine .air{color:#39ff14}
+.k3ibx.meet .air{color:#ffb547}
+.k3ibx .lkpb{min-width:0;padding:2px 5px;font-size:12px}
 #btnIbx{pointer-events:auto;display:flex;min-width:52px;height:36px;justify-content:center;border:1px solid rgba(92,225,255,.7);background:rgba(2,8,18,.85);color:#dff6ff;border-radius:8px;cursor:pointer;flex-direction:column;align-items:center;line-height:1;gap:1px}
 #btnIbx small{font-size:8px;opacity:.85}#btnIbx b{font-size:11px}
 #btnIbx[data-st=off]{opacity:.7;border-style:dashed}
@@ -8307,7 +8314,7 @@ const ktSearchX = (function() {
       const t = raw ? (tsSec(raw.lastUpdateTime) || nowS128()) : nowS128();
       const prev = LKP[p.plateNorm];
       if (!prev || prev.t <= t + 1) {
-        LKP[p.plateNorm] = { lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0], t: t, ln: p.route || '', trip: p.tripId || '', hs: p.headsign || '', f: p.forda || '', stale: raw && raw.stale ? 1 : 0 };
+        LKP[p.plateNorm] = { lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0], t: t, ln: p.route || '', trip: p.tripId || '', hs: p.headsign || '', f: p.forda || '', blk: p.blockId || '', stale: raw && raw.stale ? 1 : 0 };
         lkpDirty = true;
       }
       offPlates.delete(p.plateNorm);
@@ -8320,7 +8327,7 @@ const ktSearchX = (function() {
       const prev = LKP[pn];
       if (!prev || prev.t <= t) {
         const fg = fordaOf(tr && tr.blockId);
-        LKP[pn] = { lat: +v.location.lat, lon: +v.location.lon, t: t, ln: (function(){ const rr = refs && refs.routes && refs.routes[v.routeId || (tr && tr.routeId)]; return (rr && (rr.shortName || rr.iconDisplayText)) || (prev && prev.ln) || ''; })(), trip: v.tripId || '', hs: (tr && tr.tripHeadsign) || '', f: fg, stale: 0 };
+        LKP[pn] = { lat: +v.location.lat, lon: +v.location.lon, t: t, ln: (function(){ const rr = refs && refs.routes && refs.routes[v.routeId || (tr && tr.routeId)]; return (rr && (rr.shortName || rr.iconDisplayText)) || (prev && prev.ln) || ''; })(), trip: v.tripId || '', hs: (tr && tr.tripHeadsign) || '', f: fg, blk: (tr && tr.blockId) || (prev && prev.trip === v.tripId && prev.blk) || '', stale: 0 };
         lkpDirty = true;
       }
       offPlates.add(pn);
@@ -8415,7 +8422,6 @@ const ktSearchX = (function() {
 
   // ---- overlay markers ----
   const markers = new Map(); // key -> {mk, html, lng, lat}
-  const expanded = new Set();
   let rtShownPlate = '';
   let rtHiddenByUser = false;
 
@@ -8457,6 +8463,14 @@ const ktSearchX = (function() {
     return d.slice(0, 4) + '. ' + d.slice(5, 7) + '. ' + d.slice(8, 10) + '. ' + fmtT128(t);
   }
 
+  // v0.1.29.2: 13 alatt csak nyíl, 13-tól lebegő viszonylatszám, 17-től egyetlen típusú infobox.
+  const IBX_AIR_ZOOM = 13;
+  const IBX_BOX_ZOOM = 17;
+  function ibxLevel() {
+    const z = map.getZoom();
+    return z >= IBX_BOX_ZOOM ? 2 : (z >= IBX_AIR_ZOOM ? 1 : 0);
+  }
+
   function labelHtml(it) {
     const p = it.p;
     const cls = ['k3ibx'];
@@ -8466,28 +8480,39 @@ const ktSearchX = (function() {
     if (it.mine) cls.push('mine');
     if (it.meet) cls.push('meet');
     if (it.kov) cls.push('kov9');
-    if (it.dot) cls.push('dotonly');
-    const plate = esc128(p.plate || p.plateNorm || '');
+    const level = ibxLevel();
+    const plate = p.plate || p.plateNorm || '';
+    const sep = '<span class="sep"> · </span>';
+
     if (it.ghost) {
-      if (it.dot) return '<div class="' + cls.join(' ') + '" data-plate="' + esc128(p.plateNorm) + '" data-ghost="1"><i class="lkpd"></i></div>';
-      return '<div class="' + cls.join(' ') + '" data-plate="' + esc128(p.plateNorm) + '" data-ghost="1"><i class="lkpd"></i><div class="lkpb"><div class="lkph">' +
-        (p.route ? '<span class="lkln">' + esc128(p.route) + '</span> ' : '') + '<b>' + (it.mine ? '★ ' : '') + plate + '</b></div>' +
-        '<div class="lkpt">utoljára látva: ' + esc128(whenTxt(it.t)) + ' · ' + esc128(ageTxt(it.t)) + ' ezelőtt</div>' +
-        '<div class="lkpw">utolsó ismert hely · nincs friss jel – a hely elavult (KI)' + (LKP[p.plateNorm] && LKP[p.plateNorm].dep ? ' · ' + esc128(LKP[p.plateNorm].dep) + ' telephely' : '') + '</div>' +
-        '<div class="lkps">forrás: ' + (LKP[p.plateNorm] && LKP[p.plateNorm].src === 'szerver' ? 'szerver (utolsó ismert hely)' : LKP[p.plateNorm] && LKP[p.plateNorm].src === 'futar' ? 'FUTÁR (a busz utolsó jele)' : 'helyi tár') + '</div></div></div>';
+      if (it.dot) cls.push('dotonly');
+      const attrs = ' data-plate="' + esc128(p.plateNorm) + '" data-ghost="1">';
+      if (it.dot || level === 0) return '<div class="' + cls.join(' ') + '" data-plate="' + esc128(p.plateNorm) + '" data-ghost="1"><i class="lkpd"></i></div>';
+      if (level === 1) {
+        return '<div class="' + cls.join(' ') + '"' + attrs + '<i class="lkpd"></i><div class="air">' + esc128(p.route || '?') + '</div></div>';
+      }
+      const of = fordaLabelOf(p.blockId);
+      const parts = [
+        p.route ? '<span class="lkln">' + esc128(p.route) + '</span>' : '',
+        of ? '<span class="fo">' + esc128(of) + '</span>' : '',
+        '<b>' + (it.mine ? '★ ' : '') + esc128(plate) + '</b>'
+      ].filter(Boolean);
+      return '<div class="' + cls.join(' ') + '"' + attrs + '<i class="lkpd"></i><div class="lkpb"><div class="lkph">' + parts.join(sep) + '</div></div></div>';
     }
+
     const line = it.asp ? 'ASP' : (p.route || '?');
-    const mini = it.mini;
-    if (mini) cls.push('mini');
+    const attrs = ' data-plate="' + esc128(p.plateNorm) + '" data-key="' + esc128(p.key) + '">';
+    if (level === 1) {
+      return '<div class="' + cls.join(' ') + '"' + attrs + '<div class="air">' + esc128(line) + '</div></div>';
+    }
+    if (level === 0) return '';
     const dl = it.dl;
-    const dc = dl != null ? '<span class="dn ' + ({ tG: 'dG', tB: 'dL', tR: 'dE' })[tdCls128(dl)] + '">' + tdTxt128(dl) + '</span>' : '';
     if (dl != null) cls.push(({ tG: 'mdG', tB: 'mdB', tR: 'mdR' })[tdCls128(dl)]);
-    const hd = (!mini && p.bearing != null) ? ' <span class="hd" style="display:inline-block;transform:rotate(' + Math.round(p.bearing) + 'deg)">▲</span>' : '';
-    const hs = (!mini && p.headsign) ? '<div class="hs">▶ <span class="hsn full">' + esc128(p.headsign) + '</span></div>' : '';
-    const body = '<div class="l1"><b class="ln">' + esc128(line) + '</b>' + (!mini && p.forda ? ' <b class="fo">F' + esc128(p.forda) + '</b>' : '') + hd + '</div>' +
-      '<div class="l2"><b class="pp">' + (it.mine ? '★ ' : '') + plate + '</b></div>' + hs +
-      (!mini && dc ? '<div class="l3">' + dc + '</div>' : '');
-    return '<div class="' + cls.join(' ') + '" data-plate="' + esc128(p.plateNorm) + '" data-key="' + esc128(p.key) + '"><div class="blk">' + body + '</div></div>';
+    const fo = fordaLabelOf(p.blockId);
+    const body = '<b class="ln">' + esc128(line) + '</b>' +
+      (fo ? sep + '<b class="fo">' + esc128(fo) + '</b>' : '') +
+      (plate ? sep + '<b class="pp">' + (it.mine ? '★ ' : '') + esc128(plate) + '</b>' : '');
+    return '<div class="' + cls.join(' ') + '"' + attrs + '<div class="blk">' + body + '</div></div>';
   }
 
   function refreshBusOverlays() {
@@ -8522,8 +8547,7 @@ const ktSearchX = (function() {
     items.forEach(it => {
       const show = !dots || keep(it);
       if (!show) return; // arrow stays as the dot
-      const alwaysFull = it.mine || it.meet || (it.p.plateNorm && jel.has(it.p.plateNorm));
-      it.mini = !alwaysFull && !expanded.has(it.p.plateNorm);
+      if (ibxLevel() === 0) return;
       it.dl = it.asp ? null : delaySec(it.p);
       it.kov = kov.has(it.p.plateNorm) && !it.mine;
       want.set('L:' + it.p.key, { it: it, c: it.f.geometry.coordinates });
@@ -8542,9 +8566,8 @@ const ktSearchX = (function() {
           const marked = jel.has(pn) || mine || pn === meet;
           const inB = !pad || pad.contains([g.o.lon, g.o.lat]);
           if (!(marked || (md !== 'jel' && inB))) return;
-          const manual = manualOpen[pn] && Date.now() - manualOpen[pn] < 600000;
-          const it = { p: { plateNorm: pn, plate: pn, route: g.o.ln || '', key: 'OFF:' + pn }, ghost: true, mine: mine, meet: pn === meet,
-            t: g.o.t, dot: dotStyle && !manual, sel: false };
+          const it = { p: { plateNorm: pn, plate: pn, route: g.o.ln || '', key: 'OFF:' + pn, blockId: g.o.blk || '' }, ghost: true, mine: mine, meet: pn === meet,
+            t: g.o.t, dot: dotStyle, sel: false };
           want.set('G:' + pn, { it: it, c: [g.o.lon, g.o.lat] });
         });
       }
@@ -8567,30 +8590,24 @@ const ktSearchX = (function() {
     });
     window._kt3dIbx = { mode: md, dots: dots, n: markers.size, labels: [...want.keys()].filter(k => k[0] === 'L').length, ghosts: [...want.keys()].filter(k => k[0] === 'G').length };
   }
-  const manualOpen = {};
   window.kt3dRefreshBusOverlays = refreshBusOverlays;
 
   const _apply = applyVehicleFilter;
   applyVehicleFilter = function() { const r = _apply.apply(this, arguments); try { refreshBusOverlays(); } catch (e) { console.warn('ibx', e); } return r; };
   map.on('moveend', () => { try { refreshBusOverlays(); } catch (_) {} });
   map.on('zoomend', () => { try { refreshBusOverlays(); } catch (_) {} });
+  let ibxLastLevel = null;
+  map.on('zoom', () => {
+    const level = ibxLevel();
+    if (level !== ibxLastLevel) {
+      ibxLastLevel = level;
+      try { refreshBusOverlays(); } catch (_) {}
+    }
+  });
   map.on('style.load', () => { setTimeout(() => { try { refreshBusOverlays(); } catch (_) {} }, 300); });
   setInterval(() => { try { refreshBusOverlays(); } catch (_) {} }, 5000);
 
-  // label interactions: hover expands (mouse), first tap expands (touch), then opens the busz ablak
-  let lastPtr = 'mouse';
-  document.addEventListener('pointerdown', e => { lastPtr = e.pointerType || 'mouse'; }, true);
-  document.addEventListener('pointerover', e => {
-    if (e.pointerType && e.pointerType !== 'mouse') return;
-    const a = e.target.closest && e.target.closest('.k3ibx.mini');
-    if (a && a.dataset.plate) { expanded.add(a.dataset.plate); refreshBusOverlays(); }
-  }, true);
-  document.addEventListener('pointerout', e => {
-    if (e.pointerType && e.pointerType !== 'mouse') return;
-    const a = e.target.closest && e.target.closest('.k3ibx');
-    if (a && a.dataset.plate && expanded.has(a.dataset.plate) && !(e.relatedTarget && a.contains(e.relatedTarget))) { expanded.delete(a.dataset.plate); refreshBusOverlays(); }
-  }, true);
-
+  // label interactions: a tap opens the busz ablak directly
   function featureForPlate(pn) {
     return visibleLiveFeatures.find(f => f.properties.plateNorm === pn) || allLiveFeatures.find(f => f.properties.plateNorm === pn) || null;
   }
@@ -8616,10 +8633,6 @@ const ktSearchX = (function() {
     if (!a) return;
     e.preventDefault(); e.stopPropagation();
     const pn = a.dataset.plate;
-    if (a.classList.contains('dotonly')) { manualOpen[pn] = Date.now(); refreshBusOverlays(); return; }
-    if (a.classList.contains('mini') && lastPtr !== 'mouse') {
-      expanded.forEach(x => expanded.delete(x)); expanded.add(pn); refreshBusOverlays(); return;
-    }
     let feat = a.dataset.ghost ? null : (featureForPlate(pn) || null);
     if (!feat) feat = ghostFeature(pn);
     if (feat) { rtHiddenByUser = false; renderBuszAblak(feat, true); }
@@ -9458,7 +9471,7 @@ const ktSearchX = (function() {
     if (!pn || !o || !isFinite(o.lat) || !isFinite(o.lon) || !o.t) return;
     const prev = LKP[pn];
     if (!prev || prev.t <= o.t) {
-      LKP[pn] = { lat: o.lat, lon: o.lon, t: o.t, ln: o.ln || (prev && prev.ln) || '', trip: o.trip || '', hs: (prev && prev.hs) || '', f: (prev && prev.f) || '', stale: 0, src: 'szerver', dep: o.dep || '' };
+      LKP[pn] = { lat: o.lat, lon: o.lon, t: o.t, ln: o.ln || (prev && prev.ln) || '', trip: o.trip || '', hs: (prev && prev.hs) || '', f: (prev && prev.f) || '', blk: (prev && o.trip && prev.trip === o.trip && prev.blk) || '', stale: 0, src: 'szerver', dep: o.dep || '' };
       lkpDirty = true;
     }
     LKS.m[pn] = o;
