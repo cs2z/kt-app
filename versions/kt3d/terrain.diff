@@ -96,8 +96,8 @@
          else {
            const right = dx * cb + dy * sb;
            const forward = dx * sb - dy * cb;
--          const z = (e.va ? 44.5 : 11.35 * scale) * meter;
-+          const z = (e.va ? 44.5 : 11.35 * scale) * meter + (terrainOn ? kt3dElev([ll0(e.mx), ll1(e.my)]) * meter : 0) - cElev;
+-          const z = (!e.va || kt3dHubPoleSet().has(e.m.key + '|' + e.poleKey) ? 11.35 * scale : 44.5) * meter;
++          const z = (!e.va || kt3dHubPoleSet().has(e.m.key + '|' + e.poleKey) ? 11.35 * scale : 44.5) * meter + (terrainOn ? kt3dElev([ll0(e.mx), ll1(e.my)]) * meter : 0) - cElev;
            const df = forward + D * sp;
            const dz = z - D * cp;
            const depth = df * sp - dz * cp;

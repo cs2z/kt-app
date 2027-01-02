@@ -2137,7 +2137,10 @@ const KT_STOP_SIGN_PATHS = [
   'M4.5 21h5',
   'M10 7.2h5.5'
 ];
-function makeKtStopSignIcon() {
+function makeKtStopSignIcon(frame) {
+  const rim = frame || '#2ce6ff';
+  const glow = frame || '#38f2ff';
+  const rgb = /^#[0-9a-fA-F]{6}$/.test(rim) ? [1, 3, 5].map(i => parseInt(rim.slice(i, i + 2), 16)).join(',') : '44,230,255';
   const PR = 3;
   const W = 34, H = 40;
   const c = document.createElement('canvas');
@@ -2164,12 +2167,12 @@ function makeKtStopSignIcon() {
   const poleTop = plateCy + R * Math.cos(Math.PI / 8) - 0.4;
   ctx.save();
   ctx.lineCap = 'round';
-  ctx.shadowColor = 'rgba(44,230,255,.75)';
+  ctx.shadowColor = 'rgba(' + rgb + ',.75)';
   ctx.shadowBlur = 3.5;
   ctx.strokeStyle = 'rgba(2,8,16,.9)';
   ctx.lineWidth = 4.0;
   ctx.beginPath(); ctx.moveTo(cx, poleTop); ctx.lineTo(cx, H - 2.0); ctx.stroke();
-  ctx.strokeStyle = '#38f2ff';
+  ctx.strokeStyle = glow;
   ctx.lineWidth = 2.0;
   ctx.beginPath(); ctx.moveTo(cx, poleTop); ctx.lineTo(cx, H - 2.0); ctx.stroke();
   ctx.lineWidth = 2.1;
@@ -2178,20 +2181,20 @@ function makeKtStopSignIcon() {
 
   // sötét nyolcszög + világító cián él
   ctx.save();
-  ctx.shadowColor = 'rgba(44,230,255,.9)';
+  ctx.shadowColor = 'rgba(' + rgb + ',.9)';
   ctx.shadowBlur = 5;
   octagon(R);
-  ctx.fillStyle = 'rgba(3,18,26,.94)';
+  ctx.fillStyle = KT3D_SIGN_DISPLAY;
   ctx.fill();
   ctx.restore();
   octagon(R);
-  ctx.fillStyle = 'rgba(3,18,26,.94)';
+  ctx.fillStyle = KT3D_SIGN_DISPLAY;
   ctx.fill();
   ctx.save();
-  ctx.shadowColor = 'rgba(44,230,255,.95)';
+  ctx.shadowColor = 'rgba(' + rgb + ',.95)';
   ctx.shadowBlur = 3.5;
   ctx.lineWidth = 1.7;
-  ctx.strokeStyle = '#2ce6ff';
+  ctx.strokeStyle = rim;
   ctx.lineJoin = 'round';
   octagon(R - 0.7);
   ctx.stroke();
@@ -2208,9 +2211,9 @@ function makeKtStopSignIcon() {
   ctx.strokeStyle = 'rgba(2,8,16,.85)';
   ctx.lineWidth = 4.2;
   paths.forEach(pp => ctx.stroke(pp));
-  ctx.shadowColor = 'rgba(44,230,255,.8)';
+  ctx.shadowColor = 'rgba(' + rgb + ',.8)';
   ctx.shadowBlur = 2.4;
-  ctx.strokeStyle = '#38f2ff';
+  ctx.strokeStyle = glow;
   ctx.lineWidth = 2.4;
   paths.forEach(pp => ctx.stroke(pp));
   ctx.restore();
@@ -2256,6 +2259,11 @@ function registerIcons() {
   if (!map.hasImage('kt-stop-sign-3d')) {
     map.addImage('kt-stop-sign-3d', makeKtStopSignIcon(), { pixelRatio: 3 });
   }
+  BKK_MODES.forEach(m => {
+    if (m.key === 'busz') return;
+    const id = 'kt-stop-sign-3d-' + m.key;
+    if (!map.hasImage(id)) map.addImage(id, makeKtStopSignIcon(kt3dSignFrame(m.key)), { pixelRatio: 3 });
+  });
 }
 
 // === Ensure all native 3D layers ===
@@ -2776,6 +2784,27 @@ function makeMhPanelPattern() {
   return ctx.getImageData(0, 0, S, S);
 }
 
+const KT3D_SIGN_DISPLAY = '#081016';
+function kt3dSignFrame(mode) {
+  if (mode === 'busz') return '#2ce6ff';
+  if (mode === 'vill') return '#ffd800';
+  const m = BKK_MODES.find(x => x.key === mode);
+  if (!m) return '#2ce6ff';
+  const eff = loadMapStyle();
+  return (eff[m.mhKey] && eff[m.mhKey].color) || '#2ce6ff';
+}
+function kt3dStyleSign(features, start, mode) {
+  const frame = kt3dSignFrame(mode);
+  for (let j = start; j < features.length; j++) {
+    const p = features[j].properties;
+    if (p.part === 'baseRing' || p.part === 'edge' || p.part === 'capRing') {
+      p.color = mode === 'busz' && p.part === 'edge' ? '#38f2ff' : frame;
+    } else {
+      p.color = KT3D_SIGN_DISPLAY;
+    }
+  }
+}
+
 function buildMhKioskGeoJson() {
   const features = [];
   if (!map || map.getZoom() < MH_KIOSK_MINZOOM) return { type: 'FeatureCollection', features };
@@ -2839,9 +2868,7 @@ function buildMhKioskGeoJson() {
       }
       pushTowerPart(features, octAnnulus(lon, lat, bodyR + 0.28 * scale, bodyR - 0.04 * scale, rot), Object.assign({ part: 'capRing', h: panelTop + ringT, b: panelTop - ringT * 0.35, color: '#2ce6ff' }, meta));
       pushTowerPart(features, octPoly(lon, lat, bodyR * 0.62, rot), Object.assign({ part: 'cap', h: panelTop + 0.85 * scale, b: panelTop + ringT * 0.4, color: '#1a5564' }, meta));
-      if (m.key === 'vill') {
-        for (let j = kioskStart; j < features.length; j++) features[j].properties.color = '#ffd800';
-      }
+      kt3dStyleSign(features, kioskStart, m.key);
     }
   });
   // v0.1.32: a csomópontok végállomási oszlopai nyolcszögek maradnak (torony nincs rajtuk)
@@ -3143,21 +3170,41 @@ function ktThinRouteWidth() {
   }
   return sc(w);
 }
+const KT3D_ROUTE_LINE_LAYERS = [
+  'selected-vehicle-route-glow', 'selected-vehicle-route-line',
+  'volan-trip-casing', 'volan-trip-main',
+  'kt3d-rtr-case', 'kt3d-rtr',
+  'kt3d-potlas-route-case', 'kt3d-potlas-route-line',
+  'kt3d-asp-trail-case', 'kt3d-asp-trail'
+];
+function ktRoadLabelIds(layers) {
+  return layers.filter(l => l.type === 'symbol' && (l['source-layer'] === 'transportation_name' ||
+    ['road-shield', 'road-label-major', 'road-label', 'road-label-service'].includes(l.id))).map(l => l.id);
+}
+function ktRouteBeforeRoad() {
+  const layers = (map.getStyle() && map.getStyle().layers) || [];
+  const ids = ktRoadLabelIds(layers);
+  if (ids.length) return ids[0];
+  const stop = layers.find(l => /^(volan-(?:mh|pu)-|volan-trip-stop|bkk-(busz|vill|troli|metro|hev)-|mavbusz-|mav-)/.test(l.id));
+  return stop ? stop.id : undefined;
+}
 function ktStreetLabelsAboveRoutes(force) {
-  const ids = (map.getStyle().layers || []).filter(l => l.type === 'symbol' && l['source-layer'] === 'transportation_name').map(l => l.id);
-  const order = (map.getStyle().layers || []).map(l => l.id);
-  const routes = ['selected-vehicle-route-glow', 'selected-vehicle-route-line', 'volan-trip-casing', 'volan-trip-main'];
-  const top = Math.max(...routes.map(id => order.indexOf(id)));
-  ids.forEach(id => {
-    const now = (map.getStyle().layers || []).map(l => l.id);
-    const currentTop = Math.max(...routes.map(r => now.indexOf(r)));
-    if (force || now.indexOf(id) < currentTop) {
-      let before;
-      for (let i = currentTop + 1; i < now.length; i++) {
-        if (!ids.includes(now[i])) { before = now[i]; break; }
-      }
-      if (before !== id) map.moveLayer(id, before);
+  let order = (map.getStyle().layers || []).map(l => l.id);
+  const ids = ktRoadLabelIds(map.getStyle().layers || []);
+  const routes = KT3D_ROUTE_LINE_LAYERS.filter(id => order.includes(id));
+  const stop = order.find(id => /^(volan-(?:mh|pu)-|volan-trip-stop|bkk-(busz|vill|troli|metro|hev)-|mavbusz-|mav-)/.test(id));
+  if (stop && ids.length) {
+    const stopAt = order.indexOf(stop);
+    const labelsBelow = ids.every(id => order.indexOf(id) < stopAt);
+    const firstRoad = Math.min(...ids.map(id => order.indexOf(id)));
+    const routesBelow = routes.every(id => order.indexOf(id) < firstRoad);
+    if (force || !labelsBelow || !routesBelow) {
+      const orderedRoutes = order.filter(id => routes.includes(id));
+      ids.forEach(id => map.moveLayer(id, stop));
+      orderedRoutes.forEach(id => map.moveLayer(id, ids[0]));
     }
+  }
+  ids.forEach(id => {
     map.setPaintProperty(id, 'text-color', '#ffffff');
     map.setPaintProperty(id, 'text-halo-color', '#060a0f');
     map.setPaintProperty(id, 'text-halo-width', id === 'road-shield' ? 2.6 : 2.2);
@@ -3222,7 +3269,7 @@ function ensureAllLayers() {
   }
   map.addLayer({
     id: 'volan-mh-dot', type: 'circle', source: 'volan-mh', minzoom: 13,
-    paint: { 'circle-radius': eff.volan_mh.size, 'circle-color': eff.volan_mh.color, 'circle-stroke-color': '#0b1622', 'circle-stroke-width': 1.5, 'circle-pitch-alignment': 'viewport' }
+    paint: { 'circle-radius': eff.volan_mh.size, 'circle-color': KT3D_SIGN_DISPLAY, 'circle-stroke-color': eff.volan_mh.color, 'circle-stroke-width': 1.5, 'circle-pitch-alignment': 'viewport' }
   });
   map.addLayer({
     id: 'volan-mh-label', type: 'symbol', source: 'volan-mh', minzoom: eff.volan_mh.zoom,
@@ -3235,7 +3282,7 @@ function ensureAllLayers() {
   });
   map.addLayer({
     id: 'volan-pu-dot', type: 'circle', source: 'volan-pu', minzoom: 8,
-    paint: { 'circle-radius': eff.volan.size, 'circle-color': eff.volan.color, 'circle-stroke-color': '#0b1622', 'circle-stroke-width': 1.8, 'circle-pitch-alignment': 'viewport' }
+    paint: { 'circle-radius': eff.volan.size, 'circle-color': KT3D_SIGN_DISPLAY, 'circle-stroke-color': eff.volan.color, 'circle-stroke-width': 1.8, 'circle-pitch-alignment': 'viewport' }
   });
   map.addLayer({
     id: 'volan-pu-label', type: 'symbol', source: 'volan-pu', minzoom: eff.volan.zoom,
@@ -3267,7 +3314,7 @@ function ensureAllLayers() {
     map.addLayer({
       id: srcId + '-mh-dot', type: 'symbol', source: srcId, filter: ['==', ['get', 'va'], 0], minzoom: m.mhMinZ,
       layout: {
-        'icon-image': 'kt-stop-sign-3d',
+        'icon-image': m.key === 'busz' ? 'kt-stop-sign-3d' : 'kt-stop-sign-3d-' + m.key,
         'icon-size': ktStopIconSize(mhSt.size),
         'icon-anchor': 'bottom',
         'icon-pitch-alignment': 'viewport',
@@ -3296,10 +3343,10 @@ function ensureAllLayers() {
       id: srcId + '-mh-flat', type: 'circle', source: srcId, filter: ['==', ['get', 'va'], 0], minzoom: m.mhMinZ,
       paint: {
         'circle-radius': mhFlatSize(mhSt.size),
-        'circle-color': '#2ce6ff',
+        'circle-color': KT3D_SIGN_DISPLAY,
         'circle-opacity': ['step', ['zoom'], 1, MH_KIOSK_MINZOOM, 1 - mhCurrentBlend()],
         'circle-opacity-transition': { duration: 0, delay: 0 },
-        'circle-stroke-color': '#06101c',
+        'circle-stroke-color': kt3dSignFrame(m.key),
         'circle-stroke-width': 1.6,
         'circle-stroke-opacity': ['step', ['zoom'], 1, MH_KIOSK_MINZOOM, 1 - mhCurrentBlend()],
         'circle-stroke-opacity-transition': { duration: 0, delay: 0 },
@@ -3327,8 +3374,8 @@ function ensureAllLayers() {
       id: srcId + '-va-dot', type: 'circle', source: srcId, filter: ['==', ['get', 'va'], 1], minzoom: m.vaMinZ,
       paint: {
         'circle-radius': vaSt.size,
-        'circle-color': vaSt.color,
-        'circle-stroke-color': '#38f2ff',
+        'circle-color': KT3D_SIGN_DISPLAY,
+        'circle-stroke-color': kt3dSignFrame(m.key),
         'circle-stroke-width': 2.2,
         'circle-pitch-alignment': 'map'
       }
@@ -3350,7 +3397,7 @@ function ensureAllLayers() {
   });
   map.addLayer({
     id: 'mavbusz-dot', type: 'circle', source: 'mavbusz-stops', minzoom: 11,
-    paint: { 'circle-radius': eff.mavbusz.size, 'circle-color': eff.mavbusz.color, 'circle-stroke-color': '#0b1622', 'circle-stroke-width': 1.6, 'circle-pitch-alignment': 'viewport' }
+    paint: { 'circle-radius': eff.mavbusz.size, 'circle-color': KT3D_SIGN_DISPLAY, 'circle-stroke-color': eff.mavbusz.color, 'circle-stroke-width': 1.6, 'circle-pitch-alignment': 'viewport' }
   });
   map.addLayer({
     id: 'mavbusz-label', type: 'symbol', source: 'mavbusz-stops', minzoom: eff.mavbusz.zoom,
@@ -3372,11 +3419,11 @@ function ensureAllLayers() {
     }, base));
     map.addLayer(Object.assign({
       id: idPrefix + '-outer', type: 'circle',
-      paint: { 'circle-radius': sz, 'circle-color': ['get', 'color'], 'circle-stroke-color': isNight ? 'rgba(6,12,26,0.9)' : 'rgba(255,255,255,0.9)', 'circle-stroke-width': 1.2, 'circle-pitch-alignment': 'viewport' }
+      paint: { 'circle-radius': sz, 'circle-color': KT3D_SIGN_DISPLAY, 'circle-stroke-color': ['get', 'color'], 'circle-stroke-width': 1.6, 'circle-pitch-alignment': 'viewport' }
     }, base));
     map.addLayer(Object.assign({
       id: idPrefix + '-inner', type: 'circle',
-      paint: { 'circle-radius': sz * 0.5, 'circle-color': ['get', 'inner'], 'circle-pitch-alignment': 'viewport' }
+      paint: { 'circle-radius': sz * 0.5, 'circle-color': KT3D_SIGN_DISPLAY, 'circle-pitch-alignment': 'viewport' }
     }, base));
   };
   addMavRingSet('mav-mh-low',  ['all', ['==', ['get', 'pu'], 0], ['==', ['get', 'tier'], 1]], 10, 12, eff.mav_mh.size);
@@ -3407,7 +3454,7 @@ function ensureAllLayers() {
         'line-opacity': 0.28,
         'line-blur': 5
       }
-    });
+    }, ktRouteBeforeRoad());
   }
   if (!map.getLayer('selected-vehicle-route-line')) {
     map.addLayer({
@@ -3418,7 +3465,7 @@ function ensureAllLayers() {
         'line-width': ktThinRouteWidth(),
         'line-opacity': 1
       }
-    });
+    }, ktRouteBeforeRoad());
   }
 
   // --- 5. Live vehicles in native 3D + own bus highlight ---
@@ -3575,14 +3622,14 @@ function refreshStopStyles() {
 
   // MÁVBUSZ
   if (map.getLayer('mavbusz-glow')) { map.setPaintProperty('mavbusz-glow', 'circle-radius', eff.mavbusz.size * 1.9); map.setPaintProperty('mavbusz-glow', 'circle-color', eff.mavbusz.color); }
-  if (map.getLayer('mavbusz-dot'))  { map.setPaintProperty('mavbusz-dot',  'circle-radius', eff.mavbusz.size); map.setPaintProperty('mavbusz-dot', 'circle-color', eff.mavbusz.color); }
+  if (map.getLayer('mavbusz-dot'))  { map.setPaintProperty('mavbusz-dot',  'circle-radius', eff.mavbusz.size); map.setPaintProperty('mavbusz-dot', 'circle-color', KT3D_SIGN_DISPLAY); map.setPaintProperty('mavbusz-dot', 'circle-stroke-color', eff.mavbusz.color); }
   if (map.getLayer('mavbusz-label')) { map.setLayerZoomRange('mavbusz-label', eff.mavbusz.zoom, 24); map.setPaintProperty('mavbusz-label', 'text-color', isNight ? eff.mavbusz.color : '#c4146e'); }
 
   // Volán
   if (map.getLayer('volan-pu-glow')) { map.setPaintProperty('volan-pu-glow', 'circle-radius', eff.volan.size * 1.85); map.setPaintProperty('volan-pu-glow', 'circle-color', eff.volan.color); }
-  if (map.getLayer('volan-pu-dot'))  { map.setPaintProperty('volan-pu-dot',  'circle-radius', eff.volan.size); map.setPaintProperty('volan-pu-dot', 'circle-color', eff.volan.color); }
+  if (map.getLayer('volan-pu-dot'))  { map.setPaintProperty('volan-pu-dot',  'circle-radius', eff.volan.size); map.setPaintProperty('volan-pu-dot', 'circle-color', KT3D_SIGN_DISPLAY); map.setPaintProperty('volan-pu-dot', 'circle-stroke-color', eff.volan.color); }
   if (map.getLayer('volan-pu-label')) map.setLayerZoomRange('volan-pu-label', eff.volan.zoom, 24);
-  if (map.getLayer('volan-mh-dot'))  { map.setPaintProperty('volan-mh-dot',  'circle-radius', eff.volan_mh.size); map.setPaintProperty('volan-mh-dot', 'circle-color', eff.volan_mh.color); }
+  if (map.getLayer('volan-mh-dot'))  { map.setPaintProperty('volan-mh-dot',  'circle-radius', eff.volan_mh.size); map.setPaintProperty('volan-mh-dot', 'circle-color', KT3D_SIGN_DISPLAY); map.setPaintProperty('volan-mh-dot', 'circle-stroke-color', eff.volan_mh.color); }
   if (map.getLayer('volan-mh-label')) map.setLayerZoomRange('volan-mh-label', eff.volan_mh.zoom, 24);
 
   // BKK 5 modes (VÁ + MH)
@@ -3590,7 +3637,9 @@ function refreshStopStyles() {
     const srcId = 'bkk-' + m.key;
     const vaSt = eff[m.vaKey], mhSt = eff[m.mhKey];
     if (map.getLayer(srcId + '-va-glow')) { map.setPaintProperty(srcId + '-va-glow', 'circle-radius', vaSt.size * 1.85); map.setPaintProperty(srcId + '-va-glow', 'circle-color', vaSt.color); }
-    if (map.getLayer(srcId + '-va-dot'))  { map.setPaintProperty(srcId + '-va-dot',  'circle-radius', vaSt.size); map.setPaintProperty(srcId + '-va-dot', 'circle-color', vaSt.color); }
+    if (map.getLayer(srcId + '-va-dot'))  { map.setPaintProperty(srcId + '-va-dot',  'circle-radius', vaSt.size); map.setPaintProperty(srcId + '-va-dot', 'circle-color', KT3D_SIGN_DISPLAY);
+    if (map.getLayer(srcId + '-va-dot')) map.setPaintProperty(srcId + '-va-dot', 'circle-stroke-color', kt3dSignFrame(m.key));
+    if (map.getLayer(srcId + '-mh-flat')) map.setPaintProperty(srcId + '-mh-flat', 'circle-stroke-color', kt3dSignFrame(m.key)); }
     if (map.getLayer(srcId + '-va-label')) map.setLayerZoomRange(srcId + '-va-label', vaSt.zoom, 24);
     if (map.getLayer(srcId + '-mh-dot'))  { map.setLayoutProperty(srcId + '-mh-dot', 'icon-size', ktStopIconSize(mhSt.size)); }
     if (map.getLayer(srcId + '-mh-halo')) { map.setPaintProperty(srcId + '-mh-halo', 'circle-radius', mhSt.size * 2.1); }
@@ -3598,6 +3647,7 @@ function refreshStopStyles() {
     if (map.getLayer(srcId + '-mh-flatglow')) map.setPaintProperty(srcId + '-mh-flatglow', 'circle-radius', mhFlatSize(mhSt.size) * 2.2);
     if (map.getLayer(srcId + '-mh-label')) map.setLayerZoomRange(srcId + '-mh-label', mhSt.zoom, 24);
   });
+  if (map.getSource(MH_KIOSK_SRC)) refreshMhKiosks();
 }
 
 function setVis(ids, on) {
@@ -6227,7 +6277,7 @@ var stopLineBadges = (function() {
         else {
           const right = dx * cb + dy * sb;
           const forward = dx * sb - dy * cb;
-          const z = (e.va ? 44.5 : 11.35 * scale) * meter;
+          const z = (!e.va || kt3dHubPoleSet().has(e.m.key + '|' + e.poleKey) ? 11.35 * scale : 44.5) * meter;
           const df = forward + D * sp;
           const dz = z - D * cp;
           const depth = df * sp - dz * cp;
@@ -7151,14 +7201,14 @@ const ktVolanTrip = (function() {
         source: 'volan-trip-line',
         layout: { 'line-join': 'round', 'line-cap': 'round' },
         paint: { 'line-color': '#0b1622', 'line-width': 7.02, 'line-opacity': 0.8 }
-      });
+      }, ktRouteBeforeRoad());
       map.addLayer({
         id: 'volan-trip-main',
         type: 'line',
         source: 'volan-trip-line',
         layout: { 'line-join': 'round', 'line-cap': 'round' },
         paint: { 'line-color': '#ffd400', 'line-width': ktThinRouteWidth(), 'line-opacity': 1 }
-      });
+      }, ktRouteBeforeRoad());
     }
     if (map.getSource('volan-trip-line')) ktStreetLabelsAboveRoutes(false);
     if (!map.getSource('volan-trip-stops')) {
@@ -9290,8 +9340,8 @@ const ktSearchX = (function() {
   function ensureTrailLayers() {
     if (!map.getSource('kt3d-asp-trail')) {
       map.addSource('kt3d-asp-trail', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-      map.addLayer({ id: 'kt3d-asp-trail-case', type: 'line', source: 'kt3d-asp-trail', filter: ['==', ['get', 'k'], 'line'], paint: { 'line-color': '#05080d', 'line-width': 6, 'line-opacity': 0.55 } });
-      map.addLayer({ id: 'kt3d-asp-trail', type: 'line', source: 'kt3d-asp-trail', filter: ['==', ['get', 'k'], 'line'], paint: { 'line-color': '#ffb547', 'line-width': 3, 'line-opacity': 0.95, 'line-dasharray': [2.2, 1.8] } });
+      map.addLayer({ id: 'kt3d-asp-trail-case', type: 'line', source: 'kt3d-asp-trail', filter: ['==', ['get', 'k'], 'line'], paint: { 'line-color': '#05080d', 'line-width': 6, 'line-opacity': 0.55 } }, ktRouteBeforeRoad());
+      map.addLayer({ id: 'kt3d-asp-trail', type: 'line', source: 'kt3d-asp-trail', filter: ['==', ['get', 'k'], 'line'], paint: { 'line-color': '#ffb547', 'line-width': 3, 'line-opacity': 0.95, 'line-dasharray': [2.2, 1.8] } }, ktRouteBeforeRoad());
       map.addLayer({ id: 'kt3d-asp-trail-pts', type: 'circle', source: 'kt3d-asp-trail', filter: ['==', ['get', 'k'], 'pt'], paint: { 'circle-radius': 2.6, 'circle-color': '#ffb547', 'circle-stroke-color': '#05080d', 'circle-stroke-width': 1 } });
     }
   }
@@ -9427,8 +9477,8 @@ const ktSearchX = (function() {
   function ensureRtrLayers() {
     if (map.getSource('kt3d-rtr')) return;
     map.addSource('kt3d-rtr', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-    map.addLayer({ id: 'kt3d-rtr-case', type: 'line', source: 'kt3d-rtr', filter: ['==', ['geometry-type'], 'LineString'], paint: { 'line-color': '#02060c', 'line-width': 5.46, 'line-opacity': 0.85 } });
-    map.addLayer({ id: 'kt3d-rtr', type: 'line', source: 'kt3d-rtr', filter: ['==', ['geometry-type'], 'LineString'], paint: { 'line-color': '#39ff14', 'line-width': 3.12 } });
+    map.addLayer({ id: 'kt3d-rtr-case', type: 'line', source: 'kt3d-rtr', filter: ['==', ['geometry-type'], 'LineString'], paint: { 'line-color': '#02060c', 'line-width': 5.46, 'line-opacity': 0.85 } }, ktRouteBeforeRoad());
+    map.addLayer({ id: 'kt3d-rtr', type: 'line', source: 'kt3d-rtr', filter: ['==', ['geometry-type'], 'LineString'], paint: { 'line-color': '#39ff14', 'line-width': 3.12 } }, ktRouteBeforeRoad());
     map.addLayer({ id: 'kt3d-rtr-pts', type: 'circle', source: 'kt3d-rtr', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 5, 'circle-color': ['case', ['==', ['get', 'end'], 1], '#39ff14', '#02060c'], 'circle-stroke-color': ['case', ['==', ['get', 'end'], 1], '#02060c', '#39ff14'], 'circle-stroke-width': 2 } });
   }
   function rtrDraw(r) {
@@ -9773,8 +9823,8 @@ const ktSearchX = (function() {
     try {
     if (!map.getSource('kt3d-potlas-route')) {
       map.addSource('kt3d-potlas-route', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-      map.addLayer({ id: 'kt3d-potlas-route-case', type: 'line', source: 'kt3d-potlas-route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#041208', 'line-width': 7.5, 'line-opacity': 0.85 } });
-      map.addLayer({ id: 'kt3d-potlas-route-line', type: 'line', source: 'kt3d-potlas-route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#39ff14', 'line-width': 4, 'line-opacity': 0.95 } });
+      map.addLayer({ id: 'kt3d-potlas-route-case', type: 'line', source: 'kt3d-potlas-route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#041208', 'line-width': 7.5, 'line-opacity': 0.85 } }, ktRouteBeforeRoad());
+      map.addLayer({ id: 'kt3d-potlas-route-line', type: 'line', source: 'kt3d-potlas-route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#39ff14', 'line-width': 4, 'line-opacity': 0.95 } }, ktRouteBeforeRoad());
     }
     return true;
     } catch (_) { return false; }
@@ -10756,9 +10806,18 @@ const KT3D_HUB_TOWER_SCALE = 1.8;
 const KT3D_HUB_SRC = 'kt3d-hub-tower';
 let kt3dHubList = null;
 function kt3dHubNameKey32(n) {
-  n = String(n || '').split(' (')[0].trim();
-  for (const suf of [' M+H', ' M', ' H']) if (n.endsWith(suf)) { n = n.slice(0, -suf.length); break; }
-  return n;
+  const original = String(n || '').normalize('NFC').replace(/\s+/g, ' ').trim();
+  let s = original.replace(/\([^)]*\)|\[[^\]]*\]/g, ' ').replace(/\s+/g, ' ').trim();
+  s = s.replace(/\s*(?:→|->|⇒).*$/, '').trim();
+  s = s.replace(/\s+[-–—]\s+.*(?:felé|irány|irányába)$/i, '').trim();
+  let prev;
+  do {
+    prev = s;
+    s = s.replace(/[\s,;]+(?:M\+H|H\+M|M[1-4]?|H)$/i, '').trim();
+    s = s.replace(/[\s,;]+(?:[A-Z]|\d{1,2})\.?\s*(?:oszlop|kocsiállás|peron)$/i, '').trim();
+    s = s.replace(/[\s,;]+[A-Z]$/, '').trim();
+  } while (s !== prev);
+  return s || original;
 }
 function kt3dHubDist(aLat, aLon, bLat, bLon) { return Math.hypot((aLat - bLat) * 111320, (aLon - bLon) * 75000); }
 function kt3dHubs32() {
@@ -10777,7 +10836,7 @@ function kt3dHubs32() {
     const C = new Map();
     L.forEach((p, i) => { const r = f(i); if (!C.has(r)) C.set(r, []); C.get(r).push(p); });
     C.forEach(v => {
-      if (v.length < 3) return;
+      if (v.length < 2) return;
       const lat = v.reduce((a, p) => a + p.lat, 0) / v.length, lon = v.reduce((a, p) => a + p.lon, 0) / v.length;
       const radius = Math.max(...v.map(p => kt3dHubDist(lat, lon, p.lat, p.lon)));
       const known = KT3D_HUBS.find(h => kt3dHubDist(h.lat, h.lon, lat, lon) <= Math.max(300, radius + 50));
@@ -10788,9 +10847,12 @@ function kt3dHubs32() {
   kt3dHubList = hubs;
   return hubs;
 }
+let kt3dHubPoleCache = null;
 function kt3dHubPoleSet() {
+  if (kt3dHubPoleCache) return kt3dHubPoleCache;
   const s = new Set();
   kt3dHubs32().forEach(h => h.poles.forEach(p => s.add(p.mode + '|' + p.lon + ',' + p.lat)));
+  kt3dHubPoleCache = s;
   return s;
 }
 function kt3dHubAt32(lat, lon) {
@@ -10841,7 +10903,62 @@ function buildHubTowerGeoJson() {
   });
   return { type: 'FeatureCollection', features };
 }
+// v0.1.32.1: a csomópont területének halvány, nem kattintható körvonala a talajon
+const KT3D_HUB_AREA = 'kt3d-hub-area';
+let kt3dHubAreaSig = null;
+function kt3dHubAreaRing(h) {
+  if (h.areaRing) return h.areaRing;
+  const mLat = 111320, mLon = 111320 * Math.cos(h.lat * Math.PI / 180);
+  const pts = [];
+  h.poles.forEach(p => {
+    for (let i = 0; i < 16; i++) {
+      const a = i * 2 * Math.PI / 16;
+      pts.push([(p.lon - h.lon) * mLon + 10 * Math.cos(a), (p.lat - h.lat) * mLat + 10 * Math.sin(a)]);
+    }
+  });
+  pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lo = [], up = [];
+  pts.forEach(p => { while (lo.length >= 2 && cross(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); });
+  pts.slice().reverse().forEach(p => { while (up.length >= 2 && cross(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); });
+  const ring = lo.slice(0, -1).concat(up.slice(0, -1)).map(p => [h.lon + p[0] / mLon, h.lat + p[1] / mLat]);
+  if (ring.length) ring.push(ring[0].slice());
+  h.areaRing = ring;
+  return ring;
+}
+function refreshHubAreas() {
+  if (!map) return;
+  if (!map.getSource(KT3D_HUB_AREA)) {
+    map.addSource(KT3D_HUB_AREA, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    kt3dHubAreaSig = null;
+  }
+  const before = map.getLayer('buildings-3d') ? 'buildings-3d' : (map.getLayer('kt3d-housenumber') ? 'kt3d-housenumber' : undefined);
+  if (!map.getLayer(KT3D_HUB_AREA + '-fill')) {
+    const layer = { id: KT3D_HUB_AREA + '-fill', type: 'fill', source: KT3D_HUB_AREA, minzoom: 14,
+      paint: { 'fill-color': ['get', 'color'], 'fill-opacity': 0.05 } };
+    if (before) map.addLayer(layer, before); else map.addLayer(layer);
+  }
+  if (!map.getLayer(KT3D_HUB_AREA + '-line')) {
+    const prev = map.getLayer(KT3D_HUB_AREA + '-fill') ? before : undefined;
+    const layer = { id: KT3D_HUB_AREA + '-line', type: 'line', source: KT3D_HUB_AREA, minzoom: 14,
+      layout: { 'line-join': 'round' },
+      paint: { 'line-color': ['get', 'color'], 'line-width': 1, 'line-opacity': 0.45 } };
+    if (prev) map.addLayer(layer, prev); else map.addLayer(layer);
+  }
+  const cols = kt3dHubs32().map(h => kt3dHubColor(h));
+  const sig = cols.join('|');
+  if (sig === kt3dHubAreaSig) return;
+  kt3dHubAreaSig = sig;
+  const features = [];
+  kt3dHubs32().forEach((h, i) => {
+    if (!cols[i]) return;
+    features.push({ type: 'Feature', geometry: { type: 'Polygon', coordinates: [kt3dHubAreaRing(h)] }, properties: { name: h.name, color: cols[i] } });
+  });
+  map.getSource(KT3D_HUB_AREA).setData({ type: 'FeatureCollection', features: features });
+}
+
 function refreshHubTowers() {
+  refreshHubAreas();
   if (!map) return;
   if (!map.getSource(KT3D_HUB_SRC)) map.addSource(KT3D_HUB_SRC, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
   if (!map.getLayer(KT3D_HUB_SRC)) {
@@ -10874,7 +10991,7 @@ function kt3dHubOctagonParts(features, m, lon, lat, name, zoom) {
   }
   pushTowerPart(features, octAnnulus(lon, lat, bodyR + 0.28 * scale, bodyR - 0.04 * scale, rot), Object.assign({ part: 'capRing', h: panelTop + ringT, b: panelTop - ringT * 0.35, color: '#2ce6ff' }, meta));
   pushTowerPart(features, octPoly(lon, lat, bodyR * 0.62, rot), Object.assign({ part: 'cap', h: panelTop + 0.85 * scale, b: panelTop + ringT * 0.4, color: '#1a5564' }, meta));
-  if (m.key === 'vill') for (let j = kioskStart; j < features.length; j++) features[j].properties.color = '#ffd800';
+  kt3dStyleSign(features, kioskStart, m.key);
 }
 
 })();
