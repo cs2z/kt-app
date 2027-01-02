@@ -382,6 +382,7 @@
   }
   #baDrone { margin-left: 0; }
   #baDrone[hidden] { display: none; }
+  .ba-acts #baFollow, .ba-acts #baDrone { margin-left: 0; height: auto; border-radius: 3px; padding: 6px 4px; font: 800 12px/1.2 inherit; justify-content: center; }
   .ba-follow.on {
     background: rgba(14, 165, 233, 0.28);
     border-color: #38bdf8;
@@ -1432,8 +1433,8 @@
   <div id="baNextStops" hidden></div>
   <div class="ba-foot">
     <span id="baDelay" class="ba-delay"></span>
-    <button id="baFollow" class="ba-follow" type="button" aria-pressed="false">◎ Követés</button>
-    <button id="baDrone" class="ba-follow" type="button" aria-pressed="false" hidden>Drón nézet</button>
+    <button id="baFollow" class="ba-act" type="button" aria-pressed="false">◎ Kamerakövetés</button>
+    <button id="baDrone" class="ba-act" type="button" aria-pressed="false" hidden>Drón nézet</button>
   </div>
 </div>
 </div>
@@ -5009,7 +5010,6 @@ function renderBuszAblak(feat, triggerDelayFetch) {
     const mEl = document.getElementById('baMine');
     const dEl = document.getElementById('baDest');
     const dlEl = document.getElementById('baDelay');
-    const fEl = document.getElementById('baFollow');
     rEl.textContent = p.route || '—';
     rEl.style.background = p.lineColor || '#ffd400';
     rEl.style.color = '';
@@ -5018,10 +5018,13 @@ function renderBuszAblak(feat, triggerDelayFetch) {
     mEl.style.display = 'none';
     dEl.textContent = p.headsign ? ('→ ' + p.headsign) : '';
     setDelayBadge(dlEl, null);
-    const following = (state.followVehKey === p.key);
-    fEl.classList.toggle('on', following);
-    fEl.setAttribute('aria-pressed', String(following));
-    fEl.textContent = following ? '◉ Követés aktív' : '◎ Követés';
+    const fEl = document.getElementById('baFollow');
+    if (fEl) {
+      const following = (state.followVehKey === p.key);
+      fEl.classList.toggle('on', following);
+      fEl.setAttribute('aria-pressed', String(following));
+      fEl.textContent = following ? '◉ Követés aktív' : '◎ Kamerakövetés';
+    }
     if (typeof syncDrone === 'function') queueMicrotask(syncDrone);
     box.classList.add('open');
   if (typeof ktWin !== 'undefined' && (!wasOpen || prevKey !== p.key || triggerDelayFetch)) ktWin.focus(box);
@@ -5036,7 +5039,6 @@ function renderBuszAblak(feat, triggerDelayFetch) {
   const mEl = document.getElementById('baMine');
   const dEl = document.getElementById('baDest');
   const dlEl = document.getElementById('baDelay');
-  const fEl = document.getElementById('baFollow');
 
   rEl.textContent = p.route || '—';
   rEl.style.background = p.isMine ? '#22d3ee' : (p.lineColor || p.color || '#38bdf8');
@@ -5045,10 +5047,13 @@ function renderBuszAblak(feat, triggerDelayFetch) {
   mEl.style.display = p.isMine ? '' : 'none';
   dEl.textContent = p.headsign ? ('→ ' + p.headsign) : '';
 
-  const following = (state.followVehKey === p.key);
-  fEl.classList.toggle('on', following);
-  fEl.setAttribute('aria-pressed', String(following));
-  fEl.textContent = following ? '◉ Követés aktív' : '◎ Követés';
+  const fEl = document.getElementById('baFollow');
+  if (fEl) {
+    const following = (state.followVehKey === p.key);
+    fEl.classList.toggle('on', following);
+    fEl.setAttribute('aria-pressed', String(following));
+    fEl.textContent = following ? '◉ Követés aktív' : '◎ Kamerakövetés';
+  }
   if (typeof syncDrone === 'function') queueMicrotask(syncDrone);
 
   const cached = p.tripId ? delayCache.get(p.tripId) : null;
@@ -9444,6 +9449,11 @@ const ktSearchX = (function() {
       b.type = 'button'; b.className = 'ba-act trl'; b.dataset.a = 'trl'; b.textContent = '⋯ ASP követés';
       acts.appendChild(b);
     }
+    // v0.1.29.4: a kamerakövetés és a Drón nézet a busz ablak felső gombsorába kerül.
+    const followBtn = document.getElementById('baFollow');
+    const droneBtn = document.getElementById('baDrone');
+    if (acts && followBtn) acts.appendChild(followBtn);
+    if (acts && droneBtn) acts.appendChild(droneBtn);
   }
   const _renderBa2 = renderBuszAblak;
   renderBuszAblak = function(feat, trig) {
