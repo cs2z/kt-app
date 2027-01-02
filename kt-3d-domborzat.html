@@ -2,11 +2,11 @@
 <html lang="hu">
 <head>
 <meta charset="utf-8">
-<meta name="kt-version" content="KT 3D v0.1.32.7">
+<meta name="kt-version" content="KT 3D v0.1.32.8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#050b18">
-<title>KT 3D v0.1.32.7</title>
+<title>KT 3D v0.1.32.8</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="https://185-208-226-186.sslip.io/maps/lib/maplibre-gl.css">
 <style>
@@ -792,8 +792,8 @@
     overflow: hidden;
   }
   .kt-fw.kt-fw-volan {
-    border-color: rgba(245, 158, 11, 0.72);
-    box-shadow: 0 14px 36px rgba(0,0,0,0.62), 0 0 20px rgba(245,158,11,0.18);
+    border-color: rgba(255, 179, 0, 0.72);
+    box-shadow: 0 14px 36px rgba(0,0,0,0.62), 0 0 20px rgba(255,179,0,0.18);
   }
   .kt-fw-head {
     display: flex;
@@ -831,9 +831,9 @@
     border: 1px solid rgba(56,189,248,0.35);
   }
   .kt-fw-kind.vol {
-    background: rgba(245,158,11,0.2);
-    color: #fde68a;
-    border-color: rgba(245,158,11,0.45);
+    background: rgba(255,179,0,0.2);
+    color: #ffb300;
+    border-color: rgba(255,179,0,0.45);
   }
   .kt-fw-plat {
     flex: 0 0 auto;
@@ -886,7 +886,7 @@
     color: #f0f9ff;
   }
   .kt-fw-volan .kt-seg button.on {
-    background: rgba(245,158,11,0.32);
+    background: rgba(255,179,0,0.32);
     color: #fef3c7;
   }
   .kt-fw-chips {
@@ -956,7 +956,7 @@
   .kt-dep-row.past { opacity: 0.48; }
   .kt-dep-row.clickable { cursor: pointer; }
   .kt-dep-row.clickable:hover { background: rgba(56,189,248,0.14); }
-  .kt-fw-volan .kt-dep-row.clickable:hover { background: rgba(245,158,11,0.14); }
+  .kt-fw-volan .kt-dep-row.clickable:hover { background: rgba(255,179,0,0.14); }
   .kt-dep-ln {
     flex: 0 0 auto;
     min-width: 34px;
@@ -1015,14 +1015,14 @@
     font: 800 11px/1.1 ui-monospace, Menlo, Consolas, monospace;
     color: #7dd3fc;
   }
-  .kt-fw-volan .kt-dep-cd { color: #fcd34d; }
+  .kt-fw-volan .kt-dep-cd { color: #ffb300; }
   .kt-vol-plbar {
     display: flex;
     flex-wrap: wrap;
     gap: 5px;
     padding: 6px 10px;
-    border-bottom: 1px solid rgba(245,158,11,0.18);
-    background: rgba(245,158,11,0.06);
+    border-bottom: 1px solid rgba(255,179,0,0.18);
+    background: rgba(255,179,0,0.06);
     max-height: 68px;
     overflow-y: auto;
     flex: 0 0 auto;
@@ -1034,11 +1034,11 @@
     padding: 2px 5px;
     border-radius: 6px;
     background: rgba(15,23,42,0.75);
-    border: 1px solid rgba(245,158,11,0.28);
+    border: 1px solid rgba(255,179,0,0.28);
     font-size: 10.5px;
   }
   .kt-vol-pg b {
-    color: #fde68a;
+    color: #ffb300;
     font-family: ui-monospace, Menlo, Consolas, monospace;
     margin-right: 2px;
   }
@@ -1048,8 +1048,8 @@
     justify-content: space-between;
     gap: 6px;
     padding: 7px 10px;
-    background: rgba(245,158,11,0.14);
-    border-bottom: 1px solid rgba(245,158,11,0.3);
+    background: rgba(255,179,0,0.14);
+    border-bottom: 1px solid rgba(255,179,0,0.3);
   }
   .kt-trip-stop {
     display: flex;
@@ -1060,12 +1060,12 @@
     font-size: 12px;
   }
   .kt-trip-stop:last-child { border-bottom: 0; }
-  .kt-trip-stop.cur { background: rgba(245,158,11,0.16); font-weight: 800; }
+  .kt-trip-stop.cur { background: rgba(255,179,0,0.16); font-weight: 800; }
   .kt-trip-dot {
     width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto;
-    border: 2px solid #f59e0b; background: #07101f;
+    border: 2px solid #ffb300; background: #07101f;
   }
-  .kt-trip-stop.end .kt-trip-dot { background: #f59e0b; }
+  .kt-trip-stop.end .kt-trip-dot { background: #ffb300; }
   .kt-fw-foot {
     padding: 5px 10px;
     border-top: 1px solid rgba(148,163,184,0.12);
@@ -1145,10 +1145,10 @@
   .kt-hub-sub { margin: 8px 2px 4px; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: #9fb3c8; }
   .kt-hub-all, .kt-hub-lines { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
   .kt-hub-mav { background: #1E3F7E !important; color: #F8C766 !important; border: 1px solid #6F93D6; cursor: pointer; }
-  .kt-hub-bay { display: grid; grid-template-columns: minmax(34px,max-content) minmax(0,1fr) auto; gap: 8px; align-items: center; padding: 5px 3px; border-top: 1px solid rgba(255,159,26,.25); cursor: pointer; }
-  .kt-hub-bay:hover { background: rgba(255,159,26,.08); }
+  .kt-hub-bay { display: grid; grid-template-columns: minmax(34px,max-content) minmax(0,1fr) auto; gap: 8px; align-items: center; padding: 5px 3px; border-top: 1px solid rgba(255,179,0,.25); cursor: pointer; }
+  .kt-hub-bay:hover { background: rgba(255,179,0,.08); }
   .kt-hub-bay.on { background: rgba(57,255,20,.08); box-shadow: inset 3px 0 0 #39ff14; }
-  .kt-hub-code { font-weight: 900; color: #ffb547; }
+  .kt-hub-code { font-weight: 900; color: #ffb300; }
   .kt-hub-dist { font-size: 11px; color: #9fb3c8; font-variant-numeric: tabular-nums; }
   .kt-hub-none { color: #7d8ca3; }
   .kt-hub-note { margin: 4px 2px; font-size: 11px; color: #9fb3c8; }
@@ -1279,7 +1279,7 @@
 
 <div id="hudTopLeft">
   <div id="hudHeader">
-    <div id="verBadge"><span class="ver-dot"></span><span>v0.1.32.7</span></div>
+    <div id="verBadge"><span class="ver-dot"></span><span>v0.1.32.8</span></div>
     <button id="btnLayerDrawer" type="button" aria-controls="layerDrawer" aria-expanded="true" aria-label="Rétegek és járműszűrők" title="Rétegek és járműszűrők megnyitása / bezárása">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
         <path d="m12 2 10 5-10 5L2 7l10-5Z"/>
@@ -1348,8 +1348,8 @@
     <button id="btnPu" class="pill-btn on" type="button" aria-pressed="true"><span id="swPu" class="pill-swatch mav-ring"></span><span>MÁV Pu</span></button>
     <button id="btnMh" class="pill-btn on" type="button" aria-pressed="true"><span id="swMh" class="pill-swatch mav-ring"></span><span>MÁV Mh</span></button>
     <button id="btnMb" class="pill-btn on" type="button" aria-pressed="true"><span id="swMb" class="pill-swatch solid" style="background:#ff5cb8"></span><span>mávBUSZ</span></button>
-    <button id="btnVpu" class="pill-btn on" type="button" aria-pressed="true"><span id="swVpu" class="pill-swatch solid" style="background:#ff5a00"></span><span>Volán Pu</span></button>
-    <button id="btnVmh" class="pill-btn on" type="button" aria-pressed="true"><span id="swVmh" class="pill-swatch solid" style="background:#ffb547"></span><span>Volán Mh</span></button>
+    <button id="btnVpu" class="pill-btn on" type="button" aria-pressed="true"><span id="swVpu" class="pill-swatch solid" style="background:#ffb300"></span><span>Volán Pu</span></button>
+    <button id="btnVmh" class="pill-btn on" type="button" aria-pressed="true"><span id="swVmh" class="pill-swatch solid" style="background:#ffb300"></span><span>Volán Mh</span></button>
     <button id="btnBuszVa" class="pill-btn on" type="button" aria-pressed="true"><span id="swBuszVa" class="pill-swatch va-ring" style="background:#3d8bff"></span><span>Busz VÁ</span></button>
     <button id="btnBuszMh" class="pill-btn on" type="button" aria-pressed="true"><span id="swBuszMh" class="pill-swatch solid" style="background:#3d8bff"></span><span>Busz Mh</span></button>
     <button id="btnVillVa" class="pill-btn on" type="button" aria-pressed="true"><span id="swVillVa" class="pill-swatch va-ring" style="background:#ffd800"></span><span>Vill VÁ</span></button>
@@ -1361,7 +1361,7 @@
     <button id="btnHevVa" class="pill-btn on" type="button" aria-pressed="true"><span id="swHevVa" class="pill-swatch va-ring" style="background:#3ee6a4"></span><span>HÉV VÁ</span></button>
     <button id="btnHevMh" class="pill-btn on" type="button" aria-pressed="true"><span id="swHevMh" class="pill-swatch solid" style="background:#3ee6a4"></span><span>HÉV Mh</span></button>
     <button id="btnLive" class="pill-btn on" type="button" aria-pressed="true"><span class="pill-swatch live-dot"></span><span>Élő</span><span id="liveCnt" class="pill-cnt"></span></button>
-    <button id="btnPlanned" class="pill-btn on" type="button" aria-pressed="true" title="Menetrend szerinti, tervezett Volán-buszok"><span class="pill-swatch solid" style="background:#ffd400;opacity:.62"></span><span>Tervezett</span><span id="plannedCnt" class="pill-cnt"></span></button>
+    <button id="btnPlanned" class="pill-btn on" type="button" aria-pressed="true" title="Menetrend szerinti, tervezett Volán-buszok"><span class="pill-swatch solid" style="background:#ffb300;opacity:.62"></span><span>Tervezett</span><span id="plannedCnt" class="pill-cnt"></span></button>
   </div>
   <div id="fleetBar" class="hud-bar" role="group" aria-label="Élő jármű szűrő">
     <button class="pill-btn on px-chip" type="button" data-px="STZ" aria-pressed="true">STZ</button>
@@ -1812,8 +1812,8 @@ const STYLE_DEF = {
   mav_pu:   { size: 6,   color: '#ff3d3d', inner: '#ffffff', zoom: 12 },
   mav_mh:   { size: 4,   color: '#ff3d3d', inner: '#ffffff', zoom: 15 },
   mavbusz:  { size: 4,   color: '#ff5cb8', zoom: 15 },
-  volan:    { size: 6,   color: '#ff5a00', zoom: 13 },
-  volan_mh: { size: 4,   color: '#ffb547', zoom: 15 },
+  volan:    { size: 6,   color: '#ffb300', zoom: 13 },
+  volan_mh: { size: 4,   color: '#ffb300', zoom: 15 },
   busz_va:  { size: 6,   color: '#3d8bff', zoom: 13 },
   busz_mh:  { size: 4.5, color: '#3d8bff', zoom: 16 },
   vill_va:  { size: 6,   color: '#ffd800', zoom: 13 },
@@ -2284,7 +2284,7 @@ const VEH_CATS = {
   bkk_bus:  { fill: '#38bdf8', rim: '#e0f2fe', glow: '#38bdf8' },
   bkk_tram: { fill: '#ffd800', rim: '#fffbeb', glow: '#facc15' },
   bkk_trol: { fill: '#ff4d4f', rim: '#fee2e2', glow: '#f87171' },
-  volan:    { fill: '#ff9f1c', rim: '#ffedd5', glow: '#fb923c' },
+  volan:    { fill: '#ffb300', rim: '#ffedd5', glow: '#ffb300' },
   mav:      { fill: '#3ee6a4', rim: '#d1fae5', glow: '#34d399' },
   mine:     { fill: '#22d3ee', rim: '#ffffff', glow: '#67e8f9' }
 };
@@ -2292,7 +2292,7 @@ const VEH_CATS = {
 // KT-ból átvett viszonylat-/járműszínek. A VEH_CATS csak a szűrési kategóriákhoz és a korábbi színekhez marad.
 const KT_VEH_COLORS = {
   kt_bkk:     { fill: '#3d8bff', rim: '#e0f2fe', glow: '#3d8bff' },
-  kt_volan:   { fill: '#ffd400', rim: '#fffbeb', glow: '#ffd400' },
+  kt_volan:   { fill: '#ffb300', rim: '#fffbeb', glow: '#ffb300' },
   kt_tram:    { fill: '#ffd800', rim: '#fffbeb', glow: '#ffd800' },
   kt_trol:    { fill: '#ff3b30', rim: '#fee2e2', glow: '#ff3b30' },
   kt_hev:     { fill: '#3ee6a4', rim: '#d1fae5', glow: '#3ee6a4' },
@@ -2490,7 +2490,7 @@ function registerIcons() {
     map.addImage('veh-arrow-kt-area-off', ctx.getImageData(0, 0, 32, 32), { pixelRatio: 2 });
   }
   const arrowSpecs = Object.assign({}, VEH_CATS, KT_VEH_COLORS, {
-    kt_plate_y: { fill: '#ffb800', rim: '#fffbeb', glow: '#ffb800' }
+    kt_plate_y: { fill: '#ffb300', rim: '#fffbeb', glow: '#ffb300' }
   });
   Object.keys(arrowSpecs).forEach(cat => {
     const id = 'veh-arrow-' + cat;
@@ -3523,7 +3523,7 @@ function ensureAllLayers() {
   map.addLayer({
     id: 'volan-mh-label', type: 'symbol', source: 'volan-mh', minzoom: eff.volan_mh.zoom,
     layout: { 'text-field': ['case', ['==', ['get', 'hideHubName'], 1], '', ['get', 'name']], 'text-font': ['Noto Sans Medium'], 'text-size': 11, 'text-anchor': 'left', 'text-offset': [0.85, 0], 'text-padding': 4, 'text-max-width': 16 },
-    paint: { 'text-color': isNight ? '#ffd28a' : '#8a4b00', 'text-halo-color': lblHalo, 'text-halo-width': 2, 'text-halo-blur': 0.4 }
+    paint: { 'text-color': '#ffb300', 'text-halo-color': lblHalo, 'text-halo-width': 2, 'text-halo-blur': 0.4 }
   });
   map.addLayer({
     id: 'volan-pu-glow', type: 'circle', source: 'volan-pu', minzoom: 8,
@@ -3536,7 +3536,7 @@ function ensureAllLayers() {
   map.addLayer({
     id: 'volan-pu-label', type: 'symbol', source: 'volan-pu', minzoom: eff.volan.zoom,
     layout: { 'text-field': ['case', ['==', ['get', 'hideHubName'], 1], '', ['get', 'name']], 'text-font': ['Noto Sans Bold'], 'text-size': 12.5, 'text-anchor': 'left', 'text-offset': [0.95, 0], 'text-padding': 5, 'text-max-width': 18 },
-    paint: { 'text-color': isNight ? '#ff9d5c' : '#a83600', 'text-halo-color': lblHalo, 'text-halo-width': 2.2, 'text-halo-blur': 0.45 }
+    paint: { 'text-color': '#ffb300', 'text-halo-color': lblHalo, 'text-halo-width': 2.2, 'text-halo-blur': 0.45 }
   });
 
   // --- 2. BKK stop & terminus layers (busz, vill, troli, metro, hev) ---
@@ -3814,7 +3814,7 @@ function ensureAllLayers() {
         'text-allow-overlap': false
       },
       paint: {
-        'text-color': '#ffd400',
+        'text-color': '#ffb300',
         'text-opacity': 0.85,
         'text-halo-color': isNight ? 'rgba(5, 11, 24, 0.96)' : 'rgba(255, 255, 255, 0.96)',
         'text-halo-width': 2.2
@@ -4141,7 +4141,7 @@ function normalizeVehiclesToFeatures(rawList, refs) {
         lineColor: lineSpec.fill,
         busColorKey: sourceColor || plateLivery || colorKey,
         busColor: sourceColor ? KT_VEH_COLORS[sourceColor].fill :
-          plateLivery === 'kt_bkk' ? '#3d8bff' : plateLivery === 'kt_plate_y' ? '#ffb800' : lineSpec.fill,
+          plateLivery === 'kt_bkk' ? '#3d8bff' : plateLivery === 'kt_plate_y' ? '#ffb300' : lineSpec.fill,
         hasPlateLivery: (sourceColor || plateLivery) ? 1 : 0,
         bearing: bearing,
         staleFlag: v.stale ? 1 : 0,
@@ -4859,7 +4859,7 @@ function plannedLocate(trip, now) {
 function plannedLineColor(trip) {
   const ln = String(trip.ln || '');
   const vv = { routeId: 'volan_' + String(trip.route || ''), tripId: 'volan_' + String(trip.id || '') };
-  if (k304IsLiveVolan(vv, ln, { agencyId: 'volan' })) return '#ffd400';
+  if (k304IsLiveVolan(vv, ln, { agencyId: 'volan' })) return '#ffb300';
   return '#3d8bff';
 }
 
@@ -4888,8 +4888,8 @@ function refreshPlannedVehicles() {
         match: String(trip.match || ''),
         bearing: loc.bearing,
         lineColor: plannedLineColor(trip),
-        color: '#ffd400',
-        busColor: '#ffd400',
+        color: '#ffb300',
+        busColor: '#ffb300',
         plate: '',
         vid: String(trip.id || ''),
         isMine: 0,
@@ -4963,8 +4963,8 @@ function drawPlannedTrip(feat) {
     }
   }
   if (line.length < 2) line = [pos].concat(loc.coords.slice(loc.idx));
-  selectedTrip = { key: p.key, tripId: p.tripId, feat: feat, data: null, line: line, color: p.lineColor || '#ffd400', planned: true };
-  putSelectedTripLine(line, p.lineColor || '#ffd400');
+  selectedTrip = { key: p.key, tripId: p.tripId, feat: feat, data: null, line: line, color: p.lineColor || '#ffb300', planned: true };
+  putSelectedTripLine(line, p.lineColor || '#ffb300');
 
   if (!el) return;
   el.replaceChildren();
@@ -5398,10 +5398,10 @@ function renderBuszAblak(feat, triggerDelayFetch) {
     const dEl = document.getElementById('baDest');
     const dlEl = document.getElementById('baDelay');
     rEl.textContent = p.route || '—';
-    rEl.style.background = p.lineColor || '#ffd400';
+    rEl.style.background = p.lineColor || '#ffb300';
     rEl.style.color = '';
     pEl.textContent = 'Tervezett (menetrend)';
-    pEl.style.color = '#ffd400';
+    pEl.style.color = '#ffb300';
     mEl.style.display = 'none';
     dEl.textContent = p.headsign ? ('→ ' + p.headsign) : '';
     setDelayBadge(dlEl, null);
@@ -6909,13 +6909,13 @@ function kt326UpdateExtraBadges() {
     if (bay) {
       const b = document.createElement('span');
       b.textContent = bay;
-      b.style.setProperty('--line-color', '#ffe1a8');
+      b.style.setProperty('--line-color', '#ffb300');
       el.appendChild(b);
     }
     lines.slice(0, 6).forEach(ln => {
       const badge = document.createElement('span');
       badge.textContent = ln;
-      const color = s.kind === 'mavbusz' ? '#ff5cb8' : '#ffb15a';
+      const color = s.kind === 'mavbusz' ? '#ff5cb8' : '#ffb300';
       badge.style.setProperty('--line-color', color);
       badge.style.setProperty('--line-mid', '#8a4b00');
       badge.style.setProperty('--line-dark', '#3a2200');
@@ -6939,10 +6939,130 @@ map.on('zoomend', () => { try { kt326ApplyHubNameFilter(); kt326UpdateExtraBadge
 map.on('idle', () => { try { kt326ApplyHubNameFilter(); kt326UpdateExtraBadges(); } catch (_) {} });
 setInterval(() => { try { if (!map || map.getZoom() < 15) return; kt326ApplyHubNameFilter(); kt326UpdateExtraBadges(); } catch (_) {} }, 1500);
 
+
+// === v0.1.32.8: az alaptérkép azonos állomásnevének elrejtése a saját megállónév mellett ===
+let kt328Index = new Map();
+let kt328Indexed = false;
+let kt328Timer = null;
+const kt328BaseFilters = new Map();
+function kt328NameKey(name) {
+  return String(name || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/^budapest[\s,.-]+/, '')
+    .replace(/autobusz[\s-]*(palyaudvar|allomas|pu\.?)/g, 'autobuszallomas')
+    .replace(/\s+[mh]$/, '')
+    .replace(/[^a-z0-9]+/g, ' ').trim();
+}
+function kt328OwnVisible(entry) {
+  const z = map.getZoom();
+  return entry.layers.some(id => {
+    const l = map.style && map.getLayer(id);
+    if (!l) return false;
+    if (map.getLayoutProperty(id, 'visibility') === 'none') return false;
+    const min = l.minzoom == null ? 0 : l.minzoom;
+    return z >= min;
+  });
+}
+function kt328BuildIndex() {
+  const idx = new Map();
+  const ids = [
+    ['volan-pu', ['volan-pu-label']],
+    ['volan-mh', ['volan-mh-label']],
+    ['mavbusz-stops', ['mavbusz-label']]
+  ];
+  BKK_MODES.forEach(m => ids.push(['bkk-' + m.key, ['bkk-' + m.key + '-mh-label', 'bkk-' + m.key + '-va-label']]));
+  let haveVolan = true;
+  ids.forEach(([id, layers]) => {
+    const src = map.getSource(id);
+    let data = null;
+    try { data = src && src.serialize().data; } catch (_) {}
+    const fs = data && data.features;
+    if (!fs || !fs.length) { if (id === 'volan-pu' || id === 'volan-mh') haveVolan = false; return; }
+    fs.forEach(f => {
+      const pr = f.properties;
+      if (!pr || !pr.name || pr.hideHubName == 1 || !f.geometry) return;
+      const c = f.geometry.coordinates;
+      if (!c || !Number.isFinite(c[0])) return;
+      const name = kt328NameKey(pr.name);
+      if (!name) return;
+      let ly = layers;
+      if (id.startsWith('bkk-')) ly = [pr.va == 1 ? id + '-va-label' : id + '-mh-label'];
+      if (!idx.has(name)) idx.set(name, []);
+      idx.get(name).push({ lon: c[0], lat: c[1], layers: ly });
+    });
+  });
+  kt328Index = idx;
+  kt328Indexed = haveVolan && kt326HubSig === 'done';
+}
+function kt328DedupeBasemap() {
+  kt328Timer = null;
+  if (!map || !map.getStyle()) return;
+  const z = map.getZoom();
+  const layers = map.getStyle().layers.filter(l => l.type === 'symbol' && l.source === 'omt' &&
+    (l['source-layer'] === 'poi' || (l['source-layer'] === 'transportation' && /station/.test(l.id))));
+  if (!layers.length) return;
+  if (z < 14) {
+    layers.forEach(l => kt328SetFilter(l.id, []));
+    return;
+  }
+  if (!kt328Indexed) kt328BuildIndex();
+  const bySource = new Map();
+  layers.forEach(l => {
+    let pois = bySource.get(l['source-layer']);
+    if (!pois) {
+      try { pois = map.querySourceFeatures('omt', { sourceLayer: l['source-layer'] }) || []; } catch (_) { pois = []; }
+      bySource.set(l['source-layer'], pois);
+    }
+    const hide = new Set();
+    pois.forEach(f => {
+      if (!f.geometry || f.geometry.type !== 'Point' || !f.properties) return;
+      const pr = f.properties;
+      if (l['source-layer'] === 'poi' && pr.class !== 'bus' && pr.class !== 'railway' && pr.class !== 'rail' &&
+          !/station|bus_stop|tram_stop|halt/.test(String(pr.subclass || ''))) return;
+      const c = f.geometry.coordinates;
+      const names = [pr.name, pr['name:hu']].filter(Boolean).map(String);
+      for (const raw of names) {
+        const list = kt328Index.get(kt328NameKey(raw));
+        if (!list) continue;
+        if (list.some(e => Math.abs(e.lat - c[1]) < 0.0015 && Math.abs(e.lon - c[0]) < 0.0022 &&
+            distM(e.lat, e.lon, c[1], c[0]) <= 150 && kt328OwnVisible(e))) {
+          if (pr.name) hide.add(String(pr.name));
+          break;
+        }
+      }
+    });
+    kt328SetFilter(l.id, Array.from(hide).sort());
+  });
+}
+function kt328SetFilter(id, hide) {
+  if (!map.getLayer(id)) return;
+  const current = map.getFilter(id) || null;
+  let rec = kt328BaseFilters.get(id);
+  if (!rec || JSON.stringify(current) !== JSON.stringify(rec.applied)) {
+    rec = { base: current, applied: current };
+    kt328BaseFilters.set(id, rec);
+  }
+  let next = rec.base;
+  if (hide.length) {
+    const n = ['!', ['in', ['coalesce', ['get', 'name'], ''], ['literal', hide]]];
+    next = Array.isArray(rec.base) ? (rec.base[0] === 'all' ? rec.base.concat([n]) : ['all', rec.base, n]) : n;
+  }
+  if (JSON.stringify(current) === JSON.stringify(next)) { rec.applied = next; return; }
+  map.setFilter(id, next);
+  rec.applied = map.getFilter(id) || null;
+}
+function kt328Schedule() {
+  if (kt328Timer || !map) return;
+  if (map.getZoom() < 14 && !kt328BaseFilters.size) return;
+  kt328Timer = setTimeout(() => { try { kt328DedupeBasemap(); } catch (_) { kt328Timer = null; } }, 650);
+}
+map.on('moveend', kt328Schedule);
+map.on('sourcedata', e => { if (e && e.sourceId === 'omt' && e.isSourceLoaded && map.getZoom() >= 14) kt328Schedule(); });
+map.on('style.load', kt328Schedule);
+
 // Diagnostics & test hooks
 
 window.__kt3d = {
-  version: 'KT 3D v0.1.32.7',
+  version: 'KT 3D v0.1.32.8',
   map: map,
   state: state,
   get profile() { return state.activeProfile; },
@@ -7789,7 +7909,7 @@ const ktVolanTrip = (function() {
         type: 'line',
         source: 'volan-trip-line',
         layout: { 'line-join': 'round', 'line-cap': 'round' },
-        paint: { 'line-color': '#ffd400', 'line-width': ktThinRouteWidth(), 'line-opacity': 1 }
+        paint: { 'line-color': '#ffb300', 'line-width': ktThinRouteWidth(), 'line-opacity': 1 }
       }, ktRouteBeforeRoad());
     }
     if (map.getSource('volan-trip-line')) ktStreetLabelsAboveRoutes(false);
@@ -7801,8 +7921,8 @@ const ktVolanTrip = (function() {
         source: 'volan-trip-stops',
         paint: {
           'circle-radius': ['case', ['get', 'isEnd'], 6.5, 4.5],
-          'circle-color': ['case', ['get', 'isEnd'], '#f59e0b', '#0b1622'],
-          'circle-stroke-color': '#fde68a',
+          'circle-color': ['case', ['get', 'isEnd'], '#ffb300', '#0b1622'],
+          'circle-stroke-color': '#ffb300',
           'circle-stroke-width': 2.2
         }
       });
@@ -8016,7 +8136,7 @@ async function openVolanStopWindow(info) {
     const keys = [...M.keys()].sort(natSortHu);
     plBar.innerHTML = keys.map(p =>
       '<span class="kt-vol-pg" title="Kocsiállás ' + esc(p) + '"><b>k.' + esc(p) + '</b>' +
-      [...M.get(p)].sort(natSortHu).map(ln => '<span style="color:#fcd34d;font-weight:700">' + esc(ln) + '</span>').join(' ') +
+      [...M.get(p)].sort(natSortHu).map(ln => '<span style="color:#ffb300;font-weight:700">' + esc(ln) + '</span>').join(' ') +
       '</span>'
     ).join('');
     plBar.hidden = false;
@@ -10357,8 +10477,150 @@ const ktSearchX = (function() {
     return await potPromptPlate();
   }
 
+
+  // ===== v0.1.32.8: tervezett Volán-jármű pótlása közvetlenül a GTFS-menetrendből =====
+  const potGtfsDates = new Map();
+  const potGtfsFallback = new Map();
+  async function potGtfsTrip(id, sd) {
+    id = String(id || '');
+    sd = String(sd || potGtfsDates.get(id) || (POT && POT.sd) || sdToday129());
+    potGtfsDates.set(id, sd);
+    if (potGtfsFallback.has(id + '@' + sd)) return potGtfsFallback.get(id + '@' + sd);
+    try {
+      if (srvCfg()) {
+        const g = await k71Trip(id, sd);
+        if (g && g.trip && Array.isArray(g.stops) && g.stops.length) return g;
+      }
+    } catch (_) {}
+    if (!plannedData) {
+      try {
+        const resp = await fetch(PLANNED_URL, { cache: 'force-cache' });
+        const d = resp.ok ? await resp.json() : null;
+        if (d && Array.isArray(d.trips) && d.stops) {
+          const t = d.trips.find(x => String(x.id) === id && String(x.date) === sd);
+          if (t) return potGtfsFromPlanned(t, d);
+        }
+      } catch (_) {}
+    }
+    if (plannedData) {
+      const t = (plannedData.trips || []).find(x => String(x.id) === id && String(x.date) === sd);
+      if (t) return potGtfsFromPlanned(t, plannedData);
+    }
+    return null;
+  }
+  function potGtfsFromPlanned(t, d) {
+    const stops = (t.stops || []).map(q => {
+      const st = d.stops[q[0]] || [String(q[0]), null, null];
+      const sid = String(q[0]);
+      const station = sid.replace(/_\d+$/, '');
+      return [sid, station, st[0], st[2], st[1], '', +q[1] || null, +q[2] || null];
+    });
+    let shape = [];
+    try {
+      if (t.shape && d.shapes && d.shapes[t.shape]) shape = plannedDecodeShape(d.shapes[t.shape]).map(c => [c[1], c[0]]);
+    } catch (_) {}
+    const g = { status: 'OK', date: String(t.date || ''), trip: { id: String(t.id), route: String(t.route || ''), ln: String(t.ln || ''), hs: String(t.hs || '') }, stops: stops, shape: shape, fallback: true };
+    potGtfsFallback.set(String(t.id) + '@' + String(t.date || ''), g);
+    return g;
+  }
+  function potGtfsAsFutar(g) {
+    if (!g || !g.trip || !g.stops || !g.stops.length) return null;
+    const t = g.trip, rs = {};
+    const sts = g.stops.map(q => {
+      const sid = String(q[0]);
+      rs[sid] = { name: q[2] || sid, lat: q[3], lon: q[4] };
+      return { stopId: sid, arrivalTime: q[6] || q[7] || null, departureTime: q[7] || q[6] || null };
+    });
+    return { data: { entry: { serviceDate: String(g.date || ''), stopTimes: sts, gtfsShape: g.shape || [] },
+      references: { stops: rs, trips: { [String(t.id)]: { routeId: String(t.route || ''), tripHeadsign: String(t.hs || t.dest || '') } },
+        routes: { [String(t.route || '')]: { shortName: String(t.ln || ''), type: 'BUS', agencyId: 'volan' } } } } };
+  }
+  async function potGtfsDepartures(stop, sd, cache) {
+    const sid = String(stop[1] || stop[0] || '');
+    const key = sid + '@' + sd;
+    if (cache.has(key)) return cache.get(key);
+    let list = null;
+    if (srvCfg()) {
+      try {
+        const u = srvUrl() + '/api/volan/departures?stop=' + encodeURIComponent(sid) + '&date=' + encodeURIComponent(sd);
+        const r = await fetchJsonTimeout(u, { 'X-KT-Token': srvTok() }, 14000);
+        if (r && r.status === 'OK' && Array.isArray(r.list)) list = r.list;
+      } catch (_) {}
+    }
+    if (!list) {
+      list = [];
+      ((plannedData && plannedData.trips) || []).forEach(t => {
+        if (!t.stops || !t.stops.length) return;
+        const first = String(t.stops[0][0] || '');
+        const st = plannedData.stops[first] || [];
+        const same = first.replace(/_\d+$/, '') === sid.replace(/_\d+$/, '') ||
+          (st[0] && potNameKey(st[0]) === potNameKey(stop[2])) ;
+        if (same) list.push([+t.stops[0][2] || +t.stops[0][1], String(t.ln || ''), String(t.hs || ''), String(t.id), String(t.route || ''), '', String(t.date || sd)]);
+      });
+    }
+    cache.set(key, list);
+    return list;
+  }
+  async function potGtfsChain(id, sd) {
+    let cur = await potGtfsTrip(id, sd);
+    if (!cur) return [];
+    const chain = [];
+    const seen = new Set([String(id)]);
+    const cache = new Map();
+    const toInfo = (g, prob) => {
+      const t = g.trip, a = g.stops[0], z = g.stops[g.stops.length - 1];
+      const o = { id: String(t.id), ln: String(t.ln || ''), route: String(t.route || ''), head: String(t.hs || t.dest || ''),
+        dep: a[7] || a[6] || null, pdep: null, depN: a[2] || '', depS: String(a[0] || ''),
+        arr: z[6] || z[7] || null, arrN: z[2] || '', arrS: String(z[0] || ''), dx: 1, prob: prob ? 1 : 0,
+        gtfsDate: String(g.date || sd) };
+      return o;
+    };
+    chain.push(toInfo(cur, false));
+    for (let i = 0; i < 8; i++) {
+      const z = cur.stops[cur.stops.length - 1];
+      const arr = +(z[6] || z[7] || 0);
+      if (!arr) break;
+      const date = String(cur.date || sd);
+      const list = await potGtfsDepartures(z, date, cache);
+      const cands = list.filter(x => {
+        if (!x || !x[3] || seen.has(String(x[3]))) return false;
+        const t = +x[0];
+        if (!t || t < arr - 120 || t > arr + 90 * 60) return false;
+        return String(x[4] || '') === String(cur.trip.route || '') ||
+          (!!cur.trip.ln && String(x[1] || '') === String(cur.trip.ln));
+      }).sort((a, b) => (+a[0]) - (+b[0]));
+      let next = null;
+      for (const c of cands.slice(0, 4)) {
+        const g = await potGtfsTrip(String(c[3]), String(c[6] || date));
+        seen.add(String(c[3]));
+        if (!g || !g.stops || !g.stops.length) continue;
+        const a = g.stops[0], e = g.stops[g.stops.length - 1];
+        const dep = +(a[7] || a[6] || c[0] || 0);
+        if (dep < arr - 120 || dep > arr + 90 * 60) continue;
+        const near = String(a[1] || a[0]) === String(z[1] || z[0]) ||
+          (a[3] != null && z[3] != null && distM(+a[3], +a[4], +z[3], +z[4]) <= 350);
+        if (!near) continue;
+        if (e[3] != null && z[3] != null && distM(+e[3], +e[4], +z[3], +z[4]) < 80 && g.stops.length > 2) continue;
+        next = g;
+        break;
+      }
+      if (!next) break;
+      chain.push(toInfo(next, true));
+      cur = next;
+    }
+    return chain;
+  }
+
   async function potFetchTripFull(tripId) {
     if (!tripId) return null;
+    if (/^hkir_/i.test(String(tripId)) && (potGtfsDates.has(String(tripId)) || (POT && POT.gtfs && (POT.trips || []).some(t => t.id === tripId)))) {
+      let sd = potGtfsDates.get(String(tripId));
+      if (!sd && POT) {
+        const t = (POT.trips || []).find(x => x.id === tripId);
+        sd = (t && t.gtfsDate) || POT.sd;
+      }
+      return potGtfsAsFutar(await potGtfsTrip(tripId, sd));
+    }
     try {
       return await futarGet('trip-details.json', { tripId: tripId, includeReferences: 'stops,trips,routes' });
     } catch (_) {
@@ -10381,7 +10643,8 @@ const ktSearchX = (function() {
       arrS: t.arrS || '',
       can: !!t.can,
       dx: t.dx ? 1 : 0,
-      prob: t.prob ? 1 : 0
+      prob: t.prob ? 1 : 0,
+      ...(t.gtfsDate ? { gtfsDate: String(t.gtfsDate) } : {})
     };
   }
 
@@ -10457,6 +10720,9 @@ const ktSearchX = (function() {
       const rs = refs.stops || {};
       const sts = (entry && Array.isArray(entry.stopTimes)) ? entry.stopTimes : [];
       let coords = [];
+      if (entry && Array.isArray(entry.gtfsShape) && entry.gtfsShape.length >= 2) {
+        coords = entry.gtfsShape.map(c => [+c[1], +c[0]]);
+      }
       if (entry && entry.polyline && entry.polyline.points) {
         try { coords = decodeSelectedTripPoly(entry.polyline.points); } catch (_) {}
       }
@@ -10705,7 +10971,17 @@ const ktSearchX = (function() {
     let curTripObj = null;
     let mode = opts.mode || '';
 
-    if (tripId && (!blk || !rid || !ln)) {
+    let gtfsTrips = null;
+    if (opts.gtfs) {
+      gtfsTrips = await potGtfsChain(tripId, sd);
+      mode = 'volan';
+      if (gtfsTrips.length) {
+        ln = gtfsTrips[0].ln || ln;
+        rid = gtfsTrips[0].route || rid;
+      }
+      blk = '';
+    }
+    if (!opts.gtfs && tripId && (!blk || !rid || !ln)) {
       const j = await potFetchTripFull(tripId);
       const entry = j && j.data && j.data.entry;
       const refs = (j && j.data && j.data.references) || {};
@@ -10737,7 +11013,10 @@ const ktSearchX = (function() {
     let L = null;
     let chain = 'forda';
     let rem = [];
-    if (mode === 'volan' || mode === 'metro') {
+    if (opts.gtfs) {
+      chain = 'prob';
+      rem = gtfsTrips || [];
+    } else if (mode === 'volan' || mode === 'metro') {
       // Metro block data, when present, gives the real forda; otherwise a probable continuation.
       if (mode === 'metro' && blk) {
         try { L = await dayPlan129(blk, sd, rid ? [rid] : []); } catch (_) { L = null; }
@@ -10780,7 +11059,8 @@ const ktSearchX = (function() {
       sd: sd,
       at: nowS128(),
       curTripId: (rem[0] && rem[0].id) || tripId || '',
-      trips: rem.map(potCleanTrip)
+      trips: rem.map(potCleanTrip),
+      ...(opts.gtfs ? { gtfs: true } : {})
     };
     potSave(POT);
     potOpen(true);
@@ -10808,15 +11088,36 @@ const ktSearchX = (function() {
     try {
       baMsg('Pótlás betöltése…');
       let tripId = p.tripId || p.lastTripId || (lk && lk.trip) || '';
-      // v0.1.32.5: a tervezett Volán hkir_ menetét ugyanazzal a feloldóval váltjuk FUTÁR tripId-re, mint a megálló indulásait.
+      let useGtfs = false;
       if (p.planned && /^hkir_/i.test(String(tripId))) {
-        let stopId = '', sch = 0;
+        const raw = String(tripId);
+        let matched = '';
         try {
-          const trips = (plannedData && plannedData.trips) || [];
-          const tr = trips.find(x => String(x.id) === String(tripId) && (!p.serviceDate || String(x.date) === String(p.serviceDate))) || trips.find(x => String(x.id) === String(tripId));
-          if (tr && tr.stops && tr.stops.length) { stopId = String(tr.stops[0][0] || ''); sch = Number(tr.stops[0][1] || tr.stops[0][2] || 0); }
-        } catch (_) {}
-        tripId = await potResolveVolanDepartureTrip({ tripId: tripId, stopId: stopId, sch: sch });
+          const direct = p.match ? 'volan_' + String(p.match) : '';
+          const usable = async id => {
+            if (!/^volan_/i.test(String(id || ''))) return false;
+            try {
+              const j = await futarGet('trip-details.json', { tripId: id, includeReferences: 'stops,trips,routes' });
+              return !!(j && j.data && j.data.entry && Array.isArray(j.data.entry.stopTimes) && j.data.entry.stopTimes.length);
+            } catch (_) { return false; }
+          };
+          const find = async () => {
+            if (direct && await usable(direct)) return direct;
+            let stopId = '', sch = 0;
+            const trips = (plannedData && plannedData.trips) || [];
+            const tr = trips.find(x => String(x.id) === raw && (!p.serviceDate || String(x.date) === String(p.serviceDate))) || trips.find(x => String(x.id) === raw);
+            if (tr && tr.stops && tr.stops.length) { stopId = String(tr.stops[0][0] || ''); sch = Number(tr.stops[0][1] || tr.stops[0][2] || 0); }
+            const resolved = await potResolveVolanDepartureTrip({ tripId: raw, stopId: stopId, sch: sch });
+            if (resolved !== direct && await usable(resolved)) return resolved;
+            return '';
+          };
+          let timer = null;
+          try {
+            matched = await Promise.race([find(), new Promise(resolve => { timer = setTimeout(() => resolve(''), 5000); })]);
+          } finally { if (timer) clearTimeout(timer); }
+        } catch (_) { matched = ''; }
+        if (matched) tripId = matched;
+        else useGtfs = true;
       }
       const ok = await potBuildAndActivate({
         srcPlate: p.plateNorm || p.plate || '',
@@ -10827,6 +11128,7 @@ const ktSearchX = (function() {
         sd: p.serviceDate || (lk && lk.sd) || sdToday129(),
         tripId: tripId,
         headsign: p.headsign || (lk && lk.hs) || '',
+        gtfs: useGtfs,
         mode: (p.cat === 'volan' || p.lastCat === 'volan' || p.planned) ? 'volan' : potModeOf(p.routeId || (lk && lk.rid) || '', p.tripId || p.lastTripId || (lk && lk.trip) || '', p.route || (lk && lk.ln) || '', '', false, p.colorKey || (lk && lk.ck) || '')
       });
       if (ok) baMsg('Pótlás átvéve: ' + POT.ln + ' · ' + potChainTag(POT));
@@ -12090,8 +12392,8 @@ function kt3dHubOctagonParts(features, m, lon, lat, name, zoom) {
 
 // ===== KT 3D v0.1.32.2: Volán 3D megállótábla · Volán végállomás-torony · nagyobb láthatatlan bökési felület =====
 (function kt3dV1322() {
-  const ORANGE_MH = '#ffb547';
-  const ORANGE_PU = '#ff5a00';
+  const ORANGE_MH = '#ffb300';
+  const ORANGE_PU = '#ffb300';
   const PINK = '#ff5cb8';
   const SRC = 'kt3d-volan-sign';
   let mavPts = null;
@@ -12179,7 +12481,7 @@ function kt3dHubOctagonParts(features, m, lon, lat, name, zoom) {
     const nameMode = { name, mode: 'volan', stopLon: lon, stopLat: lat, pu: 1, volanTower: 1 };
     const sides = 12;
     pushTowerPart(features, discPoly(lon, lat, 4.3, sides), Object.assign({ part: 'plinth', h: 1.3, b: 0, color: col }, nameMode));
-    pushTowerPart(features, discPoly(lon, lat, 3.2, sides), Object.assign({ part: 'plinth2', h: 2.1, b: 1.3, color: shadeHex(col, 0.82) }, nameMode));
+    pushTowerPart(features, discPoly(lon, lat, 3.2, sides), Object.assign({ part: 'plinth2', h: 2.1, b: 1.3, color: col }, nameMode));
     const body0 = 2.1, body1 = 23.5, bodyH = body1 - body0;
     const bodyRadius = u => {
       if (u < 0.34) return 1.05 + 0.35 * (u / 0.34);
@@ -12190,11 +12492,11 @@ function kt3dHubOctagonParts(features, m, lon, lat, name, zoom) {
     for (let i = 0; i < 11; i++) {
       const u0 = i / 11, u1 = (i + 1) / 11, r = bodyRadius((u0 + u1) / 2);
       const z0 = body0 + bodyH * u0, z1 = body0 + bodyH * u1;
-      pushTowerPart(features, discPoly(lon, lat, r, sides), Object.assign({ part: 'body', h: z1, b: z0, color: (i % 2 === 0) ? shadeHex(col, 1.08) : shadeHex(col, 0.78) }, nameMode));
+      pushTowerPart(features, discPoly(lon, lat, r, sides), Object.assign({ part: 'body', h: z1, b: z0, color: (i % 2 === 0) ? col : col }, nameMode));
       if (r > widestR) { widestR = r; widestZ = (z0 + z1) / 2; }
     }
     pushTowerPart(features, annulusPoly(lon, lat, widestR + 0.55, widestR - 0.05, sides), Object.assign({ part: 'ring', h: widestZ + 0.45, b: widestZ - 0.45, color: col }, nameMode));
-    pushTowerPart(features, discPoly(lon, lat, 0.28, 8), Object.assign({ part: 'mast', h: 44.5, b: body1, color: shadeHex(col, 1.15) }, nameMode));
+    pushTowerPart(features, discPoly(lon, lat, 0.28, 8), Object.assign({ part: 'mast', h: 44.5, b: body1, color: col }, nameMode));
   }
   function buildVolanSigns() {
     const features = [];
@@ -12239,11 +12541,11 @@ function kt3dHubOctagonParts(features, m, lon, lat, name, zoom) {
     if (!map.getSource(id)) map.addSource(id, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     const before = map.getLayer('buildings-3d') ? 'buildings-3d' : undefined;
     if (!map.getLayer(id + '-fill')) {
-      const layer = { id: id + '-fill', type: 'fill', source: id, minzoom: 14, paint: { 'fill-color': '#ff5a00', 'fill-opacity': 0.05 } };
+      const layer = { id: id + '-fill', type: 'fill', source: id, minzoom: 14, paint: { 'fill-color': '#ffb300', 'fill-opacity': 0.05 } };
       if (before) map.addLayer(layer, before); else map.addLayer(layer);
     }
     if (!map.getLayer(id + '-line')) {
-      const layer = { id: id + '-line', type: 'line', source: id, minzoom: 14, layout: { 'line-join': 'round' }, paint: { 'line-color': '#ff5a00', 'line-width': 3.2, 'line-opacity': 0.95 } };
+      const layer = { id: id + '-line', type: 'line', source: id, minzoom: 14, layout: { 'line-join': 'round' }, paint: { 'line-color': '#ffb300', 'line-width': 3.2, 'line-opacity': 0.95 } };
       if (before) map.addLayer(layer, before); else map.addLayer(layer);
     }
     const features = [];
