@@ -1236,6 +1236,8 @@
   .pot-card-btns button.ok{background:#39ff14;color:#041208;border-color:#9eff8a}
   /* v0.1.31: Volán / metró valószínű folytatás */
   .pot-prob{display:inline-block;margin-left:4px;padding:0 4px;border:1px dashed #ffd166;border-radius:3px;color:#ffd166;font:800 10px/1.4 system-ui,sans-serif;vertical-align:baseline}
+  .pot-check{border:1px dashed #ffd166;border-radius:4px;background:rgba(255,209,102,.08)}
+  .fdr:has(.pot-prob){border:1px dashed rgba(255,209,102,.85);border-radius:4px}
   .pot-note{margin:0 0 6px;padding:4px 6px;border-left:2px dashed #ffd166;color:#ffe2a3;font-size:11px;line-height:1.35}
 
 </style>
@@ -2120,7 +2122,7 @@ function buildMavbuszGeoJson() {
     features.push({
       type: 'Feature',
       geometry: { type: 'Point', coordinates: [+s[2], +s[1]] },
-      properties: { name: String(s[0] || '') }
+      properties: { name: String(s[0] || ''), lines: String(s[4] || '') }
     });
   }
   return { type: 'FeatureCollection', features };
@@ -3515,7 +3517,7 @@ function ensureAllLayers() {
   });
   map.addLayer({
     id: 'volan-mh-label', type: 'symbol', source: 'volan-mh', minzoom: eff.volan_mh.zoom,
-    layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Medium'], 'text-size': 11, 'text-anchor': 'left', 'text-offset': [0.85, 0], 'text-padding': 4, 'text-max-width': 16 },
+    layout: { 'text-field': ['case', ['==', ['get', 'hideHubName'], 1], '', ['get', 'name']], 'text-font': ['Noto Sans Medium'], 'text-size': 11, 'text-anchor': 'left', 'text-offset': [0.85, 0], 'text-padding': 4, 'text-max-width': 16 },
     paint: { 'text-color': isNight ? '#ffd28a' : '#8a4b00', 'text-halo-color': lblHalo, 'text-halo-width': 2, 'text-halo-blur': 0.4 }
   });
   map.addLayer({
@@ -3528,7 +3530,7 @@ function ensureAllLayers() {
   });
   map.addLayer({
     id: 'volan-pu-label', type: 'symbol', source: 'volan-pu', minzoom: eff.volan.zoom,
-    layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Bold'], 'text-size': 12.5, 'text-anchor': 'left', 'text-offset': [0.95, 0], 'text-padding': 5, 'text-max-width': 18 },
+    layout: { 'text-field': ['case', ['==', ['get', 'hideHubName'], 1], '', ['get', 'name']], 'text-font': ['Noto Sans Bold'], 'text-size': 12.5, 'text-anchor': 'left', 'text-offset': [0.95, 0], 'text-padding': 5, 'text-max-width': 18 },
     paint: { 'text-color': isNight ? '#ff9d5c' : '#a83600', 'text-halo-color': lblHalo, 'text-halo-width': 2.2, 'text-halo-blur': 0.45 }
   });
 
@@ -3597,7 +3599,7 @@ function ensureAllLayers() {
     });
     map.addLayer({
       id: srcId + '-mh-label', type: 'symbol', source: srcId, filter: ['==', ['get', 'va'], 0], minzoom: mhSt.zoom,
-      layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Medium'], 'text-size': 11, 'text-anchor': 'left', 'text-offset': [0.85, 0], 'text-padding': 4, 'text-max-width': 16 },
+      layout: { 'text-field': ['case', ['==', ['get', 'hideHubName'], 1], '', ['get', 'name']], 'text-font': ['Noto Sans Medium'], 'text-size': 11, 'text-anchor': 'left', 'text-offset': [0.85, 0], 'text-padding': 4, 'text-max-width': 16 },
       paint: { 'text-color': lblCol, 'text-halo-color': lblHalo, 'text-halo-width': 2, 'text-halo-blur': 0.4 }
     });
 
@@ -3624,7 +3626,7 @@ function ensureAllLayers() {
     });
     map.addLayer({
       id: srcId + '-va-label', type: 'symbol', source: srcId, filter: ['==', ['get', 'va'], 1], minzoom: vaSt.zoom,
-      layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Bold'], 'text-size': 12.2, 'text-anchor': 'left', 'text-offset': [0.95, 0], 'text-padding': 5, 'text-max-width': 17 },
+      layout: { 'text-field': ['case', ['==', ['get', 'hideHubName'], 1], '', ['get', 'name']], 'text-font': ['Noto Sans Bold'], 'text-size': 12.2, 'text-anchor': 'left', 'text-offset': [0.95, 0], 'text-padding': 5, 'text-max-width': 17 },
       paint: { 'text-color': lblCol, 'text-halo-color': lblHalo, 'text-halo-width': 2.2, 'text-halo-blur': 0.45 }
     });
   });
@@ -3643,7 +3645,7 @@ function ensureAllLayers() {
   });
   map.addLayer({
     id: 'mavbusz-label', type: 'symbol', source: 'mavbusz-stops', minzoom: eff.mavbusz.zoom,
-    layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Bold'], 'text-size': 11.5, 'text-anchor': 'left', 'text-offset': [0.85, 0], 'text-padding': 4, 'text-max-width': 16 },
+    layout: { 'text-field': ['case', ['==', ['get', 'hideHubName'], 1], '', ['get', 'name']], 'text-font': ['Noto Sans Bold'], 'text-size': 11.5, 'text-anchor': 'left', 'text-offset': [0.85, 0], 'text-padding': 4, 'text-max-width': 16 },
     paint: { 'text-color': isNight ? '#ff7cc8' : '#c4146e', 'text-halo-color': lblHalo, 'text-halo-width': 2.2, 'text-halo-blur': 0.4 }
   });
 
@@ -3948,7 +3950,7 @@ async function loadVolanStops() {
       if (!x || !Number.isFinite(+x[0]) || !Number.isFinite(+x[1])) continue;
       const name = String(x[2] || '').trim();
       if (!name) continue;
-      const feat = { type: 'Feature', geometry: { type: 'Point', coordinates: [+x[0], +x[1]] }, properties: { name: name } };
+      const feat = { type: 'Feature', geometry: { type: 'Point', coordinates: [+x[0], +x[1]] }, properties: { name: name, sid: String(x[3] || '') } };
       if (volanIsPu(name)) pu.push(feat);
       else mh.push(feat);
     }
@@ -5143,7 +5145,32 @@ const selectedTripClock = new Intl.DateTimeFormat('hu-HU', {
   timeZone: 'Europe/Budapest', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
 });
 
+function kt326BrightOrange(color) {
+  const s = String(color || '').trim();
+  const m = /^#([0-9a-f]{6})$/i.exec(s);
+  if (!m) return color;
+  const n = parseInt(m[1], 16);
+  let r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b);
+  if (max === 0) return color;
+  const d = max - min;
+  let h = 0;
+  if (d) {
+    if (max === r) h = ((g - b) / d) % 6;
+    else if (max === g) h = (b - r) / d + 2;
+    else h = (r - g) / d + 4;
+    h *= 60; if (h < 0) h += 360;
+  }
+  const l = (max + min) / 510;
+  if (h < 12 || h > 42 || l > 0.72) return color;
+  const f = Math.min(1.45, 0.78 / Math.max(l, 0.2));
+  r = Math.min(255, Math.round(r * f + 28));
+  g = Math.min(255, Math.round(g * f + 18));
+  b = Math.min(255, Math.round(b * f + 6));
+  return '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0')).join('');
+}
 function putSelectedTripLine(coords, color) {
+  color = kt326BrightOrange(color);
   const src = map && map.getSource('selected-vehicle-route');
   if (src) src.setData({
     type: 'FeatureCollection',
@@ -5485,6 +5512,46 @@ function syncDrone() {
   b.setAttribute('aria-pressed', String(active));
 }
 
+
+function kt326DroneHeading(sel) {
+  const fallback = Number.isFinite(+sel.properties.bearing) ? +sel.properties.bearing : map.getBearing();
+  try {
+    const line = (typeof selectedTrip !== 'undefined' && selectedTrip && selectedTrip.line && selectedTrip.key === sel.properties.key) ? selectedTrip.line : null;
+    if (!line || line.length < 2) return fallback;
+    const pos = sel.geometry.coordinates;
+    const cum = [0];
+    for (let i = 1; i < line.length; i++) cum.push(cum[i - 1] + distM(line[i - 1][1], line[i - 1][0], line[i][1], line[i][0]));
+    let bestI = 0, bestD = Infinity, bestS = 0;
+    for (let i = 1; i < line.length; i++) {
+      const ax = line[i - 1][0], ay = line[i - 1][1], bx = line[i][0], by = line[i][1];
+      const dx = bx - ax, dy = by - ay;
+      const l2 = dx * dx + dy * dy;
+      let u = l2 ? ((pos[0] - ax) * dx + (pos[1] - ay) * dy) / l2 : 0;
+      u = Math.max(0, Math.min(1, u));
+      const px = ax + dx * u, py = ay + dy * u;
+      const d = distM(pos[1], pos[0], py, px);
+      if (d < bestD) { bestD = d; bestI = i; bestS = cum[i - 1] + (cum[i] - cum[i - 1]) * u; }
+    }
+    if (bestD > 80) return fallback;
+    const at = s => {
+      s = Math.max(0, Math.min(cum[cum.length - 1], s));
+      let i = 1;
+      while (i < cum.length - 1 && cum[i] < s) i++;
+      const span = cum[i] - cum[i - 1] || 1;
+      const u = (s - cum[i - 1]) / span;
+      return [line[i - 1][0] + (line[i][0] - line[i - 1][0]) * u, line[i - 1][1] + (line[i][1] - line[i - 1][1]) * u];
+    };
+    const look = 55;
+    const a = at(bestS - look), b = at(bestS + look);
+    const dlon = (b[0] - a[0]) * Math.cos(((a[1] + b[1]) / 2) * Math.PI / 180);
+    const dlat = b[1] - a[1];
+    if (Math.hypot(dlon, dlat) < 1e-8) return fallback;
+    let deg = Math.atan2(dlon, dlat) * 180 / Math.PI;
+    if (deg < 0) deg += 360;
+    return deg;
+  } catch (_) { return fallback; }
+}
+
 function droneTick(now) {
   drone.raf = 0;
   if (!droneActive()) {
@@ -5499,13 +5566,17 @@ function droneTick(now) {
     if (sel) {
       const current = map.getCenter();
       const target = sel.geometry.coordinates;
-      const heading = Number.isFinite(+sel.properties.bearing) ? +sel.properties.bearing : map.getBearing();
+      const heading = kt326DroneHeading(sel);
       const bearing = map.getBearing();
       const delta = vehShortestDelta(bearing, heading);
       const distance = distM(current.lat, current.lng, target[1], target[0]);
       if (Math.abs(delta) > .01 || distance > .02 || Math.abs(map.getPitch() - 60) > .01 || Math.abs(map.getZoom() - drone.zoom) > .00001) {
         const alpha = 1 - Math.exp(-dt / 220);
-        const nextBearing = Math.abs(delta) <= .01 ? heading : bearing + delta * alpha;
+        const maxStep = 28 * (dt / 1000);
+        let step = Math.abs(delta) <= .01 ? 0 : delta * alpha;
+        if (step > maxStep) step = maxStep;
+        if (step < -maxStep) step = -maxStep;
+        const nextBearing = bearing + step;
         const nextCenter = distance <= .02 || distance > 1000 ? target :
           [current.lng + (target[0] - current.lng) * alpha, current.lat + (target[1] - current.lat) * alpha];
         map.jumpTo({
@@ -6611,6 +6682,202 @@ var stopLineBadges = (function() {
   map.on('moveend', update);
   return { update: update, hit: hit };
 })();
+
+
+// === v0.1.32.6: csomóponti név egyszer, Volán/MÁVBUSZ viszonylatszám a tábla fölött ===
+function kt326NormName(name) {
+  return String(name || '').toLowerCase().replace(/^budapest,?\s*/, '').replace(/\s+m$/, '').replace(/[^a-záéíóöőúüű0-9]+/g, ' ').trim();
+}
+function kt326MarkHubNames(features) {
+  if (!features || !features.length) return features;
+  const groups = new Map();
+  features.forEach((f, i) => {
+    const name = kt326NormName(f.properties && f.properties.name);
+    if (!name) return;
+    if (!groups.has(name)) groups.set(name, []);
+    groups.get(name).push(i);
+  });
+  features.forEach(f => { if (f.properties) f.properties.hideHubName = 0; });
+  groups.forEach(idxs => {
+    if (idxs.length < 2) return;
+    const parent = idxs.map((_, i) => i);
+    const find = i => { while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i]; } return i; };
+    for (let a = 0; a < idxs.length; a++) for (let b = a + 1; b < idxs.length; b++) {
+      const fa = features[idxs[a]], fb = features[idxs[b]];
+      const d = distM(fa.geometry.coordinates[1], fa.geometry.coordinates[0], fb.geometry.coordinates[1], fb.geometry.coordinates[0]);
+      if (d <= 280) parent[find(a)] = find(b);
+    }
+    const clusters = new Map();
+    idxs.forEach((_, i) => {
+      const r = find(i);
+      if (!clusters.has(r)) clusters.set(r, []);
+      clusters.get(r).push(idxs[i]);
+    });
+    clusters.forEach(members => {
+      if (members.length < 2) return;
+      let lat = 0, lon = 0;
+      members.forEach(i => { lon += features[i].geometry.coordinates[0]; lat += features[i].geometry.coordinates[1]; });
+      lat /= members.length; lon /= members.length;
+      let keep = members[0], bd = Infinity;
+      members.forEach(i => {
+        const d = distM(lat, lon, features[i].geometry.coordinates[1], features[i].geometry.coordinates[0]);
+        if (d < bd) { bd = d; keep = i; }
+      });
+      members.forEach(i => { features[i].properties.hideHubName = i === keep ? 0 : 1; });
+    });
+  });
+  return features;
+}
+let kt326HubSig = '';
+function kt326ApplyHubNameFilter() {
+  if (kt326HubSig === 'done') return;
+  if (!map || map.getZoom() < 15) return;
+  const ids = ['volan-pu', 'volan-mh', 'mavbusz-stops'];
+  BKK_MODES.forEach(m => ids.push('bkk-' + m.key));
+  const packs = [];
+  const seen = new Set();
+  ids.forEach(id => {
+    const src = map.getSource(id);
+    if (!src) return;
+    let data;
+    try { data = src.serialize().data; } catch (_) { return; }
+    if (!data || !data.features || !data.features.length) return;
+    packs.push({ src, data });
+    seen.add(id);
+  });
+  if (!seen.has('volan-pu') || !seen.has('volan-mh')) return;
+  const sig = packs.map(p => p.data.features.length).join(',');
+  if (!packs.length || sig === kt326HubSig) return;
+  kt326HubSig = 'done';
+  const all = [];
+  packs.forEach(p => p.data.features.forEach(f => all.push(f)));
+  kt326MarkHubNames(all);
+  packs.forEach(p => p.src.setData(p.data));
+}
+
+const kt326LineOverlay = document.createElement('div');
+kt326LineOverlay.id = 'kt326StopLines';
+kt326LineOverlay.setAttribute('aria-hidden', 'true');
+kt326LineOverlay.style.cssText = 'position:absolute;inset:0;overflow:hidden;pointer-events:none;';
+map.getCanvasContainer().appendChild(kt326LineOverlay);
+let kt326VolanLines = null;
+let kt326BadgeEls = [];
+
+async function kt326LoadVolanLines() {
+  if (kt326VolanLines) return kt326VolanLines;
+  try {
+    const resp = await fetch(PLANNED_URL, { cache: 'force-cache' });
+    const d = resp.ok ? await resp.json() : null;
+    const byStop = new Map();
+    ((d && d.trips) || []).forEach(tr => {
+      const ln = String(tr.ln || '').trim();
+      if (!ln) return;
+      (tr.stops || []).forEach(s => {
+        const sid = String(s[0] || '');
+        if (!sid) return;
+        if (!byStop.has(sid)) byStop.set(sid, new Set());
+        byStop.get(sid).add(ln);
+      });
+    });
+    kt326VolanLines = byStop;
+  } catch (_) { kt326VolanLines = new Map(); }
+  return kt326VolanLines;
+}
+
+function kt326BayOf(sid) {
+  const m = /_(\d+)$/.exec(String(sid || ''));
+  return m ? m[1] : '';
+}
+
+const kt326StopCache = new Map();
+function kt326CollectExtraStops() {
+  const out = [];
+  let bounds = null;
+  try { bounds = map.getBounds(); } catch (_) {}
+  const pad = 0.004;
+  const addSrc = (id, kind) => {
+    const src = map.getSource(id);
+    if (!src) return;
+    let feats = kt326StopCache.get(id);
+    if (!feats) {
+      let data;
+      try { data = src.serialize().data; } catch (_) { return; }
+      feats = (data && data.features) || [];
+      if (feats.length) kt326StopCache.set(id, feats);
+    }
+    feats.forEach(f => {
+      const c = f.geometry && f.geometry.coordinates;
+      if (!c) return;
+      if (bounds && (c[0] < bounds.getWest() - pad || c[0] > bounds.getEast() + pad || c[1] < bounds.getSouth() - pad || c[1] > bounds.getNorth() + pad)) return;
+      out.push({ kind, lon: c[0], lat: c[1], name: f.properties && f.properties.name, sid: f.properties && f.properties.sid, lines: f.properties && f.properties.lines });
+    });
+  };
+  if (state.showVpu) addSrc('volan-pu', 'volan');
+  if (state.showVmh) addSrc('volan-mh', 'volan');
+  if (state.showMb) addSrc('mavbusz-stops', 'mavbusz');
+  return out;
+}
+
+function kt326UpdateExtraBadges() {
+  if (!map) return;
+  const zoom = map.getZoom(), pitch = map.getPitch();
+  if (zoom < 17 || pitch < MH_FLAT_PITCH) {
+    kt326LineOverlay.replaceChildren();
+    kt326BadgeEls = [];
+    return;
+  }
+  const stops = kt326CollectExtraStops();
+  const frag = document.createDocumentFragment();
+  stops.forEach(s => {
+    let lines = [];
+    let bay = '';
+    if (s.kind === 'mavbusz') {
+      lines = String(s.lines || '').split(/\s*[\/,;]\s*/).map(x => x.trim()).filter(Boolean);
+    } else if (kt326VolanLines && s.sid) {
+      const set = kt326VolanLines.get(String(s.sid));
+      if (set) lines = Array.from(set);
+      bay = kt326BayOf(s.sid);
+    }
+    if (!lines.length && !bay) return;
+    const pt = map.project([s.lon, s.lat]);
+    const el = document.createElement('div');
+    el.className = 'kt3d-stop-lines';
+    el.style.position = 'absolute';
+    el.style.left = '0';
+    el.style.top = '0';
+    el.style.transform = 'translate(' + pt.x.toFixed(1) + 'px,' + (pt.y - 28).toFixed(1) + 'px) translate(-50%,-100%)';
+    if (bay) {
+      const b = document.createElement('span');
+      b.textContent = bay;
+      b.style.setProperty('--line-color', '#ffe1a8');
+      el.appendChild(b);
+    }
+    lines.slice(0, 6).forEach(ln => {
+      const badge = document.createElement('span');
+      badge.textContent = ln;
+      const color = s.kind === 'mavbusz' ? '#ff5cb8' : '#ffb15a';
+      badge.style.setProperty('--line-color', color);
+      badge.style.setProperty('--line-mid', '#8a4b00');
+      badge.style.setProperty('--line-dark', '#3a2200');
+      el.appendChild(badge);
+    });
+    if (lines.length > 6) {
+      const more = document.createElement('span');
+      more.className = 'kt3d-lines-more';
+      more.textContent = '+' + (lines.length - 6);
+      el.appendChild(more);
+    }
+    frag.appendChild(el);
+  });
+  kt326LineOverlay.replaceChildren(frag);
+}
+
+kt326LoadVolanLines().then(() => kt326UpdateExtraBadges());
+let kt326LastBadge = 0;
+map.on('moveend', () => { try { kt326ApplyHubNameFilter(); kt326UpdateExtraBadges(); } catch (_) {} });
+map.on('zoomend', () => { try { kt326ApplyHubNameFilter(); kt326UpdateExtraBadges(); } catch (_) {} });
+map.on('idle', () => { try { kt326ApplyHubNameFilter(); kt326UpdateExtraBadges(); } catch (_) {} });
+setInterval(() => { try { if (!map || map.getZoom() < 15) return; kt326ApplyHubNameFilter(); kt326UpdateExtraBadges(); } catch (_) {} }, 1500);
 
 // Diagnostics & test hooks
 
@@ -10209,7 +10476,7 @@ const ktSearchX = (function() {
     if (nx) {
       const dep = nx.pdep || nx.dep;
       nextHtml = '<div class="pot-next">' +
-        '<div class="qtk">KÖVETKEZŐ MENET · ' + esc128(nx.ln || POT.ln || '?') + (nx.prob ? ' <span class="pot-prob">valószínű</span>' : '') + '</div>' +
+        '<div class="qtk">KÖVETKEZŐ MENET · ' + esc128(nx.ln || POT.ln || '?') + (nx.prob ? ' <span class="pot-prob">valószínű · ellenőrizendő</span>' : '') + '</div>' +
         '<div><b>' + fmtClock(dep) + '</b> ' + esc128(nx.depN || '') + ' → <b>' + fmtClock(nx.arr) + '</b> ' + esc128(nx.arrN || nx.head || '') + '</div>' +
         '<div id="ktPotlasStops" class="pot-stops">' + (potStopsForId === nx.id ? potStopsHtml : '') + '</div>' +
       '</div>';
@@ -10221,10 +10488,10 @@ const ktSearchX = (function() {
       return '<div class="fdr ' + cls + (t.can ? ' can' : '') + '" data-tid="' + esc128(t.id) + '">' +
         '<span class="fdt">' + fmtClock(t.pdep || t.dep) + '</span>' +
         '<span class="fdn">' + esc128(t.ln || POT.ln || '?') + '</span>' +
-        '<span class="fdrt">' + (t.prob ? '<span class="pot-prob">valószínű</span> ' : '') + esc128(t.depN || '') + ' → ' + esc128(t.arrN || t.head || '') + '</span>' +
+        '<span class="fdrt">' + (t.prob ? '<span class="pot-prob">valószínű · ellenőrizendő</span> ' : '') + esc128(t.depN || '') + ' → ' + esc128(t.arrN || t.head || '') + '</span>' +
         '<span class="fda">' + fmtClock(t.arr) + '</span></div>';
     }).join('');
-    const probNote = potIsProb(POT) ? '<div class="pot-note">A folytatás <b>valószínű</b>: ' + (POT.mode === 'metro' ? 'a végállomásról ellenkező irányba induló következő menetek' : 'azonos viszonylatnak az érkezési végállomásról induló következő menetei') + '. Nem igazolt forda' + (POT.mode === 'volan' ? ' (a Volán forda nem nyilvános)' : '') + '.</div>' : '';
+    const probNote = potIsProb(POT) ? '<div class="pot-note pot-check">Ellenőrizendő: a folytatás <b>valószínű</b>, a menetrendből következtetett, nem igazolt fordaadat. ' + (POT.mode === 'metro' ? 'a végállomásról ellenkező irányba induló következő menetek' : 'azonos viszonylatnak az érkezési végállomásról induló következő menetei') + '. Nem igazolt forda' + (POT.mode === 'volan' ? ' (a Volán forda nem nyilvános)' : '') + '.</div>' : '';
     b.innerHTML = probNote + nextHtml + '<div class="fdsum">' + (potIsProb(POT) ? 'Átvett menet és valószínű folytatás: ' : 'Átvett forda: ') + (POT.trips || []).length + ' menet</div>' + rowsHtml;
     b.querySelectorAll('.fdr[data-tid]').forEach(row => {
       row.addEventListener('click', () => {
@@ -10270,7 +10537,7 @@ const ktSearchX = (function() {
     return 'bkk';
   }
   function potIsProb(o) { return !!(o && o.chain === 'prob'); }
-  function potChainTag(o) { return potIsProb(o) ? 'valószínű folytatás' : ('forda ' + ((o && o.fl) || '?')); }
+  function potChainTag(o) { return potIsProb(o) ? 'valószínű folytatás · ellenőrizendő' : ('forda ' + ((o && o.fl) || '?')); }
 
   async function potTripInfo(tripId) {
     const j = await potFetchTripFull(tripId);
