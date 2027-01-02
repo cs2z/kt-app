@@ -2,11 +2,11 @@
 <html lang="hu">
 <head>
 <meta charset="utf-8">
-<meta name="kt-version" content="KT 3D v0.1.28.2">
+<meta name="kt-version" content="KT 3D v0.1.29">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#050b18">
-<title>KT 3D v0.1.28.2</title>
+<title>KT 3D v0.1.29</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="https://185-208-226-186.sslip.io/maps/lib/maplibre-gl.css">
 <style>
@@ -1154,6 +1154,31 @@
   .kt-hub-deps { margin-top: 8px; border-top: 1px solid var(--border); }
   .kt-hub-depbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .kt-hub-deptitle { font-weight: 800; }
+
+  .ba-trip .qfd,.ba-trip .qtrl{display:inline-block;margin-top:4px;padding:0;border:0;background:none;color:#3d8bff;font:800 12.5px/26px ui-monospace,Menlo,Consolas,monospace;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+  .ba-trip .qtrl{color:#ffb547}
+  .ba-act.trl{border-color:#8a96a6}
+  .ba-act.trl.on{background:#ffb547;color:#1a1204}
+  .ba-dst .qdrt{min-height:28px;padding:2px 10px;border:1px solid rgba(25,240,255,.65);border-radius:8px;background:rgba(25,240,255,.1);color:#19f0ff;font:900 12px/22px ui-monospace,Menlo,Consolas,monospace;cursor:pointer}
+  .ba-dst .qdrt:disabled{border-color:#4a5462;background:none;color:#7d8794;cursor:not-allowed}
+  #ktFdw{position:fixed;z-index:40;width:min(360px,calc(100% - 16px));max-height:62%;display:flex;flex-direction:column;border:1px solid #3d8bff;border-radius:2px;background:rgba(1,4,9,.96);box-shadow:0 0 8px rgba(61,139,255,.45),0 4px 14px rgba(0,0,0,.6);color:#e6edf5;font:700 12px/1.35 ui-monospace,Menlo,Consolas,monospace}
+  #ktFdw .fdwh{display:flex;align-items:center;gap:6px;min-height:34px;padding:0 4px 0 8px;border-bottom:1px solid rgba(61,139,255,.45);cursor:grab;touch-action:none;user-select:none}
+  #ktFdw .fdwt{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:900;color:#cfe2ff}
+  #ktFdw .fdwx{flex:0 0 auto;width:34px;height:32px;padding:0;border:0;background:none;color:#ff4552;font:900 16px/32px ui-monospace,Menlo,Consolas,monospace;cursor:pointer}
+  #ktFdw .fdwb{overflow:auto;padding:4px 6px 6px}
+  #ktFdw .fdr{display:grid;grid-template-columns:auto 1fr;gap:0 8px;padding:4px;border-left:2px solid transparent;border-bottom:1px solid rgba(255,255,255,.06)}
+  #ktFdw .fdr.past .fdn{color:#7d8794}
+  #ktFdw .fdr.cur{border-left-color:#3ee6a4;background:rgba(62,230,164,.1)}
+  #ktFdw .fdr.can .fdn{text-decoration:line-through}
+  #ktFdw .fdsum{color:#9fb0c3;font-size:11px;margin:2px 0 4px}
+  #ktRtrc,#ktAspInfo{position:fixed;z-index:39;left:8px;bottom:78px;max-width:min(360px,calc(100% - 16px));padding:6px 28px 6px 8px;border:1px solid #39ff14;background:rgba(1,4,9,.94);color:#e6edf5;font:700 12px/1.35 ui-monospace,Menlo,Consolas,monospace}
+  #ktAspInfo{bottom:150px;border-color:#ffb547;padding-right:8px}
+  #ktRtrc .rtx{position:absolute;right:2px;top:2px;border:0;background:none;color:#ff4552;font:900 16px/22px ui-monospace,Menlo,Consolas,monospace;cursor:pointer}
+  #ktRtrc.err{border-color:#ff4552}
+  .trle{padding:0 4px;border:1px solid #ffb547;background:rgba(1,4,9,.92);color:#ffb547;font:800 11px/16px ui-monospace,Menlo,Consolas,monospace;pointer-events:none}
+  .trlz{background:#ffb547;color:#000}
+
+  .trltl{padding:0 3px;color:#ffb547;font:800 10px/14px ui-monospace,Menlo,Consolas,monospace;text-shadow:0 0 3px #000,0 0 3px #000;pointer-events:none}
 </style>
 
 <style id="kt3d-v128">
@@ -1214,7 +1239,7 @@
 
 <div id="hudTopLeft">
   <div id="hudHeader">
-    <div id="verBadge"><span class="ver-dot"></span><span>v0.1.28.2</span></div>
+    <div id="verBadge"><span class="ver-dot"></span><span>v0.1.29</span></div>
     <button id="btnLayerDrawer" type="button" aria-controls="layerDrawer" aria-expanded="true" aria-label="Rétegek és járműszűrők" title="Rétegek és járműszűrők megnyitása / bezárása">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
         <path d="m12 2 10 5-10 5L2 7l10-5Z"/>
@@ -3528,6 +3553,10 @@ function normalizeVehiclesToFeatures(rawList, refs) {
         bearing: bearing,
         staleFlag: v.stale ? 1 : 0,
         forda: (function(){ const m = /^[^_]+_(\w+?)_(\d+)_(\d+)$/.exec((tr && tr.blockId) || ''); return m ? m[2] : ''; })(),
+        blockId: String((tr && tr.blockId) || ''),
+        routeId: String(v.routeId || (tr && tr.routeId) || ''),
+        serviceDate: String(v.serviceDate || ''),
+        lastUpdateTime: Number(v.lastUpdateTime) || 0,
         inactiveState: (v.stale || (Number(v.lastUpdateTime) > 0 && Date.now() / 1000 - (Number(v.lastUpdateTime) > 1e12 ? Number(v.lastUpdateTime) / 1000 : Number(v.lastUpdateTime)) > 900)) ? 'OFF' : (!v.tripId ? 'ASP' : ''),
         areaState: '',
         route: routeShort,
@@ -6031,7 +6060,7 @@ var stopLineBadges = (function() {
 // Diagnostics & test hooks
 
 window.__kt3d = {
-  version: 'KT 3D v0.1.28.2',
+  version: 'KT 3D v0.1.29',
   map: map,
   state: state,
   get profile() { return state.activeProfile; },
@@ -8272,7 +8301,8 @@ const ktSearchX = (function() {
       return '<div class="' + cls.join(' ') + '" data-plate="' + esc128(p.plateNorm) + '" data-ghost="1"><i class="lkpd"></i><div class="lkpb"><div class="lkph">' +
         (p.route ? '<span class="lkln">' + esc128(p.route) + '</span> ' : '') + '<b>' + (it.mine ? '★ ' : '') + plate + '</b></div>' +
         '<div class="lkpt">utoljára látva: ' + esc128(whenTxt(it.t)) + ' · ' + esc128(ageTxt(it.t)) + ' ezelőtt</div>' +
-        '<div class="lkpw">utolsó ismert hely · nincs friss jel – a hely elavult (KI)</div></div></div>';
+        '<div class="lkpw">utolsó ismert hely · nincs friss jel – a hely elavult (KI)' + (LKP[p.plateNorm] && LKP[p.plateNorm].dep ? ' · ' + esc128(LKP[p.plateNorm].dep) + ' telephely' : '') + '</div>' +
+        '<div class="lkps">forrás: ' + (LKP[p.plateNorm] && LKP[p.plateNorm].src === 'szerver' ? 'szerver (utolsó ismert hely)' : LKP[p.plateNorm] && LKP[p.plateNorm].src === 'futar' ? 'FUTÁR (a busz utolsó jele)' : 'helyi tár') + '</div></div></div>';
     }
     const line = it.asp ? 'ASP' : (p.route || '?');
     const mini = it.mini;
@@ -8421,6 +8451,14 @@ const ktSearchX = (function() {
     let feat = a.dataset.ghost ? null : (featureForPlate(pn) || null);
     if (!feat) feat = ghostFeature(pn);
     if (feat) { rtHiddenByUser = false; renderBuszAblak(feat, true); }
+    if (feat && feat.properties && feat.properties.offGhost && typeof lksPlate === 'function') {
+      const gp = pn;
+      lksPlate(gp).then(() => {
+        if (!selectedBusFeature || selectedBusFeature.properties.plateNorm !== gp || !selectedBusFeature.properties.offGhost) return;
+        const nf = ghostFeature(gp);
+        if (nf) { selectedBusFeature = nf; renderBuszAblak(nf, false); refreshBusOverlays(); }
+      }).catch(() => {});
+    }
   }, true);
 
   // ---- busz ablak: production actions ----
@@ -8525,7 +8563,8 @@ const ktSearchX = (function() {
     const p = feat.properties;
     if (p.planned) { el.innerHTML = ''; return; }
     if (p.offGhost) {
-      el.innerHTML = '<div class="qtk">OFFLINE</div><div class="qtl">utoljára látva: ' + esc128(whenTxt(p.lastT)) + ' · ' + esc128(ageTxt(p.lastT)) + ' ezelőtt</div><div class="qtl">utolsó ismert hely · nincs friss jel – a hely elavult (KI)</div>';
+      const lk = LKP[p.plateNorm] || {};
+      el.innerHTML = '<div class="qtk">OFFLINE</div><div class="qtl">utoljára látva: ' + esc128(whenTxt(p.lastT)) + ' · ' + esc128(ageTxt(p.lastT)) + ' ezelőtt</div><div class="qtl">utolsó ismert hely · nincs friss jel – a hely elavult (KI)' + (lk.dep ? ' · ' + esc128(lk.dep) + ' telephely' : '') + '</div><div class="qtl">forrás: ' + (lk.src === 'szerver' ? 'szerver (utolsó ismert hely)' : lk.src === 'futar' ? 'FUTÁR (a busz utolsó jele)' : 'helyi tár') + '</div>';
       return;
     }
     if (!p.tripId) { el.innerHTML = '<div class="qtk">MENET</div><div class="qtl">nincs bejelentkezett menet</div>'; return; }
@@ -8588,6 +8627,659 @@ const ktSearchX = (function() {
     if (ev.key === 'kt_myplate') { state.myPlate = readMyPlate(); }
     if (['kt_ibx', 'kt_meet', 'kt_kovet', 'kt_kjtiles', 'kt_myplate', 'kt_tasks', 'kt_tkmsel'].includes(ev.key)) { ibxBtnUpd(); applyVehicleFilter(); }
   });
+
+  // ===== KT 3D v0.1.29: következő menet + forda-ablak · ASP követés · útvonal · szerveres utolsó ismert hely =====
+  const LINE_G = {"0050":"5","0070":"7","0090":"9","0100":"10","0110":"11","0130":"13","0150":"15","0160":"16","0210":"21","0220":"22","0250":"25","0260":"26","0270":"27","0290":"29","0300":"30","0310":"31","0320":"32","0330":"33","0340":"34","0350":"35","0360":"36","0380":"38","0390":"39","0400":"40","0440":"44","0450":"45","0460":"46","0530":"53","0540":"54","0550":"55","0570":"57","0580":"58","0630":"63","0640":"64","0650":"65","0660":"66","0670":"67","0680":"68","0710":"71","0850":"85","0870":"87","0880":"88","0910":"91","0920":"92","0930":"93","0950":"95","0960":"96","0980":"98","0990":"99","1020":"102","1040":"104","1050":"105","1060":"106","1070":"107","1100":"110","1110":"111","1120":"112","1130":"113","1140":"114","1160":"116","1170":"117","1180":"118","1190":"119","1200":"120","1210":"121","1230":"123","1240":"124","1250":"125","1260":"126","1280":"128","1290":"129","1300":"130","1310":"131","1340":"134","1350":"135","1360":"136","1370":"137","1380":"138","1390":"139","1400":"140","1410":"141","1440":"144","1460":"146","1470":"147","1480":"148","1490":"149","1500":"150","1510":"151","1520":"152","1530":"153","1540":"154","1550":"155","1560":"156","1570":"157","1580":"158","1590":"159","1600":"160","1610":"161","1620":"162","1640":"164","1650":"165","1660":"166","1700":"170","1720":"172","1730":"173","1740":"174","1750":"175","1780":"178","1790":"179","1810":"181","1820":"182","1830":"183","1840":"184","1850":"185","1870":"187","1880":"188","1910":"191","1940":"194","1950":"195","1960":"196","1970":"197","1980":"198","2040":"204","2100":"210","2120":"212","2130":"213","2140":"214","2160":"216","2170":"217","2180":"218","2190":"219","2200":"220","2210":"221","2220":"222","2240":"224","2250":"225","2300":"230","2310":"231","2360":"236","2370":"237","2380":"238","2400":"240","2430":"243","2440":"244","2500":"250","2510":"251","2530":"253","2570":"257","2600":"260","2620":"262","2640":"264","2660":"266","2680":"268","2690":"269","2700":"270","2720":"272","2740":"274","2750":"275","2770":"277","2780":"278","2790":"279","2800":"280","2810":"281","2870":"287","2910":"291","2960":"296","2970":"297","2980":"298","9010":"901","9050":"905","9070":"907","9080":"908","9090":"909","9100":"910","9120":"912","9140":"914","9170":"917","9180":"918","9220":"922","9230":"923","9300":"930","9310":"931","9330":"933","9340":"934","9370":"937","9380":"938","9400":"940","9410":"941","9430":"943","9460":"946","9480":"948","9500":"950","9550":"955","9580":"958","9600":"960","9630":"963","9640":"964","9660":"966","9690":"969","9720":"972","9790":"979","9800":"980","9830":"983","9840":"984","9850":"985","9870":"987","9880":"988","9920":"992","9940":"994","9950":"995","9970":"997"};
+  function famKeyOf(blockId) { const m = /^([^_]+_\w+?)_(\d+)_(\d+)$/.exec(blockId || ''); return m ? m[1] : null; }
+  function forgalmiOf(blockId) { const m = /^[^_]+_(\w+?)_(\d+)_(\d+)$/.exec(blockId || ''); return m ? { fam: m[1], f: m[2] } : null; }
+  function fordaLabelOf(blockId) { const fg = forgalmiOf(blockId); if (!fg) return ''; return (LINE_G[fg.fam] || fg.fam) + '/' + fg.f; }
+  function sdToday129() { const d = new Date(); return d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0'); }
+  async function pool129(items, n, fn) {
+    let i = 0;
+    await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => {
+      while (i < items.length) { const it = items[i++]; try { await fn(it); } catch (_) {} }
+    }));
+  }
+  const dayMem129 = {};
+  const dayProm129 = {};
+  const routeInfoCache = {};
+  async function routeInfo129(rid) {
+    if (routeInfoCache[rid]) return routeInfoCache[rid];
+    const j = await futarGet('route-details.json', { routeId: rid, includeReferences: 'stops' });
+    const e = j.data.entry, rs = (j.data.references && j.data.references.stops) || {};
+    const o = { terms: [] };
+    for (const va of e.variants || []) {
+      const s = va.stopIds || [];
+      if (s.length) [s[0], s[s.length - 1]].forEach(x => { if (!o.terms.includes(x)) o.terms.push(x); });
+    }
+    routeInfoCache[rid] = o;
+    return o;
+  }
+  function loadDay129(fk, sd, seeds, prog) {
+    const ck = 'day3_' + fk + '_' + sd;
+    if (dayMem129[ck]) return Promise.resolve(dayMem129[ck]);
+    if (!dayProm129[ck]) dayProm129[ck] = loadDay0129(fk, sd, seeds, prog).finally(() => { delete dayProm129[ck]; });
+    return dayProm129[ck];
+  }
+  async function loadDay0129(fk, sd, seeds, prog) {
+    const ck = 'day3_' + fk + '_' + sd;
+    if (dayMem129[ck]) return dayMem129[ck];
+    try { const c = JSON.parse(lsGet(ck) || 'null'); if (c && c.trips && c.trips.length) { dayMem129[ck] = c; return c; } } catch (_) {}
+    const y = +sd.slice(0, 4), mo = +sd.slice(4, 6) - 1, d = +sd.slice(6, 8);
+    const t0 = Math.round(new Date(y, mo, d, 3, 0, 0).getTime() / 1000);
+    const routes = new Set((seeds || []).filter(Boolean)), done = new Set(), trips = {}, extra = new Set(), stK = {}, endDone = new Set(), sibDone = new Set();
+    let total = 0, cnt = 0;
+    for (let round = 0; round < 8; round++) {
+      const terms = [];
+      for (const rid of [...routes]) { try { (await routeInfo129(rid)).terms.forEach(s => { if (!done.has(s) && !terms.includes(s)) terms.push(s); }); } catch (_) {} }
+      extra.forEach(s => { if (!done.has(s) && !terms.includes(s)) terms.push(s); });
+      if (!terms.length) break;
+      const jobs = [];
+      terms.forEach(s => { done.add(s); for (let w = 0; w < 4; w++) jobs.push([s, t0 + w * 21600]); });
+      total += jobs.length;
+      await pool129(jobs, 3, async ([sid, tm]) => {
+        const j = await futarGet('arrivals-and-departures-for-stop.json', { stopId: sid, time: tm, minutesBefore: 0, minutesAfter: 360, limit: 200, includeReferences: 'trips,stops,routes' });
+        cnt++; prog && prog(cnt, total);
+        const R = (j.data && j.data.references) || {}, rt = R.trips || {}, rr = R.routes || {}, rs = R.stops || {};
+        for (const s of (j.data && j.data.entry && j.data.entry.stopTimes) || []) {
+          const t = rt[s.tripId]; if (!t || famKeyOf(t.blockId) !== fk) continue;
+          if (s.serviceDate && String(s.serviceDate) !== String(sd)) continue;
+          routes.add(t.routeId);
+          const o = trips[s.tripId] || (trips[s.tripId] = { id: s.tripId, block: t.blockId, route: t.routeId, ln: (rr[t.routeId] || {}).shortName || '', head: t.tripHeadsign || '' });
+          const sid1 = s.stopId || sid, nm = (rs[sid1] || {}).name || sid1;
+          if (s.departureTime && s.stopSequence <= 1) { o.dep = s.departureTime; o.depN = nm; o.depS = sid1; o.pdep = s.predictedDepartureTime || null; o.can = !!s.canceled; }
+          if (!s.departureTime && s.arrivalTime && (o.as == null || s.stopSequence > o.as)) { o.as = s.stopSequence; o.arr = s.arrivalTime; o.arrN = nm; o.arrS = sid1; const x = rs[sid1]; if (x && x.lat != null) stK[sid1] = { lat: x.lat, lon: x.lon, name: x.name }; }
+        }
+      });
+      const grp = {};
+      Object.values(trips).forEach(o => { if (o.arrS) return; const k = o.route + '|' + o.head + '|' + (o.depS || ''); if (!endDone.has(k)) (grp[k] = grp[k] || []).push(o); });
+      const gk = Object.keys(grp); total += gk.length;
+      await pool129(gk, 3, async k => {
+        endDone.add(k);
+        try {
+          const d0 = await getSharedTripDetails(grp[k][0].id, 15000);
+          cnt++; prog && prog(cnt, total);
+          const sts = (d0 && d0.data && d0.data.entry && d0.data.entry.stopTimes) || [];
+          const rs = (d0 && d0.data && d0.data.references && d0.data.references.stops) || {};
+          if (!sts.length) return;
+          const z = sts[sts.length - 1], zs = rs[z.stopId] || {};
+          grp[k].forEach(o => { o.arrS = z.stopId; if (!o.arrN) o.arrN = zs.name || ''; });
+          if (zs.lat != null) stK[z.stopId] = { lat: zs.lat, lon: zs.lon, name: zs.name };
+        } catch (_) {}
+      });
+      const cands = [...new Set(Object.values(trips).map(o => o.arrS).filter(Boolean))].filter(x => !sibDone.has(x));
+      total += cands.length;
+      await pool129(cands, 3, async sid => {
+        sibDone.add(sid); extra.add(sid);
+        const S = stK[sid]; if (!S) return;
+        try {
+          const j = await futarGet('stops-for-location.json', { lat: S.lat, lon: S.lon, radius: 200 });
+          cnt++; prog && prog(cnt, total);
+          const L = (j.data && (j.data.list || (j.data.entry && j.data.entry.list))) || [];
+          const normN = x => String(x || '').toLowerCase();
+          L.forEach(x => { if (x && x.id && normN(x.name) === normN(S.name)) extra.add(x.id); });
+        } catch (_) {}
+      });
+    }
+    const D = { t: Date.now(), fk: fk, sd: sd, trips: Object.values(trips) };
+    if (D.trips.length) { dayMem129[ck] = D; try { lsSet(ck, JSON.stringify(D)); } catch (_) {} }
+    return D;
+  }
+  async function dayPlan129(blockId, sd, seeds) {
+    const fk = famKeyOf(blockId), fg = forgalmiOf(blockId);
+    if (!fk || !fg || !sd) return null;
+    let D = dayMem129['day3_' + fk + '_' + sd];
+    if (!D) { try { D = await loadDay129(fk, sd, seeds); } catch (_) { return null; } }
+    if (!D || !D.trips) return null;
+    const pre = fk + '_' + fg.f + '_';
+    const L = D.trips.filter(t => String(t.block || '').indexOf(pre) === 0);
+    const need = L.filter(t => !t.dep && !t.dx);
+    if (need.length) {
+      await pool129(need, 3, async t => {
+        try {
+          const d0 = await getSharedTripDetails(t.id, 15000);
+          const sts = (d0 && d0.data && d0.data.entry && d0.data.entry.stopTimes) || [];
+          const rs = (d0 && d0.data && d0.data.references && d0.data.references.stops) || {};
+          if (!sts.length) return;
+          const a = sts[0], z = sts[sts.length - 1];
+          t.dep = a.departureTime || a.arrivalTime || t.dep; t.depN = (rs[a.stopId] || {}).name || t.depN; t.depS = t.depS || a.stopId;
+          t.arrS = z.stopId; t.arr = z.arrivalTime || z.departureTime || t.arr; t.arrN = (rs[z.stopId] || {}).name || t.arrN; t.dx = 1;
+        } catch (_) {}
+      });
+    }
+    return L.sort((a, b) => ((a.dep || a.arr || 0) - (b.dep || b.arr || 0)));
+  }
+  async function tiFill129(ts) {
+    const need = (ts || []).filter(t => t && !t.dx);
+    if (!need.length) return;
+    await pool129(need, 3, async t => {
+      try {
+        const d0 = await getSharedTripDetails(t.id, 15000);
+        const sts = (d0 && d0.data && d0.data.entry && d0.data.entry.stopTimes) || [];
+        const rs = (d0 && d0.data && d0.data.references && d0.data.references.stops) || {};
+        if (sts.length) {
+          const a = sts[0], z = sts[sts.length - 1];
+          t.dep = a.departureTime || a.arrivalTime || t.dep; t.depN = (rs[a.stopId] || {}).name || t.depN;
+          if (a.predictedDepartureTime) t.pdep = a.predictedDepartureTime;
+          t.arrS = z.stopId; t.arr = z.arrivalTime || z.departureTime || t.arr; t.arrN = (rs[z.stopId] || {}).name || t.arrN; t.dx = 1;
+        }
+      } catch (_) {}
+    });
+  }
+  function tiNext129(cur, L) {
+    if (!L || !L.length) return null;
+    let i = L.findIndex(t => t.id === cur.id);
+    if (i < 0) { const d0 = cur.dep || 0; i = L.findIndex(t => (t.dep || 0) >= d0) - 1; if (i < -1) i = L.length - 1; }
+    const nx = L.slice(i + 1).find(t => !t.can && !t.miss);
+    if (!nx) return { none: 1 };
+    const ca = cur.parr || cur.arr || 0;
+    let ed = nx.pdep || null; const est = !nx.pdep;
+    if (!ed) ed = Math.max(nx.dep || 0, ca);
+    const dd = nx.dep ? ed - nx.dep : 0;
+    const ea = nx.arr ? nx.arr + dd : null;
+    return { nx: nx, ed: ed, ea: ea, dd: dd, est: est };
+  }
+  function dtxt129(d) { return d == null ? '' : ' <span class="dn ' + ({ tG: 'dG', tB: 'dL', tR: 'dE' })[tdCls128(d)] + '">' + tdTxt128(d) + '</span>'; }
+  function tiNxHtml(N) {
+    if (!N) return '<div class="qtk">KÖVETKEZŐ</div><div class="qtl qtm">a forda nem állítható össze</div>';
+    if (N.none) return '<div class="qtk">KÖVETKEZŐ</div><div class="qtl qtm">ma nincs több menet</div>';
+    const t = N.nx;
+    return '<div class="qtk">KÖVETKEZŐ ' + esc128(t.ln || '?') + '</div>' +
+      '<div class="qtl">' + fmtClock(N.ed) + (N.dd ? dtxt129(N.dd) : '') + (N.est ? ' <span class="qvh">várható</span>' : '') + ' <span>' + esc128(t.depN || '') + '</span></div>' +
+      '<div class="qtl">→ ' + fmtClock(N.ea) + (N.ea ? dtxt129(N.dd) : '') + ' <span class="qvh">várható</span> <span>' + esc128(t.arrN || '') + '</span></div>';
+  }
+
+  let tripTok = 0;
+  let tripCtx = null;
+  const _renderTrip = renderTripBlock;
+  renderTripBlock = async function(feat) {
+    await _renderTrip.apply(this, arguments);
+    const el = document.getElementById('baTrip');
+    if (!el || !feat || !feat.properties) return;
+    const p = feat.properties;
+    if (p.planned || p.offGhost) return;
+    const tok = ++tripTok;
+    const aspLink = '<button type="button" class="qtrl" data-a="trl">⋯ ASP követés</button>';
+    if (!p.tripId) {
+      if (!el.querySelector('.qtrl')) el.insertAdjacentHTML('beforeend', aspLink);
+      return;
+    }
+    if (!p.blockId) return;
+    const key = el.dataset.k;
+    const wait = document.createElement('div');
+    wait.className = 'ba-next';
+    wait.innerHTML = '<div class="qtk">KÖVETKEZŐ</div><div class="qtl qtm">forda betöltése…</div><button type="button" class="qfd" data-a="forda">▤ forda</button>';
+    el.appendChild(wait);
+    const I = { p: p.plateNorm, ln: p.route || '', blk: p.blockId, fl: fordaLabelOf(p.blockId), sd: p.serviceDate || sdToday129(), rid: p.routeId || '', cur: { id: p.tripId } };
+    try {
+      const j = await getSharedTripDetails(p.tripId, 15000);
+      const stops = (j && j.data && j.data.entry && j.data.entry.stopTimes) || [];
+      const rs = (j && j.data && j.data.references && j.data.references.stops) || {};
+      if (stops.length) {
+        const a = stops[0], z = stops[stops.length - 1];
+        let dl = null;
+        stops.forEach(s => { const pr = s.predictedArrivalTime || s.predictedDepartureTime, pl = s.arrivalTime || s.departureTime; if (pr && pl) dl = pr - pl; });
+        I.cur = { id: p.tripId, ln: p.route || '', depN: (rs[a.stopId] || {}).name || '', dep: a.departureTime || a.arrivalTime, pdep: a.predictedDepartureTime || null, arrN: (rs[z.stopId] || {}).name || '', arr: z.arrivalTime || z.departureTime, parr: z.predictedArrivalTime || null };
+        if (!I.cur.parr && dl != null && I.cur.arr) I.cur.parr = I.cur.arr + dl;
+      }
+      const L = await dayPlan129(I.blk, I.sd, [I.rid]);
+      if (tok !== tripTok || !el.isConnected || el.dataset.k !== key) return;
+      tripCtx = { I: I, L: L };
+      const N0 = tiNext129(I.cur, L);
+      if (N0 && N0.nx && !N0.nx.dx) await tiFill129([N0.nx]);
+      if (tok !== tripTok || !el.isConnected || el.dataset.k !== key) return;
+      wait.innerHTML = tiNxHtml(L ? tiNext129(I.cur, L) : null) + '<button type="button" class="qfd" data-a="forda">▤ forda</button>';
+    } catch (_) {
+      if (tok === tripTok && wait.isConnected) wait.innerHTML = '<div class="qtk">KÖVETKEZŐ</div><div class="qtl qtm">a forda nem állítható össze</div><button type="button" class="qfd" data-a="forda">▤ forda</button>';
+    }
+  };
+
+  const FDW = { I: null, L: null, tm: 0 };
+  function fdwTitle(I) { return esc128(I.p) + ' · ' + esc128(I.ln || '?') + ' · forda ' + esc128(I.fl || '?'); }
+  function fdwBody(I, L) {
+    const now = nowS128();
+    if (!L) return '<div class="fdsum">Forda betöltése…</div>';
+    if (!L.length) return '<div class="fdsum">A forda menetei nem találhatók.</div>';
+    const ci = L.findIndex(t => t.id === I.cur.id);
+    const h = L.map((t, i) => {
+      const dep = t.dep || null, arr = t.arr || null, ed = t.pdep || null, d = ed && dep ? ed - dep : null;
+      const past = ci >= 0 ? i < ci : ((arr || dep || 0) < now);
+      const cls = i === ci ? 'cur' : (past ? 'past' : 'fut');
+      const ac = i === ci && I.cur.parr ? I.cur.parr : arr;
+      const ad = i === ci && I.cur.parr && arr ? I.cur.parr - arr : null;
+      return '<div class="fdr ' + cls + (t.can ? ' can' : '') + '"><span class="fdt">' + fmtClock(dep) + (d != null && Math.abs(d) >= 30 ? dtxt129(d) : '') + '</span><span class="fdn">' + esc128(t.ln || '?') + ' ' + esc128(t.depN || '') + '</span>' +
+        '<span class="fdt">' + fmtClock(ac) + (ad != null ? dtxt129(ad) : '') + '</span><span class="fdn">→ ' + esc128(t.arrN || '') + (t.can ? ' · törölve' : '') + '</span></div>';
+    }).join('');
+    return '<div class="fdsum">' + L.length + ' menet · ' + fmtClock(L[0].dep || L[0].arr) + ' – ' + fmtClock(L[L.length - 1].arr || L[L.length - 1].dep) + '</div>' + h;
+  }
+  function fdwFill(el) { const b = el.querySelector('.fdwb'); b.innerHTML = fdwBody(FDW.I, FDW.L); const c = b.querySelector('.fdr.cur'); if (c && !el._sc) { el._sc = 1; c.scrollIntoView({ block: 'center' }); } }
+  function fdwClose() { const el = document.getElementById('ktFdw'); if (el) el.remove(); FDW.I = null; FDW.L = null; clearInterval(FDW.tm); }
+  function fdwPlace(el) {
+    let s = null; try { s = JSON.parse(lsGet('fdwpos') || 'null'); } catch (_) {}
+    const W = window.innerWidth, H = window.innerHeight;
+    let x = s ? s.x : Math.max(8, Math.round((W - el.offsetWidth) / 2)), y = s ? s.y : Math.round(H * 0.18);
+    x = Math.max(0, Math.min(x, W - Math.min(el.offsetWidth, W))); y = Math.max(0, Math.min(y, H - 60));
+    el.style.left = x + 'px'; el.style.top = y + 'px';
+  }
+  function fdwDrag(el) {
+    const h = el.querySelector('.fdwh'); let s = null;
+    h.addEventListener('pointerdown', e => { if (e.button > 0 || e.target.closest('.fdwx')) return; s = { x0: e.clientX, y0: e.clientY, x: el.offsetLeft, y: el.offsetTop, mv: false }; try { h.setPointerCapture(e.pointerId); } catch (_) {} });
+    h.addEventListener('pointermove', e => { if (!s) return; const dx = e.clientX - s.x0, dy = e.clientY - s.y0; if (!s.mv && Math.hypot(dx, dy) < 6) return; s.mv = true; el.style.left = Math.max(0, Math.min(s.x + dx, window.innerWidth - 60)) + 'px'; el.style.top = Math.max(0, Math.min(s.y + dy, window.innerHeight - 40)) + 'px'; });
+    const end = () => { if (!s) return; const mv = s.mv; s = null; if (mv) lsSet('fdwpos', JSON.stringify({ x: el.offsetLeft, y: el.offsetTop })); };
+    h.addEventListener('pointerup', end); h.addEventListener('pointercancel', end);
+  }
+  async function fdwDet(el, I) {
+    const L = FDW.L;
+    if (!L || !L.some(t => !t.dx)) return;
+    await tiFill129(L);
+    if (FDW.I === I && el.isConnected) { L.sort((a, b) => ((a.dep || a.arr || 0) - (b.dep || b.arr || 0))); fdwFill(el); }
+  }
+  async function fdwOpen(I, LL) {
+    if (!I) return;
+    let el = document.getElementById('ktFdw');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'ktFdw'; el.className = 'fdw'; el.setAttribute('role', 'dialog');
+      el.innerHTML = '<div class="fdwh"><span class="fdwt"></span><button type="button" class="fdwx" aria-label="Forda-ablak bezárása">✕</button></div><div class="fdwb"></div>';
+      document.body.appendChild(el);
+      fdwDrag(el);
+      el.querySelector('.fdwx').addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); fdwClose(); });
+    }
+    FDW.I = I; FDW.L = LL || null;
+    el.querySelector('.fdwt').innerHTML = fdwTitle(I);
+    el.setAttribute('aria-label', el.querySelector('.fdwt').textContent);
+    fdwFill(el); fdwPlace(el);
+    if (!LL) {
+      try { const L2 = await dayPlan129(I.blk, I.sd, [I.rid]); if (FDW.I !== I) return; FDW.L = L2 || []; fdwFill(el); fdwDet(el, I); }
+      catch (_) { if (FDW.I === I) { FDW.L = []; fdwFill(el); } }
+    } else fdwDet(el, I);
+    clearInterval(FDW.tm);
+    FDW.tm = setInterval(() => { if (!el.isConnected) { clearInterval(FDW.tm); return; } fdwFill(el); }, 30000);
+  }
+
+  const TRL = { m: new Map(), db: null, dirty: new Set(), p: '', keep: 12 * 3600, thin: 20, maxP: 1500, maxK: 800, ready: null };
+  const TRLS = { t: {}, busy: {}, n: {} };
+  function trlOpen() {
+    if (TRL.ready) return TRL.ready;
+    TRL.ready = new Promise(res => {
+      let r;
+      try { r = indexedDB.open('kt_trail', 1); } catch (_) { return res(null); }
+      r.onupgradeneeded = () => { r.result.createObjectStore('p', { keyPath: 'k' }); };
+      r.onerror = () => res(null);
+      r.onsuccess = () => {
+        TRL.db = r.result;
+        try {
+          const g = TRL.db.transaction('p').objectStore('p').getAll();
+          g.onsuccess = () => {
+            const now = Date.now() / 1000;
+            (g.result || []).forEach(o => {
+              const x = TRL.m.get(o.k);
+              if (x) { x.pts = (o.pts || []).concat(x.pts).filter(q => q[0] >= now - TRL.keep); x.lt = Math.max(x.lt || 0, o.lt || 0); }
+              else TRL.m.set(o.k, { pts: (o.pts || []).filter(q => q[0] >= now - TRL.keep), lt: o.lt || 0 });
+            });
+            res(TRL.db);
+          };
+          g.onerror = () => res(TRL.db);
+        } catch (_) { res(TRL.db); }
+      };
+    });
+    return TRL.ready;
+  }
+  function distM129(a, b, c, d) { const R = 6371000, r = Math.PI / 180, x = (d - b) * r * Math.cos((a + c) / 2 * r), y = (c - a) * r; return Math.round(Math.sqrt(x * x + y * y) * R); }
+  function trlAdd(k, t, lat, lon, trip) {
+    if (!k || !isFinite(lat) || !isFinite(lon) || !t) return;
+    let x = TRL.m.get(k);
+    if (!x) { x = { pts: [], lt: 0 }; TRL.m.set(k, x); }
+    if (trip) x.lt = Math.max(x.lt || 0, t);
+    const l = x.pts[x.pts.length - 1];
+    if (!l || (t > l[0] && distM129(l[1], l[2], lat, lon) >= TRL.thin)) x.pts.push([t, +(+lat).toFixed(6), +(+lon).toFixed(6)]);
+    const lim = t - TRL.keep;
+    if (x.pts.length && x.pts[0][0] < lim) x.pts = x.pts.filter(q => q[0] >= lim);
+    if (x.pts.length > TRL.maxP) x.pts = x.pts.slice(-TRL.maxP);
+    TRL.dirty.add(k);
+  }
+  function trlRecLive() {
+    allLiveFeatures.forEach(f => {
+      const p = f.properties || {};
+      if (!p.plateNorm || p.planned || p.offGhost) return;
+      const c = f.geometry.coordinates;
+      let t = Number(p.lastUpdateTime) || 0; if (t > 1e12) t = t / 1000;
+      if (!t) t = Math.round(Date.now() / 1000);
+      trlAdd(p.plateNorm, t, c[1], c[0], !!p.tripId);
+    });
+    if (TRL.p) trlDraw(TRL.p, true);
+  }
+  async function trlFlush() {
+    const d = await trlOpen(); if (!d || !TRL.dirty.size) return;
+    const D = [...TRL.dirty]; TRL.dirty.clear();
+    try {
+      const st = d.transaction('p', 'readwrite').objectStore('p');
+      D.forEach(k => { const x = TRL.m.get(k); if (x) st.put({ k: k, pts: x.pts, lt: x.lt || 0 }); });
+    } catch (_) {}
+  }
+  trlOpen();
+  setInterval(() => { try { trlRecLive(); } catch (_) {} }, 2000);
+  setInterval(() => { trlFlush(); }, 30000);
+  window.addEventListener('pagehide', () => { trlFlush(); });
+
+  function trlSeg(k) {
+    const x = TRL.m.get(k);
+    if (!x || !x.pts.length) return { pts: [], since: null, never: true };
+    const lt = x.lt || 0;
+    if (lt) return { pts: x.pts.filter(q => q[0] >= lt), since: lt, never: false };
+    return { pts: x.pts.slice(), since: null, never: true };
+  }
+  function ensureTrailLayers() {
+    if (!map.getSource('kt3d-asp-trail')) {
+      map.addSource('kt3d-asp-trail', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+      map.addLayer({ id: 'kt3d-asp-trail-case', type: 'line', source: 'kt3d-asp-trail', filter: ['==', ['get', 'k'], 'line'], paint: { 'line-color': '#05080d', 'line-width': 6, 'line-opacity': 0.55 } });
+      map.addLayer({ id: 'kt3d-asp-trail', type: 'line', source: 'kt3d-asp-trail', filter: ['==', ['get', 'k'], 'line'], paint: { 'line-color': '#ffb547', 'line-width': 3, 'line-opacity': 0.95, 'line-dasharray': [2.2, 1.8] } });
+      map.addLayer({ id: 'kt3d-asp-trail-pts', type: 'circle', source: 'kt3d-asp-trail', filter: ['==', ['get', 'k'], 'pt'], paint: { 'circle-radius': 2.6, 'circle-color': '#ffb547', 'circle-stroke-color': '#05080d', 'circle-stroke-width': 1 } });
+    }
+  }
+  const trailMarks = [];
+  function clearTrailMarks() { while (trailMarks.length) trailMarks.pop().remove(); }
+  function trlClear() {
+    TRL.p = '';
+    clearTrailMarks();
+    const s = map.getSource('kt3d-asp-trail');
+    if (s) s.setData({ type: 'FeatureCollection', features: [] });
+    const info = document.getElementById('ktAspInfo'); if (info) info.remove();
+    refreshBusOverlays();
+  }
+  async function trlSrv(k) {
+    if (!srvCfg() || !k) return;
+    const t = Date.now();
+    if (TRLS.busy[k] || t - (TRLS.t[k] || 0) < 60000) return;
+    TRLS.busy[k] = 1;
+    try {
+      const r = await fetch(srvUrl() + '/history?plate=' + encodeURIComponent(k) + '&from=' + (Date.now() - TRL.keep * 1000), { cache: 'no-store', credentials: 'omit', headers: { 'X-KT-Token': srvTok() } });
+      if (!r.ok) return;
+      const j = await r.json();
+      if (!j || !Array.isArray(j.points)) return;
+      TRLS.t[k] = Date.now();
+      const add = j.points.filter(p => isFinite(p.lat) && isFinite(p.lon) && p.ts).map(p => [Math.round(p.ts / 1000), +(+p.lat).toFixed(6), +(+p.lon).toFixed(6), !!p.trip]);
+      TRLS.n[k] = add.length;
+      if (!add.length) return;
+      let x = TRL.m.get(k); if (!x) { x = { pts: [], lt: 0 }; TRL.m.set(k, x); }
+      const all = x.pts.map(q => [q[0], q[1], q[2], false]).concat(add).sort((a, b) => a[0] - b[0]);
+      const out = [];
+      all.forEach(q => { if (q[3]) x.lt = Math.max(x.lt || 0, q[0]); const l = out[out.length - 1]; if (!l || (q[0] > l[0] && distM129(l[1], l[2], q[1], q[2]) >= TRL.thin)) out.push([q[0], q[1], q[2]]); });
+      const lim = Date.now() / 1000 - TRL.keep;
+      x.pts = out.filter(q => q[0] >= lim).slice(-TRL.maxP);
+      TRL.dirty.add(k);
+      if (TRL.p === k) trlDraw(k, true);
+    } catch (_) {}
+    finally { delete TRLS.busy[k]; }
+  }
+  function aspInfoHtml(k) {
+    const S = trlSeg(k), P = S.pts, dur = P.length > 1 ? Math.round((P[P.length - 1][0] - P[0][0]) / 60) : 0;
+    const src = TRLS.n[k] ? 'helyi rögzítés + szerver-előzmény (FUTÁR, ' + TRLS.n[k] + ' szerverpont)' : 'csak az app futása alatti rögzítés; korábbi előzmény nincs';
+    return '<div class="tkr"><b>⋯ ASP követés</b> <span>' + (P.length ? fmtT128(P[0][0]) + '–' + fmtT128(P[P.length - 1][0]) + ' · ' + dur + ' perc · ' + P.length + ' pont' : 'nincs rögzített helyzet') + '</span></div>' +
+      '<div class="tkr">' + (S.never ? 'a teljes rögzített idő (bejelentkezett menetet nem láttunk)' : 'az utolsó bejelentkezett menet óta (' + fmtT128(S.since) + ')') + '</div>' +
+      '<div class="tkr">forrás: ' + esc128(src) + '</div>';
+  }
+  function trlDraw(k, upd) {
+    if (!map) return;
+    ensureTrailLayers();
+    TRL.p = k;
+    const S = trlSeg(k), P = S.pts;
+    const feats = [];
+    if (P.length >= 2) feats.push({ type: 'Feature', properties: { k: 'line' }, geometry: { type: 'LineString', coordinates: P.map(q => [q[2], q[1]]) } });
+    let nx = P.length ? Math.ceil(P[0][0] / 300) * 300 : 0;
+    for (let i = 1; i < P.length - 1; i++) {
+      if (P[i][0] >= nx) {
+        feats.push({ type: 'Feature', properties: { k: 'pt' }, geometry: { type: 'Point', coordinates: [P[i][2], P[i][1]] } });
+        const el = document.createElement('div'); el.className = 'trltl'; el.textContent = fmtT128(P[i][0]);
+        trailMarks.push(new maplibregl.Marker({ element: el, anchor: 'left' }).setLngLat([P[i][2], P[i][1]]).addTo(map));
+        nx = Math.floor(P[i][0] / 300) * 300 + 300;
+      }
+    }
+    map.getSource('kt3d-asp-trail').setData({ type: 'FeatureCollection', features: feats });
+    clearTrailMarks();
+    if (P.length) {
+      const a = P[0], z = P[P.length - 1];
+      const mk = (q, text, end) => { const el = document.createElement('div'); el.className = 'trle' + (end ? ' trlz' : ' trls'); el.textContent = text; trailMarks.push(new maplibregl.Marker({ element: el, anchor: 'left' }).setLngLat([q[2], q[1]]).addTo(map)); };
+      mk(a, '▸ ' + fmtT128(a[0]), false);
+      if (P.length > 1) mk(z, '■ ' + fmtT128(z[0]), true);
+    }
+    const info = document.getElementById('ktAspInfo'); if (info) info.remove();
+    if (!upd) {
+      try {
+        if (P.length >= 2) {
+          const b = new maplibregl.LngLatBounds([P[0][2], P[0][1]], [P[0][2], P[0][1]]);
+          P.forEach(q => b.extend([q[2], q[1]]));
+          map.fitBounds(b, { padding: 60, maxZoom: 16, duration: 0 });
+        } else if (P.length) map.jumpTo({ center: [P[0][2], P[0][1]], zoom: Math.max(map.getZoom(), 15) });
+      } catch (_) {}
+      if (!TRLS.busy[k] && Date.now() - (TRLS.t[k] || 0) > 5000) TRLS.t[k] = 0;
+      trlSrv(k);
+    }
+    refreshBusOverlays();
+  }
+  async function toggleTrl(pn) {
+    await trlOpen();
+    if (TRL.p === pn) trlClear();
+    else trlDraw(pn, false);
+  }
+
+  const RTR = { tok: 0, last: null };
+  function rtrVeh() { return lsGet('rtrveh') === 'csuk' ? { k: 'csuk', length: 18, weight: 28, t: 'csuklós 18 m / 28 t' } : { k: 'solo', length: 12, weight: 18, t: 'szóló 12 m / 18 t' }; }
+  function rtrDec6(s) { const o = []; let i = 0, la = 0, lo = 0; while (i < s.length) { for (const k of [0, 1]) { let b, sh = 0, r = 0; do { b = s.charCodeAt(i++) - 63; r |= (b & 31) << sh; sh += 5; } while (b >= 32); const d = (r & 1) ? ~(r >> 1) : (r >> 1); if (k === 0) la += d; else lo += d; } o.push([la / 1e6, lo / 1e6]); } return o; }
+  async function rtrFetch(u, ms) {
+    const ac = new AbortController(), tm = setTimeout(() => ac.abort(), ms);
+    try { const r = await fetch(u, { signal: ac.signal }); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.json(); }
+    catch (e) { if (e.name === 'AbortError') throw new Error('időtúllépés'); throw e; }
+    finally { clearTimeout(tm); }
+  }
+  async function rtrValhalla(a, b) {
+    const V = rtrVeh();
+    const q = { locations: [{ lat: a.lat, lon: a.lon }, { lat: b.lat, lon: b.lon }], costing: 'bus', costing_options: { bus: { height: 3.2, width: 2.55, length: V.length, weight: V.weight } }, units: 'kilometers', directions_type: 'none' };
+    const j = await rtrFetch('https://valhalla1.openstreetmap.de/route?json=' + encodeURIComponent(JSON.stringify(q)), 8000);
+    const T = j && j.trip; if (!T || !T.legs || !T.legs.length) throw new Error((j && j.error) || 'nincs útvonal');
+    let pts = []; T.legs.forEach(l => { pts = pts.concat(rtrDec6(l.shape || '')); });
+    return { src: 'vh', km: T.summary.length, min: T.summary.time / 60, pts: pts };
+  }
+  async function rtrOsrm(a, b) {
+    const j = await rtrFetch('https://router.project-osrm.org/route/v1/driving/' + (+a.lon).toFixed(6) + ',' + (+a.lat).toFixed(6) + ';' + (+b.lon).toFixed(6) + ',' + (+b.lat).toFixed(6) + '?overview=full&geometries=geojson', 10000);
+    const r = j && j.routes && j.routes[0]; if (!r) throw new Error((j && j.message) || 'nincs útvonal');
+    return { src: 'osrm', km: r.distance / 1000, min: r.duration / 60, pts: r.geometry.coordinates.map(c => [c[1], c[0]]) };
+  }
+  async function rtrRoute(a, b) {
+    const key = [a.lat, a.lon, b.lat, b.lon].map(x => (+x).toFixed(5)).join(',') + '|' + rtrVeh().k;
+    if (RTR.last && RTR.last.key === key) return RTR.last;
+    let r, ve = null;
+    try { r = await rtrValhalla(a, b); } catch (e) { ve = e; r = await rtrOsrm(a, b); }
+    r.key = key; r.vErr = ve ? ve.message : ''; r.from = a; r.to = b; RTR.last = r;
+    return r;
+  }
+  function rtrChip(html, err) {
+    let c = document.getElementById('ktRtrc');
+    if (!c) { c = document.createElement('div'); c.id = 'ktRtrc'; c.className = 'rtrc'; c.setAttribute('role', 'status'); document.body.appendChild(c); }
+    c.classList.toggle('err', !!err);
+    c.innerHTML = html + '<button type="button" class="rtx" aria-label="Útvonal törlése">✕</button>';
+    c.querySelector('.rtx').onclick = e => { e.preventDefault(); e.stopPropagation(); rtrClear(); };
+  }
+  function rtrClear() {
+    RTR.tok++;
+    const c = document.getElementById('ktRtrc'); if (c) c.remove();
+    const s = map.getSource('kt3d-rtr');
+    if (s) s.setData({ type: 'FeatureCollection', features: [] });
+  }
+  function ensureRtrLayers() {
+    if (map.getSource('kt3d-rtr')) return;
+    map.addSource('kt3d-rtr', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    map.addLayer({ id: 'kt3d-rtr-case', type: 'line', source: 'kt3d-rtr', filter: ['==', ['geometry-type'], 'LineString'], paint: { 'line-color': '#02060c', 'line-width': 7, 'line-opacity': 0.85 } });
+    map.addLayer({ id: 'kt3d-rtr', type: 'line', source: 'kt3d-rtr', filter: ['==', ['geometry-type'], 'LineString'], paint: { 'line-color': '#39ff14', 'line-width': 4 } });
+    map.addLayer({ id: 'kt3d-rtr-pts', type: 'circle', source: 'kt3d-rtr', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 5, 'circle-color': ['case', ['==', ['get', 'end'], 1], '#39ff14', '#02060c'], 'circle-stroke-color': ['case', ['==', ['get', 'end'], 1], '#02060c', '#39ff14'], 'circle-stroke-width': 2 } });
+  }
+  function rtrDraw(r) {
+    ensureRtrLayers();
+    const feats = [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: r.pts.map(p => [p[1], p[0]]) } }];
+    if (r.pts.length) {
+      feats.push({ type: 'Feature', properties: { end: 0 }, geometry: { type: 'Point', coordinates: [r.pts[0][1], r.pts[0][0]] } });
+      const z = r.pts[r.pts.length - 1];
+      feats.push({ type: 'Feature', properties: { end: 1 }, geometry: { type: 'Point', coordinates: [z[1], z[0]] } });
+    }
+    map.getSource('kt3d-rtr').setData({ type: 'FeatureCollection', features: feats });
+    try {
+      const b = new maplibregl.LngLatBounds([r.pts[0][1], r.pts[0][0]], [r.pts[0][1], r.pts[0][0]]);
+      r.pts.forEach(p => b.extend([p[1], p[0]]));
+      map.fitBounds(b, { padding: 40, maxZoom: 17, duration: 0 });
+    } catch (_) {}
+  }
+  function rtrFmt(r) {
+    const km = r.km < 10 ? r.km.toFixed(1).replace('.', ',') : Math.round(r.km), mn = Math.max(1, Math.round(r.min));
+    return '<div class="rtv">⟿ ' + km + ' km · ' + mn + ' min</div>' + (r.src === 'vh' ? '<div class="rts">buszos (Valhalla/OSM) · ' + esc128(rtrVeh().t) + '</div>' : '<div class="rts osrm">autós tartalék (OSRM) – autós útvonal, nem buszos (buszsáv/korlát nélkül)</div>') +
+      '<div class="rtn">' + (r.fromK ? esc128(r.fromK) + ' → ' + esc128(r.toK || 'cél') + ' · ' : '') + 'OSM-alapú, forgalmat/ideiglenes lezárást nem ismeri</div>';
+  }
+  async function dstGo(pn, x) {
+    if (!selectedBusFeature || !x) return;
+    const ll = selectedBusFeature.geometry.coordinates;
+    if (!ll) return;
+    const o = { lat: ll[1], lon: ll[0] };
+    const tok = ++RTR.tok;
+    const nm = x.t === 'cng' ? x.n : x.n + ' telephely';
+    rtrChip('<div class="rtv">⟿ útvonal számítása…</div><div class="rtn">' + esc128(pn) + ' → ' + esc128(nm) + '</div>');
+    try {
+      const r = await rtrRoute(o, { lat: x.lat, lon: x.lon });
+      if (tok !== RTR.tok) return;
+      r.fromK = pn; r.toK = nm;
+      rtrChip(rtrFmt(r)); rtrDraw(r);
+    } catch (e) {
+      if (tok !== RTR.tok) return;
+      rtrChip('<div class="rtv">útvonal-hiba</div><div class="rtn">' + esc128(e.message || 'hálózati hiba') + ' · Valhalla és OSRM sem válaszolt</div>', true);
+    }
+  }
+
+  const _renderDst = renderDst;
+  renderDst = function(pn) {
+    _renderDst(pn);
+    const el = document.getElementById('baDst'); if (!el || !selectedBusFeature) return;
+    const nav = el.querySelector('.qdnav'); if (!nav || nav.querySelector('.qdrt')) return;
+    const ll = selectedBusFeature.geometry && selectedBusFeature.geometry.coordinates;
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'qdrt'; b.textContent = 'útvonal';
+    if (!ll) { b.disabled = true; b.title = 'A busz helye nem ismert'; }
+    else b.title = 'Útvonal a busz helyéről';
+    nav.insertAdjacentHTML('beforeend', ' · ');
+    nav.appendChild(b);
+  };
+
+  document.addEventListener('click', function(e) {
+    const fd = e.target.closest && e.target.closest('.qfd');
+    const tr = e.target.closest && e.target.closest('[data-a="trl"]');
+    const rt = e.target.closest && e.target.closest('.qdrt');
+    if (!fd && !tr && !rt) return;
+    e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+    if (fd) { if (tripCtx) fdwOpen(tripCtx.I, tripCtx.L); return; }
+    if (tr && selectedBusFeature) { toggleTrl(selectedBusFeature.properties.plateNorm); return; }
+    if (rt && selectedBusFeature) {
+      const pn = selectedBusFeature.properties.plateNorm;
+      const L0 = dstList128(pn, selectedBusFeature.geometry.coordinates);
+      const sel = L0.find(x => x.k === DSTSEL[pn]) || L0.find(x => x.t === 'cng' && x.near) || L0.find(x => x.t === 'dep' && x.near) || L0[0];
+      dstGo(pn, sel);
+    }
+  }, true);
+  const _onBa = onBaAction;
+  onBaAction = function(e) {
+    const fd = e.target.closest && e.target.closest('.qfd');
+    if (fd) { e.preventDefault(); e.stopPropagation(); if (tripCtx) fdwOpen(tripCtx.I, tripCtx.L); return; }
+    const tr = e.target.closest && e.target.closest('[data-a="trl"]');
+    if (tr && selectedBusFeature) { e.preventDefault(); e.stopPropagation(); toggleTrl(selectedBusFeature.properties.plateNorm); return; }
+    const rt = e.target.closest && e.target.closest('.qdrt');
+    if (rt && selectedBusFeature) {
+      e.preventDefault(); e.stopPropagation();
+      const pn = selectedBusFeature.properties.plateNorm;
+      const L0 = dstList128(pn, selectedBusFeature.geometry.coordinates);
+      const sel = L0.find(x => x.k === DSTSEL[pn]) || L0.find(x => x.t === 'cng' && x.near) || L0.find(x => x.t === 'dep' && x.near) || L0[0];
+      dstGo(pn, sel);
+      return;
+    }
+    return _onBa.apply(this, arguments);
+  };
+
+  if (extra) {
+    const acts = extra.querySelector('.ba-acts');
+    if (acts && !acts.querySelector('[data-a="trl"]')) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'ba-act trl'; b.dataset.a = 'trl'; b.textContent = '⋯ ASP követés';
+      acts.appendChild(b);
+    }
+  }
+  const _renderBa2 = renderBuszAblak;
+  renderBuszAblak = function(feat, trig) {
+    const r = _renderBa2.apply(this, arguments);
+    try {
+      const b = extra && extra.querySelector('[data-a="trl"]');
+      if (b && feat && feat.properties) b.classList.toggle('on', TRL.p === feat.properties.plateNorm);
+    } catch (_) {}
+    return r;
+  };
+
+  const LKS = { m: {}, q: {}, feat: null, featAt: 0 };
+  async function srvHas(feat) {
+    if (!srvCfg()) return false;
+    if (LKS.feat && Date.now() - LKS.featAt < 300000) return LKS.feat.includes(feat);
+    try {
+      const h = await fetchJsonTimeout(srvUrl() + '/health', {}, 7000);
+      LKS.feat = (h && h.features) || [];
+      LKS.featAt = Date.now();
+      return LKS.feat.includes(feat);
+    } catch (_) { return false; }
+  }
+  function lksPt(o) { return { lat: +o.lat, lon: +o.lon, t: Math.round(Number(o.ts) / 1000), ln: o.route || '', trip: o.trip || '', dep: o.depot || '', src: 'szerver' }; }
+  function mergeSrv(pn, o) {
+    if (!pn || !o || !isFinite(o.lat) || !isFinite(o.lon) || !o.t) return;
+    const prev = LKP[pn];
+    if (!prev || prev.t <= o.t) {
+      LKP[pn] = { lat: o.lat, lon: o.lon, t: o.t, ln: o.ln || (prev && prev.ln) || '', trip: o.trip || '', hs: (prev && prev.hs) || '', f: (prev && prev.f) || '', stale: 0, src: 'szerver', dep: o.dep || '' };
+      lkpDirty = true;
+    }
+    LKS.m[pn] = o;
+  }
+  async function lksPlate(p) {
+    p = normPlate(p);
+    if (!p || !(await srvHas('lastknown'))) return null;
+    if (Date.now() - (LKS.q[p] || 0) < 15000) return LKS.m[p] || null;
+    LKS.q[p] = Date.now();
+    try {
+      const r = await fetch(srvUrl() + '/lastknown?plate=' + encodeURIComponent(p), { cache: 'no-store', credentials: 'omit', headers: { 'X-KT-Token': srvTok() } });
+      if (r.ok) { const j = await r.json(); if (j && j.point && j.point.lat != null) mergeSrv(p, lksPt(j.point)); }
+    } catch (_) {}
+    return LKS.m[p] || null;
+  }
+  let lksAreaAt = 0;
+  async function lksAreaVisible() {
+    if (!map || !state.showLive) return;
+    if (!(await srvHas('lastknown'))) return;
+    if (Date.now() - lksAreaAt < 30000) return;
+    lksAreaAt = Date.now();
+    const b = map.getBounds();
+    const c = map.getCenter();
+    const radius = Math.min(20000, Math.max(400, distM129(b.getSouth(), b.getWest(), b.getNorth(), b.getEast()) / 2));
+    try {
+      const resp = await fetch(srvUrl() + '/lastknown?lat=' + c.lat.toFixed(6) + '&lon=' + c.lng.toFixed(6) + '&r=' + Math.round(radius), { cache: 'no-store', credentials: 'omit', headers: { 'X-KT-Token': srvTok() } });
+      if (!resp.ok) return;
+      const j = await resp.json();
+      if (!j || !Array.isArray(j.list)) return;
+      j.list.forEach(o => mergeSrv(normPlate(o.plate), lksPt(o)));
+      for (const d of DEPOTS128) {
+        if (distM129(c.lat, c.lng, d[1], d[2]) > radius + 600) continue;
+        try {
+          const dr = await fetch(srvUrl() + '/lastknown?lat=' + d[1].toFixed(6) + '&lon=' + d[2].toFixed(6) + '&r=600', { cache: 'no-store', credentials: 'omit', headers: { 'X-KT-Token': srvTok() } });
+          if (!dr.ok) continue;
+          const dj = await dr.json();
+          if (dj && Array.isArray(dj.list)) dj.list.forEach(o => mergeSrv(normPlate(o.plate), Object.assign(lksPt(o), { dep: d[0] })));
+        } catch (_) {}
+      }
+      refreshBusOverlays();
+    } catch (_) {}
+  }
+  map.on('moveend', () => { lksAreaVisible(); });
+  setTimeout(() => { lksAreaVisible(); }, 2500);
+  setInterval(() => { lksAreaVisible(); }, 60000);
+
   setTimeout(() => { try { refreshBusOverlays(); } catch (_) {} }, 1500);
 })();
 
