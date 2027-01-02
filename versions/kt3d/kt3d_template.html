@@ -1180,7 +1180,7 @@
 .k3ibx .lkpb{position:absolute;left:12px;top:-30px;min-width:150px;padding:3px 6px 4px;background:rgba(12,15,20,.95);border:1px dashed rgba(201,209,218,.75);border-radius:2px;color:#c9d1da;font-size:11px;pointer-events:auto;cursor:pointer}
 .k3ibx .lkph{display:flex;gap:6px}.k3ibx .lkph b{color:#e6ebf0}.k3ibx .lkln{color:#9aa4b2}.k3ibx .lkpt{color:#aeb7c2}.k3ibx .lkpw{color:#ffcf6b;margin-top:2px}
 .k3ibx.mine .lkph b{color:#39ff14}
-#btnIbx{display:flex;min-width:52px;height:36px;justify-content:center;border:1px solid rgba(92,225,255,.7);background:rgba(2,8,18,.85);color:#dff6ff;border-radius:8px;cursor:pointer;flex-direction:column;align-items:center;line-height:1;gap:1px}
+#btnIbx{pointer-events:auto;display:flex;min-width:52px;height:36px;justify-content:center;border:1px solid rgba(92,225,255,.7);background:rgba(2,8,18,.85);color:#dff6ff;border-radius:8px;cursor:pointer;flex-direction:column;align-items:center;line-height:1;gap:1px}
 #btnIbx small{font-size:8px;opacity:.85}#btnIbx b{font-size:11px}
 #btnIbx[data-st=off]{opacity:.7;border-style:dashed}
 #btnIbx[data-st=all]{color:#5ce1ff}
@@ -1827,7 +1827,7 @@ function buildBkkModeGeoJson(modeKey) {
     features.push({
       type: 'Feature',
       geometry: { type: 'Point', coordinates: [+x[2], +x[1]] },
-      properties: { name: String(x[0] || ''), va: x[3] ? 1 : 0 }
+      properties: { name: String(x[0] || ''), va: x[3] ? 1 : 0, stopIdx: i }
     });
   }
   return { type: 'FeatureCollection', features };
@@ -2252,6 +2252,39 @@ function shadeHex(hex, f) {
   const b = Math.max(0, Math.min(255, Math.round((num & 255) * f)));
   return '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0')).join('');
 }
+// v0.1.28.1: 3D megállójel csak felszállásos megállónál; azonos helyű és nevű, azonos módú ismétlődésből egy marad.
+const kt3dHiddenStopCache = new WeakMap();
+function kt3dStopTowerHiddenCached(m, feats) {
+  const sig = (state[m.vaState] ? '1' : '0') + (state[m.mhState] ? '1' : '0');
+  const c = kt3dHiddenStopCache.get(feats);
+  if (c && c.sig === sig && c.n === feats.length) return c.hidden;
+  const hidden = new Set();
+  const groups = new Map();
+  const rr = BKK_STOP_ROUTES[m.key] || [];
+  const lines = f => {
+    const i = f.properties.stopIdx;
+    return Number.isInteger(i) && rr[i] ? rr[i] : null;
+  };
+  for (let i = 0; i < feats.length; i++) {
+    const f = feats[i];
+    if (!f.properties) continue;
+    const l = lines(f);
+    if (l && !l.length) { hidden.add(i); continue; }
+    if (!state[f.properties.va === 1 ? m.vaState : m.mhState]) continue;
+    const k = String(f.properties.name || '') + '|' + f.geometry.coordinates[0] + ',' + f.geometry.coordinates[1];
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(i);
+  }
+  groups.forEach(g => {
+    if (g.length < 2) return;
+    let keep = g[0];
+    g.forEach(i => { if ((lines(feats[i]) || []).length > (lines(feats[keep]) || []).length) keep = i; });
+    g.forEach(i => { if (i !== keep) hidden.add(i); });
+  });
+  kt3dHiddenStopCache.set(feats, { sig: sig, n: feats.length, hidden: hidden });
+  return hidden;
+}
+
 function buildVaTowerGeoJson() {
   const features = [];
   if (!map || map.getZoom() < VA_TOWER_MINZOOM) return { type: 'FeatureCollection', features };
@@ -2264,14 +2297,14 @@ function buildVaTowerGeoJson() {
   const n = 20;
   BKK_MODES.forEach(m => {
     if (!state[m.vaState]) return;
-    const col = (eff[m.vaKey] && eff[m.vaKey].color) || '#3d8bff';
+    const col = m.key === 'vill' ? '#ffd800' : ((eff[m.vaKey] && eff[m.vaKey].color) || '#3d8bff');
     const src = map.getSource('bkk-' + m.key);
     if (!src) return;
     const data = src.serialize().data;
     const feats = (data && data.features) || [];
     for (let i = 0; i < feats.length; i++) {
       const f = feats[i];
-      if (!f.properties || f.properties.va !== 1) continue;
+      if (!f.properties || f.properties.va !== 1 || kt3dStopTowerHiddenCached(m, feats).has(i)) continue;
       const c = f.geometry.coordinates;
       const lon = c[0], lat = c[1];
       if (lon < west || lon > east || lat < south || lat > north) continue;
@@ -2430,12 +2463,13 @@ function buildMhKioskGeoJson() {
     const feats = (data && data.features) || [];
     for (let i = 0; i < feats.length; i++) {
       const f = feats[i];
-      if (!f.properties || f.properties.va !== 0) continue;
+      if (!f.properties || f.properties.va !== 0 || kt3dStopTowerHiddenCached(m, feats).has(i)) continue;
       const c = f.geometry.coordinates;
       const lon = c[0], lat = c[1];
       if (lon < west || lon > east || lat < south || lat > north) continue;
       const name = String(f.properties.name || '');
       const meta = { name: name, mode: m.key, role: 'mh', stopLon: lon, stopLat: lat };
+      const kioskStart = features.length;
       const poleR = 0.28 * scale;
       const bodyR = 2.35 * scale;
       const poleTop = 6.3 * scale;
@@ -2471,6 +2505,9 @@ function buildMhKioskGeoJson() {
       }
       pushTowerPart(features, octAnnulus(lon, lat, bodyR + 0.28 * scale, bodyR - 0.04 * scale, rot), Object.assign({ part: 'capRing', h: panelTop + ringT, b: panelTop - ringT * 0.35, color: '#2ce6ff' }, meta));
       pushTowerPart(features, octPoly(lon, lat, bodyR * 0.62, rot), Object.assign({ part: 'cap', h: panelTop + 0.85 * scale, b: panelTop + ringT * 0.4, color: '#1a5564' }, meta));
+      if (m.key === 'vill') {
+        for (let j = kioskStart; j < features.length; j++) features[j].properties.color = '#ffd800';
+      }
     }
   });
   return { type: 'FeatureCollection', features };
@@ -8218,7 +8255,6 @@ const ktSearchX = (function() {
     extra.innerHTML = '' +
       '<div class="ba-acts">' +
       '<button type="button" class="ba-act own" data-a="own">★ Saját</button>' +
-      '<button type="button" class="ba-act meet" data-a="meet">⇄ Találkozó</button>' +
       '<button type="button" class="ba-act rte" data-a="route">〰 Menet</button>' +
       '<button type="button" class="ba-act kov" data-a="kov">◎ követés</button>' +
       '</div><div id="baDst" class="ba-dst"></div><div id="baTrip" class="ba-trip"></div><div id="baMsg" class="ba-msg" hidden></div>';
@@ -8353,7 +8389,6 @@ const ktSearchX = (function() {
       const own = extra.querySelector('[data-a=own]');
       own.classList.toggle('on', !!pn && pn === state.myPlate);
       own.textContent = pn && pn === state.myPlate ? '★ Saját ✓' : '★ Saját';
-      extra.querySelector('[data-a=meet]').classList.toggle('on', !!pn && pn === meetPlate());
       extra.querySelector('[data-a=route]').classList.toggle('on', !!pn && pn === rtShownPlate);
       const kb = extra.querySelector('[data-a=kov]');
       kb.hidden = !!pn && pn === state.myPlate;
