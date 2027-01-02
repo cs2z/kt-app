@@ -8,7 +8,7 @@ import json
 import re
 from pathlib import Path
 
-VERSION = 'KT 3D v0.1.28.1'
+VERSION = 'KT 3D v0.1.28.2'
 VD = Path(__file__).resolve().parent
 ROOT = VD.parent.parent
 REL = ROOT / 'release'
@@ -92,7 +92,7 @@ def build_bytes():
     assert tpl.count('__KT3D_BUDAPEST_BOUNDARY__') == 1, 'Missing __KT3D_BUDAPEST_BOUNDARY__ placeholder'
     assert tpl.count('__KT3D_BKK_STOP_ROUTES__') == 1, 'Missing __KT3D_BKK_STOP_ROUTES__ placeholder'
     html = (
-        tpl.replace('__KT3D_VER__', VERSION)
+        tpl.replace('__KT3D_VER__', VERSION).replace('__KT3D_BADGE__', VERSION.removeprefix('KT 3D '))
         .replace('__KT3D_MAV_DATA__', mav)
         .replace('__KT3D_MAVBUSZ_DATA__', mavbusz)
         .replace('__KT3D_VOLAN_PU_NAMES__', volan_pu)

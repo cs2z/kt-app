@@ -2,11 +2,11 @@
 <html lang="hu">
 <head>
 <meta charset="utf-8">
-<meta name="kt-version" content="KT 3D v0.1.28.1">
+<meta name="kt-version" content="KT 3D v0.1.28.2">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#050b18">
-<title>KT 3D v0.1.28.1</title>
+<title>KT 3D v0.1.28.2</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="https://185-208-226-186.sslip.io/maps/lib/maplibre-gl.css">
 <style>
@@ -69,6 +69,8 @@
     font: 800 12.5px/1 ui-monospace, Menlo, Consolas, monospace;
     letter-spacing: 0.04em;
     color: #e0f2fe;
+    white-space: nowrap;
+    flex-shrink: 0;
   }
   .ver-dot {
     width: 8px; height: 8px;
@@ -1212,7 +1214,7 @@
 
 <div id="hudTopLeft">
   <div id="hudHeader">
-    <div id="verBadge"><span class="ver-dot"></span><span>KT 3D v0.1.28.1</span></div>
+    <div id="verBadge"><span class="ver-dot"></span><span>v0.1.28.2</span></div>
     <button id="btnLayerDrawer" type="button" aria-controls="layerDrawer" aria-expanded="true" aria-label="Rétegek és járműszűrők" title="Rétegek és járműszűrők megnyitása / bezárása">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
         <path d="m12 2 10 5-10 5L2 7l10-5Z"/>
@@ -2285,9 +2287,72 @@ function kt3dStopTowerHiddenCached(m, feats) {
   return hidden;
 }
 
+// v0.1.28.2: pontosan azonos koordinátán egyetlen 3D megállójel.
+// Elsőbbség a bekapcsolt módok között: villamos, metró, HÉV, trolibusz, busz.
+const KT3D_SHARED_PRIORITY = ['vill', 'metro', 'hev', 'troli', 'busz'];
+let kt3dSharedCoords = null;
+let kt3dSharedCache = null;
+function kt3dSharedWinners() {
+  if (!kt3dSharedCoords) {
+    const modes = new Map();
+    BKK_MODES.forEach(m => (BKK_RAW[m.key] || []).forEach(x => {
+      if (!x || !Number.isFinite(+x[1]) || !Number.isFinite(+x[2])) return;
+      const k = (+x[2]) + ',' + (+x[1]);
+      if (!modes.has(k)) modes.set(k, new Set());
+      modes.get(k).add(m.key);
+    }));
+    kt3dSharedCoords = new Set();
+    modes.forEach((v, k) => { if (v.size > 1) kt3dSharedCoords.add(k); });
+  }
+  const z = map.getZoom();
+  const flat = map.getPitch() < MH_FLAT_PITCH;
+  let sig = (z >= VA_TOWER_MINZOOM ? '1' : '0') + (z >= MH_KIOSK_MINZOOM ? '1' : '0') + (flat ? '1' : '0');
+  const sources = new Map();
+  BKK_MODES.forEach(m => {
+    sig += (state[m.vaState] ? '1' : '0') + (state[m.mhState] ? '1' : '0');
+    const src = map.getSource('bkk-' + m.key);
+    const data = src && src.serialize().data;
+    sources.set(m.key, (data && data.features) || null);
+  });
+  const c = kt3dSharedCache;
+  if (c && c.sig === sig && BKK_MODES.every(m => {
+    const a = c.sources.get(m.key), b = sources.get(m.key);
+    return a === b && (!a || c.lengths.get(m.key) === b.length);
+  })) return c.winners;
+  const winners = new Map();
+  const lengths = new Map();
+  KT3D_SHARED_PRIORITY.forEach(key => {
+    const m = BKK_MODES.find(x => x.key === key);
+    const feats = sources.get(key);
+    if (!m || !feats) return;
+    lengths.set(key, feats.length);
+    const hidden = kt3dStopTowerHiddenCached(m, feats);
+    for (let i = 0; i < feats.length; i++) {
+      const f = feats[i];
+      if (!f.properties || hidden.has(i)) continue;
+      const va = f.properties.va;
+      if (va !== 0 && va !== 1) continue;
+      if (!state[va === 1 ? m.vaState : m.mhState]) continue;
+      if (z < (va === 1 ? VA_TOWER_MINZOOM : MH_KIOSK_MINZOOM)) continue;
+      const k = f.geometry.coordinates[0] + ',' + f.geometry.coordinates[1];
+      if (!kt3dSharedCoords.has(k)) continue;
+      const prev = winners.get(k);
+      // 2D nézetben a végállomási torony az elsődleges, mert a nyolcszög sík pontra vált.
+      if (!prev || (flat && !prev.va && va === 1)) winners.set(k, { mode: key, va: va });
+    }
+  });
+  kt3dSharedCache = { sig: sig, sources: sources, lengths: lengths, winners: winners };
+  return winners;
+}
+function kt3dSharedHidden(winners, lon, lat, mode, va) {
+  const w = winners.get(lon + ',' + lat);
+  return !!w && (w.mode !== mode || w.va !== va);
+}
+
 function buildVaTowerGeoJson() {
   const features = [];
   if (!map || map.getZoom() < VA_TOWER_MINZOOM) return { type: 'FeatureCollection', features };
+  const shared = kt3dSharedWinners();
   const eff = loadMapStyle();
   const b = map.getBounds();
   const padLon = (b.getEast() - b.getWest()) * 0.35;
@@ -2305,6 +2370,7 @@ function buildVaTowerGeoJson() {
     for (let i = 0; i < feats.length; i++) {
       const f = feats[i];
       if (!f.properties || f.properties.va !== 1 || kt3dStopTowerHiddenCached(m, feats).has(i)) continue;
+      if (kt3dSharedHidden(shared, f.geometry.coordinates[0], f.geometry.coordinates[1], m.key, 1)) continue;
       const c = f.geometry.coordinates;
       const lon = c[0], lat = c[1];
       if (lon < west || lon > east || lat < south || lat > north) continue;
@@ -2447,6 +2513,7 @@ function makeMhPanelPattern() {
 function buildMhKioskGeoJson() {
   const features = [];
   if (!map || map.getZoom() < MH_KIOSK_MINZOOM) return { type: 'FeatureCollection', features };
+  const shared = kt3dSharedWinners();
   const bnds = map.getBounds();
   const padLon = (bnds.getEast() - bnds.getWest()) * 0.25;
   const padLat = (bnds.getNorth() - bnds.getSouth()) * 0.45;
@@ -2464,6 +2531,7 @@ function buildMhKioskGeoJson() {
     for (let i = 0; i < feats.length; i++) {
       const f = feats[i];
       if (!f.properties || f.properties.va !== 0 || kt3dStopTowerHiddenCached(m, feats).has(i)) continue;
+      if (kt3dSharedHidden(shared, f.geometry.coordinates[0], f.geometry.coordinates[1], m.key, 0)) continue;
       const c = f.geometry.coordinates;
       const lon = c[0], lat = c[1];
       if (lon < west || lon > east || lat < south || lat > north) continue;
@@ -2722,6 +2790,8 @@ function syncMhView() {
   const target = mhDesiredBlend();
   if (target === mhViewTarget) return;
   mhViewTarget = target;
+  if (typeof scheduleVaTowers === 'function') scheduleVaTowers();
+  if (typeof scheduleMhKiosks === 'function') scheduleMhKiosks();
   if (mhViewRaf !== null) cancelAnimationFrame(mhViewRaf);
   const from = mhViewBlend;
   const start = performance.now();
@@ -5705,6 +5775,51 @@ var stopLineBadges = (function() {
       entr.push({ m: m, name: x[0], va: !!x[3], mx: mc.x, my: mc.y, ids: ids, el: null });
     });
   });
+  // v0.1.28.2: azonos módú, azonos nevű és azonos koordinátájú ismétlődések egyetlen oszlopban.
+  const mergedEntries = [];
+  (function () {
+    const groups = new Map();
+    entr.forEach(e => {
+      const k = JSON.stringify([e.m.key, String(e.name || ''), e.mx, e.my]);
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push(e);
+    });
+    groups.forEach(g => {
+      if (g.length < 2) return;
+      const lead = g[0];
+      lead.members = g.map(e => ({ m: e.m, va: e.va, ids: e.ids.slice() }));
+      g.slice(1).forEach(e => { e.duplicate = true; });
+      mergedEntries.push(lead);
+    });
+  })();
+  function syncMergedEntries() {
+    mergedEntries.forEach(e => {
+      const sig = e.members.map(t => state[t.va ? t.m.vaState : t.m.mhState] ? '1' : '0').join('');
+      if (e.sig === sig) return;
+      e.sig = sig;
+      const enabled = e.members.filter((t, i) => sig[i] === '1');
+      let keep = enabled[0];
+      enabled.forEach(t => { if (t.ids.length > keep.ids.length) keep = t; });
+      const ids = [], seen = new Set();
+      if (keep) {
+        [keep].concat(enabled.filter(t => t !== keep)).forEach(t => t.ids.forEach(id => {
+          const r = BKK_STOP_ROUTES.r[id];
+          const k = String(r[0]) + '|' + String(r[1]);
+          if (!seen.has(k)) { seen.add(k); ids.push(id); }
+        }));
+        e.va = keep.va;
+      }
+      e.ids = ids;
+      e.mergeOff = !enabled.length;
+      if (e.el) {
+        e.el.remove();
+        active.delete(e);
+        e.el = null;
+        e.width = 0; e.height = 0; e.last = null;
+        layout = [];
+      }
+    });
+  }
   function shadeLine(hex, f) {
     const n = parseInt(hex.slice(1), 16);
     return 'rgb(' + [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(v => Math.round(v * f)).join(',') + ')';
@@ -5715,7 +5830,8 @@ var stopLineBadges = (function() {
     el.dataset.name = e.name;
     el.dataset.mode = e.m.key;
     el.dataset.role = e.va ? 'va' : 'mh';
-    e.ids.slice(0, 8).forEach(i => {
+    const limit = e.members ? Math.max(8, e.ids.length) : 8;
+    e.ids.slice(0, limit).forEach(i => {
       const r = BKK_STOP_ROUTES.r[i];
       const key = ktVehicleColorKey({ routeId: r[2], vehicleRouteType: r[1] }, r[2], { agencyId: r[3], type: r[1] }, r[0], 'bkk_bus');
       const color = (KT_VEH_COLORS[key] || VEH_CATS[key] || KT_VEH_COLORS.kt_bkk).fill;
@@ -5726,10 +5842,10 @@ var stopLineBadges = (function() {
       badge.style.setProperty('--line-dark', shadeLine(color, .30));
       el.appendChild(badge);
     });
-    if (e.ids.length > 8) {
+    if (e.ids.length > limit) {
       const more = document.createElement('span');
       more.className = 'kt3d-lines-more';
-      more.textContent = '+' + (e.ids.length - 8);
+      more.textContent = '+' + (e.ids.length - limit);
       el.appendChild(more);
     }
     overlay.appendChild(el);
@@ -5738,6 +5854,7 @@ var stopLineBadges = (function() {
   const active = new Set();
   let layout = [];
   function update() {
+    syncMergedEntries();
     const zoom = map.getZoom(), pitchDeg = map.getPitch();
     if (zoom < 17 || pitchDeg < MH_FLAT_PITCH) {
       active.forEach(e => { e.el.style.display = 'none'; });
@@ -5762,7 +5879,7 @@ var stopLineBadges = (function() {
     const visible = [];
     for (let i = 0; i < entr.length; i++) {
       const e = entr[i];
-      let show = !!(state[e.va ? e.m.vaState : e.m.mhState] && map.getLayer(e.va ? 'bkk-va-tower' : 'bkk-mh-kiosk'));
+      let show = !e.duplicate && !e.mergeOff && !!(state[e.va ? e.m.vaState : e.m.mhState] && map.getLayer(e.va ? 'bkk-va-tower' : 'bkk-mh-kiosk'));
       let x = 0, y = 0;
       if (show) {
         const dx = (e.mx - c.x) * world, dy = (e.my - c.y) * world;
@@ -5854,7 +5971,7 @@ var stopLineBadges = (function() {
 // Diagnostics & test hooks
 
 window.__kt3d = {
-  version: 'KT 3D v0.1.28.1',
+  version: 'KT 3D v0.1.28.2',
   map: map,
   state: state,
   get profile() { return state.activeProfile; },
