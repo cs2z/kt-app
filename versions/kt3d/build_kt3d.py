@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 """Determinisztikus build a KT 3D pilot kiadáshoz (kt-3d-teszt.html)."""
 import hashlib
+import subprocess
+import sys
+import tempfile
 import json
 import re
 from pathlib import Path
 
-VERSION = 'KT 3D v0.1.24'
+VERSION = 'KT 3D v0.1.26'
 VD = Path(__file__).resolve().parent
 ROOT = VD.parent.parent
 REL = ROOT / 'release'
@@ -100,14 +103,34 @@ def build_bytes():
     return html.encode('utf-8')
 
 
+def terrain_template_bytes():
+    src = TEMPLATE.read_text(encoding='utf-8')
+    diff = VD / 'terrain.diff'
+    with tempfile.TemporaryDirectory() as td:
+        inp = Path(td) / 'in.html'
+        out = Path(td) / 'out.html'
+        inp.write_text(src, encoding='utf-8')
+        subprocess.check_call(['patch', '-s', '-o', str(out), str(inp), str(diff)])
+        return out.read_text(encoding='utf-8')
+
+
 if __name__ == '__main__':
+    terrain = '--terrain' in sys.argv
+    out_arg = None
+    if '--out' in sys.argv:
+        out_arg = sys.argv[sys.argv.index('--out') + 1]
     REL.mkdir(parents=True, exist_ok=True)
-    dst = REL / OUT_NAME
+    dst = Path(out_arg) if out_arg else (REL / ('kt-3d-domborzat.html' if terrain else OUT_NAME))
+    if terrain:
+        original = TEMPLATE.read_text(encoding='utf-8')
+        TEMPLATE.write_text(terrain_template_bytes(), encoding='utf-8')
     b1 = build_bytes()
     dst.write_bytes(b1)
     h1 = hashlib.sha256(dst.read_bytes()).hexdigest()
     b2 = build_bytes()
     dst.write_bytes(b2)
+    if terrain:
+        TEMPLATE.write_text(original, encoding='utf-8')
     h2 = hashlib.sha256(dst.read_bytes()).hexdigest()
     same = (h1 == h2)
     print(f'BUILT {dst} ({dst.stat().st_size} B) sha256={h2}')

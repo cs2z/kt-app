@@ -1,0 +1,103 @@
+--- /workspace/kt-3d-work/v0126/base/kt3d/kt3d_template.html	2027-01-02 03:52:17.259406527 +0100
++++ /workspace/kt-3d-work/v0126/template_terrain_v0125.html	2027-01-02 03:52:17.259406527 +0100
+@@ -1345,8 +1345,13 @@
+ <div id="bootStatus">KT 3D térkép betöltése…</div>
+ 
+ <script src="https://185-208-226-186.sslip.io/maps/lib/pmtiles.js"></script>
+-<script src="https://185-208-226-186.sslip.io/maps/lib/maplibre-gl.js"></script>
+-<script>
++<script type="module">
++// v0.1.25: a kiszolgált maplibre-gl.js (6.23.1 UMD) domborzatnál hibára fut ("t is not defined", findTileInCaches);
++// ugyanennek a verziónak a modul-változata (maplibre-gl.mjs) ezt nem tartalmazza. A modulok sorrendben futnak, így a fő szkript előtt betöltődik.
++import * as kt3dMaplibre from 'https://185-208-226-186.sslip.io/maps/lib/maplibre-gl.mjs';
++window.maplibregl = kt3dMaplibre;
++</script>
++<script type="module">
+ (function() {
+ 'use strict';
+ 
+@@ -4802,6 +4807,56 @@
+   }
+ }
+ 
++// --- v0.1.25: valódi 3D domborzat (MapLibre raster-dem) + domborzatárnyékolás, mindig bekapcsolva ---
++const KT3D_DEM_SRC = 'kt3d-dem';
++function kt3dEnsureTerrain() {
++  try {
++    if (!map.getSource(KT3D_DEM_SRC)) {
++      map.addSource(KT3D_DEM_SRC, {
++        type: 'raster-dem',
++        tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],
++        encoding: 'terrarium',
++        tileSize: 256,
++        maxzoom: 15,
++        attribution: 'Domborzat: Terrain Tiles (AWS Open Data)'
++      });
++    }
++    if (!map.getSource(KT3D_DEM_SRC + '-hs')) {
++      map.addSource(KT3D_DEM_SRC + '-hs', {
++        type: 'raster-dem',
++        tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],
++        encoding: 'terrarium',
++        tileSize: 256,
++        maxzoom: 15
++      });
++    }
++    if (!map.getLayer('kt3d-hillshade')) {
++      const before = map.getLayer('buildings-3d') ? 'buildings-3d' : undefined;
++      const night = (state.theme === 'night');
++      map.addLayer({
++        id: 'kt3d-hillshade',
++        type: 'hillshade',
++        source: KT3D_DEM_SRC + '-hs',
++        paint: {
++          'hillshade-exaggeration': night ? 0.45 : 0.35,
++          'hillshade-shadow-color': night ? '#000000' : '#3a3f47',
++          'hillshade-highlight-color': night ? '#9fb4d0' : '#ffffff',
++          'hillshade-accent-color': night ? '#000000' : '#4a4f57'
++        }
++      }, before);
++    }
++    const t = map.getTerrain && map.getTerrain();
++    if (!t || t.source !== KT3D_DEM_SRC) map.setTerrain({ source: KT3D_DEM_SRC, exaggeration: 1 });
++  } catch (e) { console.warn('terrain', e); }
++}
++function kt3dElev(lngLat) {
++  try {
++    if (!map.getTerrain || !map.getTerrain() || typeof map.queryTerrainElevation !== 'function') return 0;
++    const e = map.queryTerrainElevation(lngLat);
++    return (e == null || !isFinite(e)) ? 0 : e;
++  } catch (_) { return 0; }
++}
++
+ map.on('style.load', function() {
+   layersReady = false;
+   baseStationFilters = {};
+@@ -4811,6 +4866,7 @@
+   ensureVaTowerLayer();
+   ensureMhKioskLayer();
+   ensureStarbaseLayer();
++  kt3dEnsureTerrain();
+   if (selectedTrip && selectedTrip.line) putSelectedTripLine(selectedTrip.line, selectedTrip.color);
+   if (typeof ktVolanTrip !== 'undefined') ktVolanTrip.reapply();
+   applyLayerVisibility();
+@@ -5328,6 +5384,10 @@
+     const D = h / 2 / Math.tan(fov / 2);
+     const scale = zoom < 16.8 ? 1.55 : (zoom < 17.6 ? 1.22 : 1);
+     const meter = world * c.meterInMercatorCoordinateUnits();
++    const terrainOn = !!(map.getTerrain && map.getTerrain());
++    const ll0 = mx => mx * 360 - 180;
++    const ll1 = my => { const n = Math.PI - 2 * Math.PI * my; return 180 / Math.PI * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n))); };
++    const cElev = terrainOn ? kt3dElev(center) * meter : 0;
+     const visible = [];
+     for (let i = 0; i < entr.length; i++) {
+       const e = entr[i];
+@@ -5340,7 +5400,7 @@
+         else {
+           const right = dx * cb + dy * sb;
+           const forward = dx * sb - dy * cb;
+-          const z = (e.va ? 44.5 : 11.35 * scale) * meter;
++          const z = (e.va ? 44.5 : 11.35 * scale) * meter + (terrainOn ? kt3dElev([ll0(e.mx), ll1(e.my)]) * meter : 0) - cElev;
+           const df = forward + D * sp;
+           const dz = z - D * cp;
+           const depth = df * sp - dz * cp;

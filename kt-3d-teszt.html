@@ -2,11 +2,11 @@
 <html lang="hu">
 <head>
 <meta charset="utf-8">
-<meta name="kt-version" content="KT 3D v0.1.24">
+<meta name="kt-version" content="KT 3D v0.1.26">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#050b18">
-<title>KT 3D v0.1.24</title>
+<title>KT 3D v0.1.26</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="https://185-208-226-186.sslip.io/maps/lib/maplibre-gl.css">
 <style>
@@ -1159,7 +1159,7 @@
 
 <div id="hudTopLeft">
   <div id="hudHeader">
-    <div id="verBadge"><span class="ver-dot"></span><span>KT 3D v0.1.24</span></div>
+    <div id="verBadge"><span class="ver-dot"></span><span>KT 3D v0.1.26</span></div>
     <button id="btnLayerDrawer" type="button" aria-controls="layerDrawer" aria-expanded="true" aria-label="Rétegek és járműszűrők" title="Rétegek és járműszűrők megnyitása / bezárása">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
         <path d="m12 2 10 5-10 5L2 7l10-5Z"/>
@@ -2421,6 +2421,111 @@ function buildMhKioskGeoJson() {
   });
   return { type: 'FeatureCollection', features };
 }
+
+// v0.1.26: a megálló-nyolcszögek a 3D épületek mögött takarásba kerülhetnek,
+// miközben a fölöttük lebegő viszonylatoszlopok látszanak. A nyolcszögeket
+// saját réteg rajzolja mélységteszt nélkül, az épületek után, a járművek előtt.
+function kt3dMerc(lon, lat, alt) {
+  return maplibregl.MercatorCoordinate.fromLngLat([lon, lat], alt || 0);
+}
+function kt3dElevAt(lon, lat) {
+  try {
+    if (!map.getTerrain || !map.getTerrain() || typeof map.queryTerrainElevation !== 'function') return 0;
+    const e = map.queryTerrainElevation([lon, lat]);
+    return (e == null || !isFinite(e)) ? 0 : e;
+  } catch (_) { return 0; }
+}
+function kt3dHex(hex) {
+  const n = parseInt(String(hex || '#2ce6ff').slice(1), 16);
+  return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+}
+const kt3dKioskLayer = {
+  id: 'bkk-mh-kiosk-top',
+  type: 'custom',
+  renderingMode: '3d',
+  onAdd(map_, gl) {
+    this.gl = gl;
+    const vs = 'attribute vec3 a_pos; attribute vec3 a_col; uniform mat4 u_matrix; varying vec3 v_col; void main(){ v_col=a_col; gl_Position=u_matrix*vec4(a_pos,1.0); }';
+    const fs = 'precision mediump float; varying vec3 v_col; uniform float u_opacity; void main(){ gl_FragColor=vec4(v_col, u_opacity); }';
+    const mk = (type, src) => { const sh = gl.createShader(type); gl.shaderSource(sh, src); gl.compileShader(sh); return sh; };
+    this.prog = gl.createProgram();
+    gl.attachShader(this.prog, mk(gl.VERTEX_SHADER, vs));
+    gl.attachShader(this.prog, mk(gl.FRAGMENT_SHADER, fs));
+    gl.linkProgram(this.prog);
+    this.buf = gl.createBuffer();
+    this.aPos = gl.getAttribLocation(this.prog, 'a_pos');
+    this.aCol = gl.getAttribLocation(this.prog, 'a_col');
+    this.uMat = gl.getUniformLocation(this.prog, 'u_matrix');
+    this.uOp = gl.getUniformLocation(this.prog, 'u_opacity');
+  },
+  render(gl, args) {
+    if (!map || map.getZoom() < MH_KIOSK_MINZOOM) return;
+    const src = map.getSource(MH_KIOSK_SRC);
+    if (!src) return;
+    const data = src.serialize().data;
+    const feats = (data && data.features) || [];
+    if (!feats.length) return;
+    const blend = typeof mhCurrentBlend === 'function' ? mhCurrentBlend() : 1;
+    if (!(blend > 0.02)) return;
+    const matrix = args && args.defaultProjectionData ? args.defaultProjectionData.mainMatrix : args;
+    const verts = [];
+    for (let i = 0; i < feats.length; i++) {
+      const f = feats[i];
+      const ring = f.geometry && f.geometry.coordinates && f.geometry.coordinates[0];
+      if (!ring || ring.length < 3) continue;
+      const lon0 = Number(f.properties.stopLon), lat0 = Number(f.properties.stopLat);
+      const elev = kt3dElevAt(lon0, lat0);
+      const base = elev + (Number(f.properties.b) || 0);
+      const top = elev + (Number(f.properties.h) || 0);
+      const col = kt3dHex(f.properties.color);
+      const n = ring.length - 1;
+      const bot = [], tp = [];
+      for (let k = 0; k < n; k++) {
+        bot.push(kt3dMerc(ring[k][0], ring[k][1], base));
+        tp.push(kt3dMerc(ring[k][0], ring[k][1], top));
+      }
+      const push = (m) => { verts.push(m.x, m.y, m.z, col[0], col[1], col[2]); };
+      for (let k = 1; k < n - 1; k++) {
+        push(tp[0]); push(tp[k]); push(tp[k + 1]);
+      }
+      for (let k = 0; k < n; k++) {
+        const k2 = (k + 1) % n;
+        push(bot[k]); push(bot[k2]); push(tp[k2]);
+        push(bot[k]); push(tp[k2]); push(tp[k]);
+      }
+    }
+    if (!verts.length) return;
+    const prevProg = gl.getParameter(gl.CURRENT_PROGRAM);
+    gl.useProgram(this.prog);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(verts), gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(this.aPos);
+    gl.vertexAttribPointer(this.aPos, 3, gl.FLOAT, false, 24, 0);
+    gl.enableVertexAttribArray(this.aCol);
+    gl.vertexAttribPointer(this.aCol, 3, gl.FLOAT, false, 24, 12);
+    gl.uniformMatrix4fv(this.uMat, false, matrix);
+    gl.uniform1f(this.uOp, 0.96 * blend);
+    gl.disable(gl.DEPTH_TEST);
+    gl.depthMask(false);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.disable(gl.CULL_FACE);
+    gl.drawArrays(gl.TRIANGLES, 0, verts.length / 6);
+    gl.depthMask(true);
+    gl.enable(gl.DEPTH_TEST);
+    if (prevProg) gl.useProgram(prevProg);
+  }
+};
+function ensureKioskTopLayer() {
+  if (!map.getLayer('bkk-mh-kiosk-top')) {
+    const before = map.getLayer('live-vehicles-icon') ? 'live-vehicles-icon' : undefined;
+    map.addLayer(kt3dKioskLayer, before);
+  }
+  ['bkk-mh-kiosk', 'bkk-mh-kiosk-panel'].forEach(id => {
+    if (map.getLayer(id)) map.setPaintProperty(id, 'fill-extrusion-opacity', 0);
+  });
+}
+
 function refreshMhKiosks() {
   if (!map || !map.getSource(MH_KIOSK_SRC)) return;
   map.getSource(MH_KIOSK_SRC).setData(buildMhKioskGeoJson());
@@ -2468,6 +2573,7 @@ function ensureMhKioskLayer() {
       }
     });
   }
+  ensureKioskTopLayer();
   if (!map.__ktMhKioskBound) {
     map.__ktMhKioskBound = true;
     map.on('moveend', scheduleMhKiosks);
@@ -3513,6 +3619,156 @@ function vehEase(t) {
 function vehShortestDelta(from, to) {
   return ((to - from + 540) % 360) - 180;
 }
+
+const VEH_ROUTE_SNAP_M = 40;
+const VEH_STRAIGHT_JUMP_M = 250;
+const VEH_BACK_M = 8;
+const vehShapeCache = new Map();
+const vehShapeQueue = [];
+let vehShapeActive = 0;
+const vehTravelDir = new Map();
+
+function vehShapeRecord(path) {
+  if (!path || path.length < 2) return null;
+  return { path: path, cum: plannedCum(path) };
+}
+function vehPlannedShape(tripId) {
+  if (!plannedData || !tripId) return null;
+  const m = /^volan_([0-9A-Za-z]+)_(\d+)_(\d{8})(?:_|$)/.exec(tripId);
+  if (!m) return null;
+  const key = m[1] + '_' + m[2] + '_' + m[3];
+  const trips = plannedData.trips || [];
+  for (let i = 0; i < trips.length; i++) {
+    if (String(trips[i].match || '') !== key) continue;
+    const path = plannedDecodeShape(trips[i].shape && plannedData.shapes ? plannedData.shapes[trips[i].shape] : '');
+    return vehShapeRecord(path);
+  }
+  return null;
+}
+function vehShapeOf(tripId) {
+  if (!tripId) return null;
+  if (/^volan_/i.test(tripId)) {
+    const cached = vehShapeCache.get(tripId);
+    if (cached && cached.path) return cached;
+    const sh = vehPlannedShape(tripId);
+    if (sh) vehShapeCache.set(tripId, sh);
+    return sh;
+  }
+  const rec = vehShapeCache.get(tripId);
+  return rec && rec.path ? rec : null;
+}
+function vehPumpShapes() {
+  while (vehShapeActive < 4 && vehShapeQueue.length) {
+    const tripId = vehShapeQueue.shift();
+    vehShapeActive++;
+    getSharedTripDetails(tripId, 30000).then(j => {
+      let path = [];
+      try {
+        const data = j && j.data ? j.data : null;
+        const entry = data && data.entry ? data.entry : null;
+        path = decodeSelectedTripPoly(entry && entry.polyline && entry.polyline.points);
+        if (path.length < 2 && entry && Array.isArray(entry.stopTimes)) {
+          const refs = (data.references && data.references.stops) || {};
+          path = entry.stopTimes.map(st => {
+            const r = st && refs[st.stopId];
+            if (!r || r.lat == null || r.lon == null) return null;
+            const c = [+r.lon, +r.lat];
+            return Number.isFinite(c[0]) && Number.isFinite(c[1]) ? c : null;
+          }).filter(Boolean);
+        }
+      } catch (_) { path = []; }
+      vehShapeCache.set(tripId, vehShapeRecord(path));
+    }).catch(() => {
+      vehShapeCache.set(tripId, null);
+    }).finally(() => {
+      vehShapeActive--;
+      vehPumpShapes();
+      vehApplySnaps();
+    });
+  }
+}
+function vehRequestShape(tripId) {
+  if (!tripId || /^volan_/i.test(tripId)) return;
+  if (vehShapeCache.has(tripId)) return;
+  vehShapeCache.set(tripId, 'pending');
+  vehShapeQueue.push(tripId);
+  vehPumpShapes();
+}
+function vehRawOf(f) {
+  const lon = Number(f.properties.rawLon), lat = Number(f.properties.rawLat);
+  if (Number.isFinite(lon) && Number.isFinite(lat)) return [lon, lat];
+  return f.geometry.coordinates;
+}
+function vehProject(shape, pt) {
+  if (!shape || !pt) return null;
+  const total = shape.cum[shape.cum.length - 1];
+  return selectedTripProject(shape.path, shape.cum, pt, 0, total);
+}
+function vehTangent(shape, s, dir) {
+  const total = shape.cum[shape.cum.length - 1];
+  const a = plannedPointAt(shape.path, shape.cum, Math.max(0, Math.min(total, s)));
+  const bS = dir >= 0 ? Math.min(total, s + 12) : Math.max(0, s - 12);
+  const b = plannedPointAt(shape.path, shape.cum, bS);
+  if (!a || !b) return null;
+  if (vehDistM(a, b) < 0.4) {
+    const cS = dir >= 0 ? Math.max(0, s - 12) : Math.min(total, s + 12);
+    const c = plannedPointAt(shape.path, shape.cum, cS);
+    if (!c || vehDistM(a, c) < 0.4) return null;
+    return dir >= 0 ? calcBearing(c[1], c[0], a[1], a[0]) : calcBearing(a[1], a[0], c[1], c[0]);
+  }
+  return dir >= 0 ? calcBearing(a[1], a[0], b[1], b[0]) : calcBearing(b[1], b[0], a[1], a[0]);
+}
+function vehShapeBearing(shape, s, dir, gpsBrg) {
+  let d = dir;
+  if (!d) {
+    const fwd = vehTangent(shape, s, 1);
+    const back = vehTangent(shape, s, -1);
+    if (fwd == null) d = 1;
+    else if (back == null) d = 1;
+    else d = Math.abs(vehShortestDelta(gpsBrg, fwd)) <= Math.abs(vehShortestDelta(gpsBrg, back)) ? 1 : -1;
+  }
+  const b = vehTangent(shape, s, d);
+  return b == null ? gpsBrg : b;
+}
+function vehDisplayTarget(f) {
+  const raw = f.geometry.coordinates.slice();
+  f.properties.rawLon = raw[0];
+  f.properties.rawLat = raw[1];
+  const gpsBrg = Number(f.properties.bearing) || 0;
+  const tripId = String(f.properties.tripId || '');
+  vehRequestShape(tripId);
+  const shape = vehShapeOf(tripId);
+  const pr = shape ? vehProject(shape, raw) : null;
+  if (pr && pr.d <= VEH_ROUTE_SNAP_M) {
+    const dir = vehTravelDir.get(f.properties.key) || 0;
+    return { coord: pr.point.slice(), bearing: vehShapeBearing(shape, pr.s, dir, gpsBrg), snapped: true, pr: pr, shape: shape, raw: raw };
+  }
+  return { coord: raw, bearing: gpsBrg, snapped: false, pr: pr, shape: shape, raw: raw };
+}
+function vehApplySnaps() {
+  if (!allLiveFeatures || !allLiveFeatures.length) return;
+  let changed = false;
+  for (let i = 0; i < allLiveFeatures.length; i++) {
+    const f = allLiveFeatures[i];
+    if (f.properties.planned) continue;
+    if (vehAnim.has(f.properties.key)) continue;
+    const raw = vehRawOf(f);
+    const tripId = String(f.properties.tripId || '');
+    const shape = vehShapeOf(tripId);
+    if (!shape) continue;
+    const pr = vehProject(shape, raw);
+    if (!pr || pr.d > VEH_ROUTE_SNAP_M) continue;
+    const dir = vehTravelDir.get(f.properties.key) || 0;
+    const brg = vehShapeBearing(shape, pr.s, dir, Number(f.properties.bearing) || 0);
+    if (vehDistM(f.geometry.coordinates, pr.point) > 0.3 || Math.abs(vehShortestDelta(Number(f.properties.bearing) || 0, brg)) > 1) {
+      f.geometry.coordinates = pr.point.slice();
+      f.properties.bearing = brg;
+      changed = true;
+    }
+  }
+  if (changed && typeof applyVehicleFilter === 'function') applyVehicleFilter(true);
+}
+
 function prepareVehicleMotion(newFeats) {
   const now = performance.now();
   const gap = vehLastDataAt ? (now - vehLastDataAt) : 0;
@@ -3527,25 +3783,70 @@ function prepareVehicleMotion(newFeats) {
   for (let i = 0; i < newFeats.length; i++) {
     const f = newFeats[i];
     const key = f.properties.key;
+    const tgt = vehDisplayTarget(f);
     const prev = prevShown.get(key);
-    if (!prev || longGap) continue;
+    if (!prev || longGap) {
+      f.geometry.coordinates = tgt.coord.slice();
+      f.properties.bearing = tgt.bearing;
+      continue;
+    }
     const from = prev.geometry.coordinates;
-    const to = f.geometry.coordinates;
+    const to = tgt.coord;
     if (!from || !to) continue;
-    if (vehDistM(from, to) > VEH_SNAP_M) continue;
+    const dist = vehDistM(from, to);
+    if (dist > VEH_SNAP_M) {
+      f.geometry.coordinates = to.slice();
+      f.properties.bearing = tgt.bearing;
+      continue;
+    }
     const fromB = Number(prev.properties.bearing) || 0;
-    const toB = Number(f.properties.bearing) || 0;
+    const toB = tgt.bearing;
+    const sameTrip = String(prev.properties.tripId || '') !== '' && String(prev.properties.tripId || '') === String(f.properties.tripId || '');
+    const shape = tgt.shape;
+    let route = null;
+    if (sameTrip && shape) {
+      const prevRaw = vehRawOf(prev);
+      const a = vehProject(shape, from);
+      const b = tgt.pr ? tgt.pr : vehProject(shape, tgt.raw);
+      const aRaw = vehProject(shape, prevRaw);
+      const nearFrom = a && a.d <= VEH_ROUTE_SNAP_M;
+      const nearTo = b && b.d <= VEH_ROUTE_SNAP_M;
+      const rawNear = aRaw && aRaw.d <= VEH_ROUTE_SNAP_M;
+      if (nearFrom && nearTo && rawNear && b.s >= a.s - VEH_BACK_M) {
+        if (b.s > a.s + 1) vehTravelDir.set(key, 1);
+        route = { shape: shape, s0: a.s, s1: Math.max(a.s, b.s), dir: 1 };
+      }
+    }
+    if (!route && dist > VEH_STRAIGHT_JUMP_M) {
+      f.geometry.coordinates = to.slice();
+      f.properties.bearing = toB;
+      continue;
+    }
+    if (dist < 0.4 && !route) {
+      f.geometry.coordinates = to.slice();
+      f.properties.bearing = toB;
+      continue;
+    }
     vehAnim.set(key, {
       fromLon: from[0], fromLat: from[1],
       toLon: to[0], toLat: to[1],
       fromBrg: fromB,
       dBrg: vehShortestDelta(fromB, toB),
+      toBrg: toB,
+      route: route,
       start: now,
       dur: VEH_ANIM_MS
     });
     f.geometry.coordinates = [from[0], from[1]];
     f.properties.bearing = fromB;
   }
+}
+
+function vehPointAlong(route, e) {
+  const s = route.s0 + (route.s1 - route.s0) * e;
+  const pt = plannedPointAt(route.shape.path, route.shape.cum, s);
+  const brg = vehShapeBearing(route.shape, s, route.dir || 1, 0);
+  return { pt: pt, brg: brg, s: s };
 }
 function applyVehicleInterpolation(now) {
   let moving = false;
@@ -3556,13 +3857,21 @@ function applyVehicleInterpolation(now) {
     let t = (now - a.start) / a.dur;
     if (t >= 1) {
       f.geometry.coordinates = [a.toLon, a.toLat];
-      f.properties.bearing = ((a.fromBrg + a.dBrg) % 360 + 360) % 360;
+      f.properties.bearing = (((a.toBrg != null ? a.toBrg : (a.fromBrg + a.dBrg))) % 360 + 360) % 360;
       vehAnim.delete(f.properties.key);
       continue;
     }
     if (t < 0) t = 0;
     moving = true;
     const e = vehEase(t);
+    if (a.route) {
+      const along = vehPointAlong(a.route, e);
+      if (along.pt) {
+        f.geometry.coordinates = along.pt;
+        f.properties.bearing = along.brg;
+        continue;
+      }
+    }
     f.geometry.coordinates = [
       a.fromLon + (a.toLon - a.fromLon) * e,
       a.fromLat + (a.toLat - a.fromLat) * e
@@ -3571,6 +3880,7 @@ function applyVehicleInterpolation(now) {
   }
   return moving || vehAnim.size > 0;
 }
+
 function pushVehicleFrame() {
   applyVehicleFilter(true);
 }
@@ -5423,7 +5733,7 @@ var stopLineBadges = (function() {
 // Diagnostics & test hooks
 
 window.__kt3d = {
-  version: 'KT 3D v0.1.24',
+  version: 'KT 3D v0.1.26',
   map: map,
   state: state,
   get profile() { return state.activeProfile; },
@@ -7343,7 +7653,8 @@ const ktSearchX = (function() {
     const cc = String(pr.countrycode || '').toUpperCase();
     if (cc) return cc === 'HU';
     const c = foldHu(pr.country || '');
-    return !c || c === 'hungary' || c === 'magyarorszag';
+    if (c) return c === 'hungary' || c === 'magyarorszag';
+    return false;
   }
   function parsePhoton(j) {
     const feats = (j && Array.isArray(j.features)) ? j.features : [];
@@ -7370,13 +7681,15 @@ const ktSearchX = (function() {
       if (isHuPhoton(pr)) hu.push(item);
       any.push(item);
     });
-    return hu.length ? hu : any;
+    return hu;
   }
   function parseNominatim(arr) {
     if (!Array.isArray(arr)) return [];
     const out = [];
     arr.forEach(r => {
       if (!r) return;
+      const ncc = String((r.address && r.address.country_code) || '').toLowerCase();
+      if (ncc && ncc !== 'hu') return;
       const lat = +r.lat, lon = +r.lon;
       if (!isFinite(lat) || !isFinite(lon)) return;
       const a = r.address || {};
@@ -7397,7 +7710,7 @@ const ktSearchX = (function() {
   }
   async function fetchAddresses(q, signal) {
     try {
-      const u = 'https://photon.komoot.io/api/?q=' + encodeURIComponent(q) + '&limit=6&lat=47.4979&lon=19.0402&lang=default';
+      const u = 'https://photon.komoot.io/api/?q=' + encodeURIComponent(q) + '&limit=6&lat=47.4979&lon=19.0402&lang=default&countrycode=HU';
       const res = await fetch(u, { signal: signal, headers: { 'Accept': 'application/json' } });
       if (res && res.ok) {
         const hits = parsePhoton(await res.json());
