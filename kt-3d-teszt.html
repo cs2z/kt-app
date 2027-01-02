@@ -2,11 +2,11 @@
 <html lang="hu">
 <head>
 <meta charset="utf-8">
-<meta name="kt-version" content="KT 3D v0.1.31">
+<meta name="kt-version" content="KT 3D v0.1.31.1">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#050b18">
-<title>KT 3D v0.1.31</title>
+<title>KT 3D v0.1.31.1</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="https://185-208-226-186.sslip.io/maps/lib/maplibre-gl.css">
 <style>
@@ -1188,6 +1188,9 @@
   #ktFdw.collapsed>.fdwh,#ktFdw.collapsed>.fdwb{display:none}
   #ktFdw.collapsed>.fdwtile{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:40px;padding:6px 12px;border:0;background:none;color:#cfe2ff;font:900 12px/1.3 ui-monospace,Menlo,Consolas,monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
   #ktFdw.collapsed>.fdwtile::after{content:'▴';color:#3d8bff}
+  #ktFdwDock>#ktMenetTile{position:relative;display:flex;align-items:center;max-width:100%;box-sizing:border-box;pointer-events:auto;touch-action:manipulation;border:1px solid #3d8bff;border-radius:2px;background:rgba(1,4,9,.96);box-shadow:0 0 8px rgba(61,139,255,.45),0 4px 14px rgba(0,0,0,.6);color:#cfe2ff;font:900 12px/1.3 ui-monospace,Menlo,Consolas,monospace}
+  #ktMenetTile .menet-open{min-width:0;min-height:40px;padding:6px 4px 6px 12px;border:0;background:none;color:#cfe2ff;font:inherit;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+  #ktMenetTile .menet-x{flex:0 0 auto;width:40px;height:40px;padding:0;border:0;background:none;color:#ff4552;font:900 18px/40px ui-monospace,Menlo,Consolas,monospace;cursor:pointer;touch-action:manipulation}
   /* v0.1.30: Pótlás gomb, Pótlóbusz ablak/csempe, rendszám-bekérő */
   .p-btn{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;min-width:26px;border-radius:50%;background:#39ff14;color:#041208;border:1px solid #9eff8a;font:900 13px/1 system-ui,-apple-system,sans-serif;cursor:pointer;box-shadow:0 0 8px rgba(57,255,20,.45);padding:0;flex:0 0 auto;touch-action:manipulation}
   .p-btn:active{transform:scale(.93)}
@@ -1274,7 +1277,7 @@
 
 <div id="hudTopLeft">
   <div id="hudHeader">
-    <div id="verBadge"><span class="ver-dot"></span><span>v0.1.31</span></div>
+    <div id="verBadge"><span class="ver-dot"></span><span>v0.1.31.1</span></div>
     <button id="btnLayerDrawer" type="button" aria-controls="layerDrawer" aria-expanded="true" aria-label="Rétegek és járműszűrők" title="Rétegek és járműszűrők megnyitása / bezárása">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
         <path d="m12 2 10 5-10 5L2 7l10-5Z"/>
@@ -3102,6 +3105,22 @@ function ktRouteWidth() {
   const w = map.getLayer('road-motorway') ? map.getPaintProperty('road-motorway', 'line-width') : null;
   return w != null ? JSON.parse(JSON.stringify(w)) : ['interpolate', ['exponential', 1.4], ['zoom'], 5, 0.8, 8, 1.6, 11, 3.2, 13, 5.5, 15, 9, 17, 16];
 }
+// v0.1.31.1: vékonyabb menet- és útvonalvonal (a zoom szerinti pontok 78%-a)
+function ktThinRouteWidth() {
+  const w = ktRouteWidth();
+  const sc = v => typeof v === 'number' ? Math.round(v * 78) / 100 : ['*', v, 0.78];
+  if (typeof w === 'number') return sc(w);
+  if (Array.isArray(w) && w[0] === 'interpolate') {
+    for (let i = 4; i < w.length; i += 2) w[i] = sc(w[i]);
+    return w;
+  }
+  if (Array.isArray(w) && w[0] === 'step') {
+    w[2] = sc(w[2]);
+    for (let i = 4; i < w.length; i += 2) w[i] = sc(w[i]);
+    return w;
+  }
+  return sc(w);
+}
 function ktStreetLabelsAboveRoutes(force) {
   const ids = (map.getStyle().layers || []).filter(l => l.type === 'symbol' && l['source-layer'] === 'transportation_name').map(l => l.id);
   const order = (map.getStyle().layers || []).map(l => l.id);
@@ -3362,7 +3381,7 @@ function ensureAllLayers() {
       layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: {
         'line-color': ['get', 'color'],
-        'line-width': ['interpolate', ['linear'], ['zoom'], 9, 7, 14, 12, 17, 16],
+        'line-width': ['interpolate', ['linear'], ['zoom'], 9, 5.46, 14, 9.36, 17, 12.48],
         'line-opacity': 0.28,
         'line-blur': 5
       }
@@ -3374,7 +3393,7 @@ function ensureAllLayers() {
       layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: {
         'line-color': ['get', 'color'],
-        'line-width': ktRouteWidth(),
+        'line-width': ktThinRouteWidth(),
         'line-opacity': 1
       }
     });
@@ -4400,7 +4419,9 @@ function updateLiveData(feats, meta) {
   const before = selectedTrip;
   applyVehicleFilter();
   startVehicleAnim();
-  if (state.selectedVehKey) {
+  if (typeof window.ktMenetKeep === 'function' && window.ktMenetKeep()) {
+    window.ktMenetLiveUpdate(before);
+  } else if (state.selectedVehKey) {
     const current = getSelectedBusFeature(state.selectedVehKey);
     if (!current) {
       if (selectedTrip) clearSelectedTrip();
@@ -4810,14 +4831,14 @@ const selectedTripClock = new Intl.DateTimeFormat('hu-HU', {
 
 function putSelectedTripLine(coords, color) {
   const src = map && map.getSource('selected-vehicle-route');
-  if (!src) return;
-  src.setData({
+  if (src) src.setData({
     type: 'FeatureCollection',
     features: coords && coords.length >= 2 ? [{
       type: 'Feature', geometry: { type: 'LineString', coordinates: coords },
       properties: { color: color }
     }] : []
   });
+  if (typeof window.ktMenetTile === 'function') queueMicrotask(window.ktMenetTile);
 }
 
 function clearSelectedTrip() {
@@ -4909,7 +4930,7 @@ function drawSelectedTrip(feat) {
   if (map && map.getSource('selected-vehicle-route')) putSelectedTripLine(line, sel.color);
 
   const el = document.getElementById('baNextStops');
-  if (!el) return;
+  if (!el || state.selectedVehKey !== sel.key) return;
   el.replaceChildren();
   stops.slice(k, k + 3).forEach(st => {
     if (!st) return;
@@ -4948,7 +4969,8 @@ function refreshSelectedTrip(maxAge) {
   getSharedTripDetails(sel.tripId, maxAge || 0).then(j => {
     if (selectedTrip !== sel || seq !== selectedTripSeq) return;
     const box = document.getElementById('buszAblak');
-    if (!box || !box.classList.contains('open') || state.selectedVehKey !== sel.key) return;
+    const keep = typeof window.ktMenetKeep === 'function' && window.ktMenetKeep();
+    if (!keep && (!box || !box.classList.contains('open') || state.selectedVehKey !== sel.key)) return;
     const entry = j && j.data && j.data.entry;
     if (!entry || (!Array.isArray(entry.stopTimes) && !(entry.polyline && entry.polyline.points))) {
       hideSelectedTripData();
@@ -5048,7 +5070,7 @@ function renderBuszAblak(feat, triggerDelayFetch) {
     box.classList.add('open');
   if (typeof ktWin !== 'undefined' && (!wasOpen || prevKey !== p.key || triggerDelayFetch)) ktWin.focus(box);
     refreshMarker();
-    drawPlannedTrip(feat);
+    if (!(typeof window.ktMenetKeep === 'function' && window.ktMenetKeep())) drawPlannedTrip(feat);
     return;
   }
   state.selectedVehKey = p.key;
@@ -5093,13 +5115,14 @@ function renderBuszAblak(feat, triggerDelayFetch) {
 
 function closeBuszAblak() {
   const hadExtra = selectedVehicleNeedsMapMarker();
-  clearSelectedTrip();
+  if (!(typeof window.ktMenetKeep === 'function' && window.ktMenetKeep())) clearSelectedTrip();
   selectedBusFeature = null;
   state.selectedVehKey = null;
   if (hadExtra) updateLiveVehicleMap();
   state.followVehKey = null;
   const box = document.getElementById('buszAblak');
   if (box) box.classList.remove('open');
+  if (typeof window.ktMenetTile === 'function') window.ktMenetTile();
 }
 
 document.getElementById('baClose').addEventListener('click', closeBuszAblak);
@@ -6263,7 +6286,7 @@ var stopLineBadges = (function() {
 // Diagnostics & test hooks
 
 window.__kt3d = {
-  version: 'KT 3D v0.1.31',
+  version: 'KT 3D v0.1.31.1',
   map: map,
   state: state,
   get profile() { return state.activeProfile; },
@@ -7102,14 +7125,14 @@ const ktVolanTrip = (function() {
         type: 'line',
         source: 'volan-trip-line',
         layout: { 'line-join': 'round', 'line-cap': 'round' },
-        paint: { 'line-color': '#0b1622', 'line-width': 9, 'line-opacity': 0.8 }
+        paint: { 'line-color': '#0b1622', 'line-width': 7.02, 'line-opacity': 0.8 }
       });
       map.addLayer({
         id: 'volan-trip-main',
         type: 'line',
         source: 'volan-trip-line',
         layout: { 'line-join': 'round', 'line-cap': 'round' },
-        paint: { 'line-color': '#ffd400', 'line-width': ktRouteWidth(), 'line-opacity': 1 }
+        paint: { 'line-color': '#ffd400', 'line-width': ktThinRouteWidth(), 'line-opacity': 1 }
       });
     }
     if (map.getSource('volan-trip-line')) ktStreetLabelsAboveRoutes(false);
@@ -8674,11 +8697,78 @@ const ktSearchX = (function() {
   syncSelectedTrip = function(feat) {
     const pn = feat && feat.properties ? feat.properties.plateNorm : '';
     if (!feat.properties.planned && rtShownPlate !== pn) {
-      if (selectedTrip) clearSelectedTrip();
+      if (selectedTrip && !window.ktMenetKeep()) clearSelectedTrip();
       return;
     }
-    return _syncTrip.apply(this, arguments);
+    if (window.ktMenetKeep && window.ktMenetKeep() && selectedTrip.menet && !feat.properties.tripId) return;
+    const r = _syncTrip.apply(this, arguments);
+    if (selectedTrip && pn && pn === rtShownPlate) { selectedTrip.menet = true; selectedTrip.feat = feat; }
+    return r;
   };
+
+  // v0.1.31.1: a Menet vonala a busz ablak bezárása után is megmarad.
+  window.ktMenetKeep = function() {
+    return !!(selectedTrip && selectedTrip.menet && rtShownPlate);
+  };
+  window.ktMenetLiveUpdate = function(before) {
+    const sel = selectedTrip;
+    const f = allLiveFeatures.find(x => x.properties.plateNorm === rtShownPlate);
+    if (f && f.properties.tripId) {
+      if (f.properties.key !== sel.key || f.properties.tripId !== sel.tripId) {
+        syncSelectedTrip(f);
+        window.ktMenetTile();
+        return;
+      }
+      sel.feat = f;
+    }
+    if (before && selectedTrip === before) refreshSelectedTrip(0);
+  };
+  function menetTileFeature() {
+    if (!selectedTrip) return null;
+    const pn = rtShownPlate;
+    return allLiveFeatures.find(f => f.properties.plateNorm === pn) || (pn && ghostFeature(pn)) || selectedTrip.feat;
+  }
+  window.ktMenetTile = function() {
+    const box = document.getElementById('buszAblak');
+    const show = window.ktMenetKeep() && selectedTrip.line && selectedTrip.line.length >= 2 && !(box && box.classList.contains('open'));
+    let el = document.getElementById('ktMenetTile');
+    if (!show) {
+      if (el) {
+        el.remove();
+        const dock = document.getElementById('ktFdwDock');
+        if (dock && !dock.children.length) dock.remove();
+      }
+      return;
+    }
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'ktMenetTile';
+      el.innerHTML = '<button type="button" class="menet-open" aria-label="Busz ablak újranyitása"></button><button type="button" class="menet-x" aria-label="Menet vonal törlése" title="Menet vonal törlése">×</button>';
+      el.addEventListener('click', e => {
+        e.preventDefault(); e.stopPropagation();
+        if (e.target.closest('.menet-x')) {
+          rtShownPlate = ''; rtHiddenByUser = true;
+          clearSelectedTrip();
+          window.ktMenetTile();
+          refreshBusOverlays();
+          return;
+        }
+        const f = window.ktMenetKeep() ? menetTileFeature() : null;
+        if (f) { renderBuszAblak(f, true); window.ktMenetTile(); }
+      });
+    }
+    let dock = document.getElementById('ktFdwDock');
+    if (!dock) { dock = document.createElement('div'); dock.id = 'ktFdwDock'; document.body.appendChild(dock); }
+    if (el.parentNode !== dock) dock.appendChild(el);
+    const p = selectedTrip.feat.properties;
+    const plate = p.plateNorm || p.plate || '';
+    const txt = el.querySelector('.menet-open');
+    const value = '〰 Menet · ' + (p.route || '?') + (plate ? ' · ' + plate : '');
+    if (txt.textContent !== value) txt.textContent = value;
+    fdwDockPlace();
+  };
+  if (box) new MutationObserver(() => window.ktMenetTile()).observe(box, { attributes: true, attributeFilter: ['class'] });
+
 
   // destination list: CNG / telephely + waze · google
   const DEPOTS128 = [['Hunyadi', 47.4306299, 19.0423898, 'Hunyadi telephely'], ['Etele', 47.464017, 19.0224192, 'Etele telephely'], ['Pevdi', 47.5969396, 18.9527357, 'Pevdi telephely'], ['Mogyoródi', 47.5069959, 19.112158, 'Mogyoródi telephely']];
@@ -9312,8 +9402,8 @@ const ktSearchX = (function() {
   function ensureRtrLayers() {
     if (map.getSource('kt3d-rtr')) return;
     map.addSource('kt3d-rtr', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-    map.addLayer({ id: 'kt3d-rtr-case', type: 'line', source: 'kt3d-rtr', filter: ['==', ['geometry-type'], 'LineString'], paint: { 'line-color': '#02060c', 'line-width': 7, 'line-opacity': 0.85 } });
-    map.addLayer({ id: 'kt3d-rtr', type: 'line', source: 'kt3d-rtr', filter: ['==', ['geometry-type'], 'LineString'], paint: { 'line-color': '#39ff14', 'line-width': 4 } });
+    map.addLayer({ id: 'kt3d-rtr-case', type: 'line', source: 'kt3d-rtr', filter: ['==', ['geometry-type'], 'LineString'], paint: { 'line-color': '#02060c', 'line-width': 5.46, 'line-opacity': 0.85 } });
+    map.addLayer({ id: 'kt3d-rtr', type: 'line', source: 'kt3d-rtr', filter: ['==', ['geometry-type'], 'LineString'], paint: { 'line-color': '#39ff14', 'line-width': 3.12 } });
     map.addLayer({ id: 'kt3d-rtr-pts', type: 'circle', source: 'kt3d-rtr', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 5, 'circle-color': ['case', ['==', ['get', 'end'], 1], '#39ff14', '#02060c'], 'circle-stroke-color': ['case', ['==', ['get', 'end'], 1], '#02060c', '#39ff14'], 'circle-stroke-width': 2 } });
   }
   function rtrDraw(r) {
