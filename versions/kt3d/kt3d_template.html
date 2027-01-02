@@ -2609,7 +2609,8 @@ function kt3dSeparatePoleFeatures(features) {
 
 function buildVaTowerGeoJson() {
   const features = [];
-  if (!map || map.getZoom() < VA_TOWER_MINZOOM) return { type: 'FeatureCollection', features };
+  if (!map || map.getZoom() < VA_TOWER_MINZOOM) { try { refreshHubTowers(); } catch (_) {} return { type: 'FeatureCollection', features }; }
+  try { refreshHubTowers(); } catch (_) {}
   const shared = kt3dSharedWinners();
   const eff = loadMapStyle();
   const b = map.getBounds();
@@ -2629,6 +2630,7 @@ function buildVaTowerGeoJson() {
       const f = feats[i];
       if (!f.properties || f.properties.va !== 1 || kt3dStopTowerHiddenCached(m, feats).has(i)) continue;
       if (kt3dSharedHidden(shared, f.geometry.coordinates[0], f.geometry.coordinates[1], m.key, 1)) continue;
+      if (kt3dHubPoleSet().has(m.key + '|' + f.geometry.coordinates[0] + ',' + f.geometry.coordinates[1])) continue; // v0.1.32: csomóponti oszlop nyolcszög marad
       const c = f.geometry.coordinates;
       const lon = c[0], lat = c[1];
       if (lon < west || lon > east || lat < south || lat > north) continue;
@@ -2842,6 +2844,26 @@ function buildMhKioskGeoJson() {
       }
     }
   });
+  // v0.1.32: a csomópontok végállomási oszlopai nyolcszögek maradnak (torony nincs rajtuk)
+  if (zoom >= MH_KIOSK_MINZOOM) {
+    const hp = kt3dHubPoleSet();
+    BKK_MODES.forEach(m => {
+      if (!state[m.vaState]) return;
+      const src = map.getSource('bkk-' + m.key);
+      if (!src) return;
+      const data = src.serialize().data;
+      const feats = (data && data.features) || [];
+      for (let i = 0; i < feats.length; i++) {
+        const f = feats[i];
+        if (!f.properties || f.properties.va !== 1) continue;
+        const c = f.geometry.coordinates;
+        if (!hp.has(m.key + '|' + c[0] + ',' + c[1])) continue;
+        if (kt3dStopTowerHiddenCached(m, feats).has(i)) continue;
+        if (c[0] < west || c[0] > east || c[1] < south || c[1] > north) continue;
+        kt3dHubOctagonParts(features, m, c[0], c[1], String(f.properties.name || ''), zoom);
+      }
+    });
+  }
   return { type: 'FeatureCollection', features: kt3dSeparatePoleFeatures(features) };
 }
 
@@ -5648,7 +5670,7 @@ BKK_MODES.forEach(m => {
 });
 const CLICK_LAYERS = [
   'starbase-hungary-label', 'starbase-hungary-3d',
-  'bkk-va-tower', 'bkk-mh-kiosk', 'bkk-mh-kiosk-panel',
+  'kt3d-hub-tower', 'bkk-va-tower', 'bkk-mh-kiosk', 'bkk-mh-kiosk-panel',
   'live-vehicles-icon', 'live-vehicles-label', 'live-vehicles-glow', 'live-vehicles-mine-ring',
   'planned-vehicles-icon', 'planned-vehicles-label',
   'mav-pu-outer', 'mav-pu-inner', 'mav-pu-label',
@@ -5698,6 +5720,7 @@ map.on('click', function(e) {
   const coords = (f.geometry && f.geometry.type === 'Point' && f.geometry.coordinates) ? f.geometry.coordinates.slice() : [e.lngLat.lng, e.lngLat.lat];
   if (activePopup) { activePopup.remove(); activePopup = null; }
 
+  if (lid === 'kt3d-hub-tower') { const hb = kt3dHubs32()[p.hub]; if (hb) { openHubWindow(hb.win); return; } }
   if (lid.indexOf('bkk-') === 0 && typeof openBkkStopWindow === 'function') {
     const parts = lid.split('-');
     const mhKiosk = (lid === 'bkk-mh-kiosk' || lid === 'bkk-mh-kiosk-panel');
@@ -5710,6 +5733,7 @@ map.on('click', function(e) {
     }
     const hubC = kt3dHubAt(stopLat, stopLon);
     if (hubC) { openHubWindow(hubC); return; }
+    if (lid === 'bkk-mh-kiosk' && p.hubPole) { const hh = kt3dHubAt32(stopLat, stopLon); if (hh) { openHubWindow(hh.win); return; } }
     openBkkStopWindow({ name: p.name || '', lat: stopLat, lon: stopLon, mode: mk, isTerm: isTerm });
     return;
   }
@@ -6733,7 +6757,7 @@ async function k77StopDay(stopId, force) {
             const tid = st[2] || '';
             const tr = TR[tid] || {};
             const hs = (st[3] != null && HS[st[3]] != null) ? HS[st[3]] : (tr.tripHeadsign || '');
-            rows.push({ ln, type, ylw, hs, sch: dep, eff: dep, dl: null, live: false, tripId: tid, routeId: rid, plate: '', veh: null });
+            rows.push({ ln, type, ylw, hs, sch: dep, eff: dep, dl: null, live: false, tripId: tid, routeId: rid, plate: '', veh: null, blockId: tr.blockId || '' });
           });
         });
       });
@@ -6753,7 +6777,7 @@ async function k77StopDay(stopId, force) {
           const dep = st.departureTime || st.arrivalTime;
           if (!dep || st.canceled) return;
           const tr = TR[st.tripId] || {};
-          rows.push({ ln, type, ylw, hs: st.stopHeadsign || tr.tripHeadsign || '', sch: dep, eff: dep, dl: null, live: false, tripId: st.tripId || '', routeId: s.routeId || '', plate: '', veh: null });
+          rows.push({ ln, type, ylw, hs: st.stopHeadsign || tr.tripHeadsign || '', sch: dep, eff: dep, dl: null, live: false, tripId: st.tripId || '', routeId: s.routeId || '', plate: '', veh: null, blockId: tr.blockId || '' });
         });
       });
     });
@@ -6969,7 +6993,7 @@ async function openBkkStopWindow(info) {
       const plHtml = plat ? ('<span class="kt-dep-pl" title="Kocsiállás">' + esc(plat) + '</span>') : '';
       const plateHtml = r.plate ? ('<span class="kt-dep-plate" title="Busz ablak megnyitása">' + esc(r.plate) + '</span>') : '';
       const potHtml = (typeof window.ktPotlasEligibleRow === 'function' && window.ktPotlasEligibleRow(r)) ? ('<button type="button" class="p-btn p-dep" title="Pótlás" aria-label="Pótlás" data-pidx="' + i + '">P</button>') : '';
-      return '<div class="kt-dep-row' + (past ? ' past' : '') + (hasLiveVeh ? ' clickable' : '') + '" data-idx="' + i + '">' +
+      return '<div class="kt-dep-row' + (past ? ' past' : '') + (hasLiveVeh ? ' clickable' : '') + '" data-idx="' + i + '" data-tid="' + esc(r.tripId || '') + '" data-blk="' + esc(r.blockId || '') + '" data-eff="' + r.eff + '">' +
         renderLineBadgeHtmlWithRoute(r) +
         plHtml +
         '<span class="kt-dep-hs" title="' + esc(r.hs) + '">' + esc(r.hs || '–') + '</span>' +
@@ -7042,7 +7066,8 @@ async function openBkkStopWindow(info) {
               tripId: s.tripId || '',
               routeId: t.routeId || '',
               plate: v ? normPlate(v.licensePlate || '') : '',
-              veh: v
+              veh: v,
+              blockId: t.blockId || ''
             };
           })
           .sort((a, b) => a.eff - b.eff);
@@ -8019,7 +8044,7 @@ async function openHubWindow(hub) {
       const cd = (st.mode === 'live' || (!past && r.eff - now < 10800)) ? '<span class="kt-dep-cd">' + fmtCountdownSec(r.eff) + '</span>' : '';
       const plate = r.plate ? '<span class="kt-dep-plate" title="Busz ablak megnyitása">' + esc(r.plate) + '</span>' : '';
       const potHtml = (typeof window.ktPotlasEligibleRow === 'function' && window.ktPotlasEligibleRow(r)) ? ('<button type="button" class="p-btn p-dep" title="Pótlás" aria-label="Pótlás" data-pidx="' + i + '">P</button>') : '';
-      return '<div class="kt-dep-row' + (past ? ' past' : '') + (hasLiveVeh ? ' clickable' : '') + '" data-idx="' + i + '">' +
+      return '<div class="kt-dep-row' + (past ? ' past' : '') + (hasLiveVeh ? ' clickable' : '') + '" data-idx="' + i + '" data-tid="' + esc(r.tripId || '') + '" data-blk="' + esc(r.blockId || '') + '" data-eff="' + r.eff + '">' +
         renderLineBadgeHtmlWithRoute(r) +
         '<span class="kt-dep-hs" title="' + esc(r.hs) + '">' + esc(r.hs || '–') + '</span>' + plate +
         '<span class="kt-dep-tm">' + fmtClockSec(r.eff) + '</span>' + dl + cd + potHtml + '</div>';
@@ -8047,7 +8072,7 @@ async function openHubWindow(hub) {
           const sch = s.departureTime || s.predictedDepartureTime, pr = s.predictedDepartureTime || null;
           const v = (s.vehicle && s.vehicle.tripId === s.tripId) ? s.vehicle : null;
           return { ln: ro.shortName || String(t.routeId || '?').replace(/^BKK_/, ''), type: ro.type || '', ylw: /^volan/i.test(String(ro.agencyId || '')) || /^volan_/i.test(String(t.routeId || '')),
-            hs: s.stopHeadsign || t.tripHeadsign || '', sch: sch, eff: pr || sch, dl: (pr && sch) ? (pr - sch) : null, live: !!pr || !!v, tripId: s.tripId || '', routeId: t.routeId || '', plate: v ? normPlate(v.licensePlate || '') : '', veh: v };
+            hs: s.stopHeadsign || t.tripHeadsign || '', sch: sch, eff: pr || sch, dl: (pr && sch) ? (pr - sch) : null, live: !!pr || !!v, tripId: s.tripId || '', routeId: t.routeId || '', plate: v ? normPlate(v.licensePlate || '') : '', veh: v, blockId: t.blockId || '' };
         }).sort((a, c) => a.eff - c.eff);
       } else {
         d.rows = await k77StopDay(b.id, force);
@@ -10229,6 +10254,628 @@ const ktSearchX = (function() {
 
   setTimeout(() => { try { refreshBusOverlays(); } catch (_) {} }, 1500);
 })();
+
+
+// ===== KT 3D v0.1.32: csempék · Fordák a viszonylaton · forda–rendszám napló · csomópont torony (KT v3.34.32 alapján) =====
+(function kt3dV132() {
+  async function futarGet(endpoint, params) {
+    const qs = new URLSearchParams(params || {});
+    const base = (lsGet('server_url') || 'https://185-208-226-186.sslip.io').trim();
+    const tok = lsGet('server_token') || '';
+    const get = async (u, h) => { const ac = new AbortController(); const tm = setTimeout(() => ac.abort(), 12000); try { const r = await fetch(u, { cache: 'no-store', credentials: 'omit', headers: h || {}, signal: ac.signal }); return r.ok ? await r.json() : null; } catch (_) { return null; } finally { clearTimeout(tm); } };
+    if (lsGet('server_on') !== '0' && base && tok) { const r = await get(base.replace(/\/+$/, '') + '/api/where/' + endpoint + '?' + qs.toString(), { 'X-KT-Token': tok }); if (r && r.status === 'OK') return r; }
+    const bk = lsGet('bkk_key') || '';
+    if (!bk) throw new Error('Nincs beállítva KT szerver token vagy BKK API kulcs (⚙)');
+    qs.set('key', bk); qs.set('version', '4'); qs.set('appVersion', 'kt3d');
+    const r2 = await get('https://futar.bkk.hu/api/query/v1/ws/otp/api/where/' + endpoint + '?' + qs.toString(), {});
+    if (!r2 || r2.status !== 'OK') throw new Error('FUTÁR lekérés sikertelen');
+    return r2;
+  }
+  const lsGet = k => { try { return localStorage.getItem('kt_' + k); } catch (_) { return null; } };
+  const lsSet = (k, v) => { try { localStorage.setItem('kt_' + k, v); } catch (_) {} };
+  const normPlate = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const css = document.createElement('style');
+  css.id = 'kt32css';
+  css.textContent = [
+    '#ktFdwDock>.kt32tile{position:relative;display:flex;align-items:center;max-width:100%;box-sizing:border-box;pointer-events:auto;touch-action:manipulation;border:1px solid #3d8bff;border-radius:2px;background:rgba(1,4,9,.96);box-shadow:0 0 8px rgba(61,139,255,.45),0 4px 14px rgba(0,0,0,.6);color:#cfe2ff;font:900 12px/1.3 ui-monospace,Menlo,Consolas,monospace}',
+    '.kt32tile .kt32open{min-width:0;min-height:40px;padding:6px 4px 6px 12px;border:0;background:none;color:#cfe2ff;font:inherit;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}',
+    '.kt32tile .kt32x{flex:0 0 auto;width:40px;height:40px;padding:0;border:0;background:none;color:#ff4552;font:900 18px/40px ui-monospace,Menlo,Consolas,monospace;cursor:pointer;touch-action:manipulation}',
+    '.kt-fw.kt32hid,#buszAblak.kt32hid{display:none!important}',
+    '.kt-fw-head,.ba-head{cursor:pointer}',
+    '.kt-dep-f{flex:0 0 auto;min-width:22px;text-align:center;font:800 10.5px/1.2 ui-monospace,Menlo,Consolas,monospace;color:#dbe7f5}',
+    '.kt-dep-plate.k317fp{color:#9ec5e8;background:rgba(158,197,232,.10);border-color:rgba(158,197,232,.35);font-weight:600}',
+    '.kt-dep-row.past.k317kept{opacity:.92}',
+    '.kt-dep-row.k317old{opacity:.55}',
+    '.kt32fr{display:flex;align-items:baseline;gap:6px;padding:5px 6px;border-bottom:1px solid rgba(148,163,184,.18);flex-wrap:wrap}',
+    '.kt32fr.mine{background:rgba(250,204,21,.12)}',
+    '.kt32fr .ff{font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:900;color:#cfe2ff;min-width:34px}',
+    '.kt32fr .fx{flex:1 1 auto;min-width:0}',
+    '.kt32fr .fp{font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:800;cursor:pointer;color:#bae6fd}',
+    '.kt32sm{color:#9fb0c6;font-size:11px;padding:3px 6px}',
+    '.ba-act.k32line{border-color:rgba(92,225,255,.75);color:#5ce1ff}'
+  ].join('\n');
+  document.head.appendChild(css);
+
+  function dockEl() {
+    let d = document.getElementById('ktFdwDock');
+    if (!d) { d = document.createElement('div'); d.id = 'ktFdwDock'; document.body.appendChild(d); }
+    return d;
+  }
+  function placeDock() {
+    const dock = document.getElementById('ktFdwDock'); if (!dock) return;
+    const hud = document.getElementById('hudBottomLeft'), right = document.getElementById('hudRight');
+    let bottom = 48, rightGap = 72;
+    if (hud) { const r = hud.getBoundingClientRect(); if (r.height > 0) bottom = Math.max(bottom, window.innerHeight - r.top + 6); }
+    if (right) { const r = right.getBoundingClientRect(); if (r.width > 0) rightGap = Math.max(rightGap, window.innerWidth - r.left + 8); }
+    dock.style.bottom = bottom + 'px'; dock.style.right = rightGap + 'px';
+  }
+  function dropDockIfEmpty() { const d = document.getElementById('ktFdwDock'); if (d && !d.children.length) d.remove(); }
+
+  // ---------- 1) Csempék ----------
+  const T = new Map(); // key -> {key, el, label(), tile, restore, close}
+  function tileLabel(rec) { try { return rec.label() || 'Ablak'; } catch (_) { return 'Ablak'; } }
+  function syncTile(rec) {
+    const txt = tileLabel(rec);
+    if (rec.tile) { const b = rec.tile.querySelector('.kt32open'); if (b.textContent !== txt) b.textContent = txt; }
+  }
+  function collapse(key) {
+    const rec = T.get(key); if (!rec || !rec.el.isConnected) return;
+    rec.el.classList.add('kt32hid');
+    if (!rec.tile) {
+      const t = document.createElement('div');
+      t.className = 'kt32tile'; t.dataset.k32 = key;
+      t.innerHTML = '<button type="button" class="kt32open" aria-label="Ablak újranyitása"></button><button type="button" class="kt32x" aria-label="Csempe törlése" title="Csempe törlése">×</button>';
+      t.addEventListener('click', e => {
+        e.preventDefault(); e.stopPropagation();
+        if (e.target.closest('.kt32x')) { removeTile(key); try { rec.close(); } catch (_) {} return; }
+        restore(key);
+      });
+      rec.tile = t;
+    }
+    const d = dockEl();
+    if (rec.tile.parentNode !== d) d.appendChild(rec.tile);
+    syncTile(rec);
+    placeDock();
+    if (key === 'bus' && typeof window.ktMenetTile === 'function') window.ktMenetTile();
+  }
+  function removeTile(key) {
+    const rec = T.get(key); if (!rec || !rec.tile) return;
+    rec.tile.remove(); rec.tile = null;
+    dropDockIfEmpty();
+  }
+  function restore(key) {
+    const rec = T.get(key); if (!rec) return;
+    removeTile(key);
+    rec.el.classList.remove('kt32hid');
+    try { rec.restore(); } catch (_) {}
+    if (key === 'bus' && typeof window.ktMenetTile === 'function') window.ktMenetTile();
+  }
+  function forget(key) { const rec = T.get(key); if (!rec) return; removeTile(key); rec.el.classList.remove('kt32hid'); T.delete(key); }
+  window.kt32BusCollapsed = () => { const r = T.get('bus'); return !!(r && r.tile); };
+
+  // Menet tile: hidden while the busz ablak is collapsed to its own tile
+  if (typeof window.ktMenetTile === 'function') {
+    const orig = window.ktMenetTile;
+    window.ktMenetTile = function() {
+      const r = orig.apply(this, arguments);
+      if (window.kt32BusCollapsed()) { const el = document.getElementById('ktMenetTile'); if (el) { el.remove(); dropDockIfEmpty(); } }
+      return r;
+    };
+  }
+
+  function bindHeadTap(head, key) {
+    if (!head || head._k32) return;
+    head._k32 = 1;
+    head.title = (head.title ? head.title + ' · ' : '') + 'Bökés: összecsukás csempévé';
+    let s = null, movedAt = 0;
+    head.addEventListener('pointerdown', e => { if (e.target.closest('button,a,input,select')) { s = null; return; } s = { x: e.clientX, y: e.clientY, id: e.pointerId }; });
+    head.addEventListener('pointermove', e => { if (s && e.pointerId === s.id && Math.hypot(e.clientX - s.x, e.clientY - s.y) >= 6) { s.mv = true; } });
+    head.addEventListener('pointerup', e => { if (s && s.mv) movedAt = Date.now(); s = null; });
+    head.addEventListener('pointercancel', () => { s = null; });
+    head.addEventListener('click', e => {
+      if (e.target.closest('button,a,input,select')) return;
+      if (Date.now() - movedAt < 300) return;
+      e.preventDefault(); e.stopPropagation();
+      collapse(key);
+    });
+  }
+
+  function fwLabel(el) {
+    const t = el.querySelector('.kt-fw-title');
+    const lbl = el.querySelector('.kt-train-lbl');
+    const kind = el.querySelector('.kt-fw-kind');
+    const name = ((lbl && lbl.textContent) || (t && t.textContent) || '').trim();
+    const k = kind ? kind.textContent.trim() : '';
+    const ic = el.classList.contains('kt-fw-mav') || el.classList.contains('kt-fw-train') ? '🚂 ' : (el.classList.contains('kt-fw-hub') ? '🏁 ' : (el.classList.contains('kt-fw-volan') ? '⚑ ' : '⚑ '));
+    return ic + (name || k || 'Ablak');
+  }
+  function registerFw(el) {
+    const id = el.dataset.winId; if (!id || T.has(id)) return;
+    const rec = { key: id, el, label: () => fwLabel(el), tile: null,
+      restore: () => { try { ktWin.focus(el); } catch (_) {} },
+      close: () => { try { ktWin.close(id); } catch (_) {} } };
+    T.set(id, rec);
+    bindHeadTap(el.querySelector('.kt-fw-head'), id);
+  }
+  const winDock = document.getElementById('ktWinDock');
+  if (winDock) {
+    new MutationObserver(() => {
+      winDock.querySelectorAll('.kt-fw[data-win-id]').forEach(registerFw);
+      [...T.keys()].forEach(k => { if (k === 'bus' || k.indexOf('x:') === 0) return; const r = T.get(k); if (!r.el.isConnected) forget(k); });
+    }).observe(winDock, { childList: true, subtree: true });
+  }
+
+  const ba = document.getElementById('buszAblak');
+  if (ba) {
+    T.set('bus', { key: 'bus', el: ba, tile: null,
+      label: () => { const r = (document.getElementById('baRoute') || {}).textContent || ''; const p = (document.getElementById('baPlate') || {}).textContent || ''; return '🚌 ' + (r.trim() || '?') + (p.trim() ? ' · ' + p.trim() : ''); },
+      restore: () => { ba.classList.add('open'); },
+      close: () => { ba.classList.remove('kt32hid'); closeBuszAblak(); } });
+    bindHeadTap(ba.querySelector('.ba-head'), 'bus');
+    new MutationObserver(() => {
+      const r = T.get('bus');
+      if (!ba.classList.contains('open')) { if (r.tile) removeTile('bus'); ba.classList.remove('kt32hid'); }
+      else if (r.tile) syncTile(r);
+    }).observe(ba, { attributes: true, attributeFilter: ['class'], childList: true, subtree: true });
+  }
+
+  // extra windows created by this version (Fordák a viszonylaton, csomópont torony)
+  function registerExtra(key, el, label, restore, close) {
+    T.set(key, { key, el, label, tile: null, restore, close });
+    bindHeadTap(el.querySelector('.kt-fw-head'), key);
+  }
+
+  // ---------- 3) Forda <-> rendszám napló (KT k317, localStorage, 03:00 szolgáltatási nap) ----------
+  const LS_PREFIX = 'kt_v317_forda_log_';
+  const BLOCK_RE = /^([^_]+_(\w+?)_(\d+))_(\d+)$/;
+  const MAX_SWAPS = 24;
+  function serviceDay(ms) {
+    try {
+      const t = typeof ms === 'number' && isFinite(ms) ? ms : Date.now();
+      const fmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Budapest', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' });
+      const parts = {}; fmt.formatToParts(new Date(t)).forEach(p => { parts[p.type] = p.value; });
+      let y = +parts.year, m = +parts.month, d = +parts.day, h = +parts.hour;
+      if (h < 3) { const dt = new Date(Date.UTC(y, m - 1, d - 1)); y = dt.getUTCFullYear(); m = dt.getUTCMonth() + 1; d = dt.getUTCDate(); }
+      return y + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+    } catch (_) {
+      const n = new Date(typeof ms === 'number' ? ms : Date.now());
+      const d = new Date(n.getTime() - (n.getHours() < 3 ? 86400000 : 0));
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    }
+  }
+  function parseBlock(blockId) { const s = String(blockId || '').trim(); if (!s) return null; const m = BLOCK_RE.exec(s); if (!m) return null; return { prefix: m[1], fam: m[2], forda: m[3], seq: parseInt(m[4], 10) }; }
+  function normP(p) { return String(p || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+  const tripMeta = Object.create(null);
+  let curDay = serviceDay();
+  let logData = { date: curDay, updatedAt: 0, byPrefix: {}, byTrip: {} };
+  let lsDirty = false;
+  function prune(keepDay) {
+    try { const keys = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.indexOf(LS_PREFIX) === 0) keys.push(k); } keys.sort();
+      while (keys.length > 3) { const k = keys.shift(); if (k !== LS_PREFIX + keepDay) localStorage.removeItem(k); } } catch (_) {}
+  }
+  function loadDay(day) {
+    curDay = day; logData = { date: day, updatedAt: 0, byPrefix: {}, byTrip: {} };
+    try { const raw = localStorage.getItem(LS_PREFIX + day); if (raw) { const j = JSON.parse(raw); if (j && typeof j === 'object') {
+      logData.date = String(j.date || day); logData.updatedAt = Number(j.updatedAt || 0);
+      logData.byPrefix = (j.byPrefix && typeof j.byPrefix === 'object') ? j.byPrefix : {};
+      logData.byTrip = (j.byTrip && typeof j.byTrip === 'object') ? j.byTrip : {}; } } } catch (_) {}
+    prune(day);
+  }
+  loadDay(curDay);
+  function ensureToday() { const d = serviceDay(); if (d !== curDay) loadDay(d); return curDay; }
+  function saveLocal() { if (!lsDirty) return; lsDirty = false; try { localStorage.setItem(LS_PREFIX + curDay, JSON.stringify(logData)); } catch (_) {} }
+  function noteTripMeta(tripId, blockId, route) {
+    const tid = String(tripId || '').trim(), blk = String(blockId || '').trim(); if (!tid || !blk) return;
+    const pb = parseBlock(blk);
+    tripMeta[tid] = { blk, prefix: pb ? pb.prefix : '', forda: pb ? pb.forda : '', seq: pb ? pb.seq : null, route: String(route || '').trim() };
+  }
+  function upsertSighting(item) {
+    ensureToday();
+    const plate = normP(item.plate || item.licensePlate); if (!plate) return false;
+    const blk = String(item.blockId || '').trim(); const pb = blk ? parseBlock(blk) : null;
+    const prefix = String(item.blockPrefix || (pb ? pb.prefix : '')).trim();
+    const forda = String(item.forda || (pb ? pb.forda : '')).trim();
+    const seq = (item.tripSeq != null && item.tripSeq !== '') ? Number(item.tripSeq) : (pb ? pb.seq : null);
+    const tid = String(item.tripId || '').trim(); const route = String(item.route || '').trim();
+    if (!prefix && !tid) return false;
+    if (tid && blk) noteTripMeta(tid, blk, route);
+    const seenMs = Number(item.ts || item.lastSeen || Date.now()); const firstMs = Number(item.firstSeen || seenMs);
+    let changed = false;
+    if (prefix) {
+      const cur = logData.byPrefix[prefix];
+      if (!cur) { logData.byPrefix[prefix] = { blockPrefix: prefix, route, forda, plate, tripId: tid, tripSeq: seq, firstSeen: firstMs, lastSeen: seenMs, swaps: [{ plate, firstSeen: firstMs, lastSeen: seenMs }] }; changed = true; }
+      else {
+        if (firstMs < (cur.firstSeen || firstMs)) { cur.firstSeen = firstMs; changed = true; }
+        const prevLast = Number(cur.lastSeen || 0);
+        if (seenMs > prevLast) { cur.lastSeen = seenMs; changed = true; }
+        if (route && !cur.route) { cur.route = route; changed = true; }
+        if (forda && !cur.forda) { cur.forda = forda; changed = true; }
+        const prevSeq = cur.tripSeq;
+        const isNewer = (seq != null && (prevSeq == null || seq > prevSeq)) || (seenMs >= prevLast && (seq == null || prevSeq == null || seq >= prevSeq));
+        if (isNewer) {
+          if (cur.plate !== plate) { cur.plate = plate; changed = true; }
+          if (tid && cur.tripId !== tid) { cur.tripId = tid; changed = true; }
+          if (seq != null && cur.tripSeq !== seq) { cur.tripSeq = seq; changed = true; }
+          if (route && cur.route !== route) { cur.route = route; changed = true; }
+        }
+        if (!Array.isArray(cur.swaps) || !cur.swaps.length) { cur.swaps = [{ plate, firstSeen: firstMs, lastSeen: seenMs }]; changed = true; }
+        else {
+          const lastSw = cur.swaps[cur.swaps.length - 1];
+          if (lastSw.plate === plate) {
+            if (seenMs > (lastSw.lastSeen || 0)) { lastSw.lastSeen = seenMs; changed = true; }
+            if (firstMs < (lastSw.firstSeen || firstMs)) { lastSw.firstSeen = firstMs; changed = true; }
+          } else if (seenMs >= (lastSw.lastSeen || 0) && cur.swaps.length < MAX_SWAPS) { cur.swaps.push({ plate, firstSeen: firstMs, lastSeen: seenMs }); changed = true; }
+        }
+      }
+    }
+    if (tid) {
+      const tcur = logData.byTrip[tid];
+      if (!tcur) { logData.byTrip[tid] = { tripId: tid, plate, blockPrefix: prefix, forda, tripSeq: seq, route, firstSeen: firstMs, lastSeen: seenMs }; changed = true; }
+      else {
+        if (seenMs >= (tcur.lastSeen || 0)) { if (tcur.plate !== plate) { tcur.plate = plate; changed = true; } if (seenMs > (tcur.lastSeen || 0)) { tcur.lastSeen = seenMs; changed = true; } }
+        if (firstMs < (tcur.firstSeen || firstMs)) { tcur.firstSeen = firstMs; changed = true; }
+        if (prefix && !tcur.blockPrefix) { tcur.blockPrefix = prefix; changed = true; }
+        if (forda && !tcur.forda) { tcur.forda = forda; changed = true; }
+        if (seq != null && tcur.tripSeq == null) { tcur.tripSeq = seq; changed = true; }
+        if (route && !tcur.route) { tcur.route = route; changed = true; }
+      }
+    }
+    if (changed) { logData.updatedAt = Math.max(logData.updatedAt || 0, seenMs); lsDirty = true; }
+    return changed;
+  }
+  function liveList() { try { const fs = __kt3d.map.querySourceFeatures('live-vehicles'); const seen = new Set(); return fs.filter(f => { const k = f.properties && (f.properties.key || f.properties.plateNorm); if (seen.has(k)) return false; seen.add(k); return true; }); } catch (_) { return []; } }
+  function harvest() {
+    const ts = Date.now();
+    liveList().forEach(f => {
+      const p = f && f.properties; if (!p || p.offGhost || p.planned) return;
+      const plate = p.plateNorm || p.plate; if (!plate) return;
+      const tid = String(p.tripId || '').trim(), blk = String(p.blockId || '').trim();
+      if (tid && blk) noteTripMeta(tid, blk, p.route || '');
+      if (blk || tid) upsertSighting({ blockId: blk, plate, tripId: tid, route: p.route || '', ts });
+    });
+  }
+  function buildLiveByPrefix() {
+    const map = Object.create(null);
+    function add(blk, plate, tripId) {
+      const pb = parseBlock(blk), pl = normP(plate); if (!pb || !pl) return;
+      const arr = map[pb.prefix] || (map[pb.prefix] = []);
+      if (arr.some(x => x.plate === pl && x.seq === pb.seq)) return;
+      arr.push({ plate: pl, seq: pb.seq, tripId: String(tripId || '') });
+    }
+    liveList().forEach(f => { const p = f && f.properties; if (!p || p.offGhost || p.planned) return; const tid = String(p.tripId || ''); const blk = p.blockId || (tripMeta[tid] && tripMeta[tid].blk) || ''; if (blk) add(blk, p.plateNorm || p.plate, tid); });
+    return map;
+  }
+  function pickLiveForPrefix(list, targetSeq) {
+    if (!list || !list.length) return null;
+    if (targetSeq == null || isNaN(targetSeq)) return list[0];
+    let bestLe = null, bestAny = null, bestDiff = Infinity;
+    list.forEach(c => { if (c.seq <= targetSeq && (!bestLe || c.seq > bestLe.seq)) bestLe = c; const d = Math.abs(c.seq - targetSeq); if (d < bestDiff) { bestDiff = d; bestAny = c; } });
+    return bestLe || bestAny;
+  }
+  function enrich(rows) {
+    ensureToday(); harvest();
+    const liveMap = buildLiveByPrefix();
+    const now = Date.now() / 1000;
+    const activeSeq = Object.create(null);
+    const parsed = rows.map(r => {
+      const meta = r.tripId ? tripMeta[r.tripId] : null;
+      const blk = r.blockId || (meta && meta.blk) || '';
+      const pb = blk ? parseBlock(blk) : null;
+      if (r.plate) {
+        upsertSighting({ blockId: blk, plate: r.plate, tripId: r.tripId || '', route: r.ln || '', ts: Date.now() });
+        if (pb && r.eff >= now - 60 && (activeSeq[pb.prefix] == null || pb.seq > activeSeq[pb.prefix])) activeSeq[pb.prefix] = pb.seq;
+      }
+      return { blk, pb };
+    });
+    Object.keys(liveMap).forEach(px => liveMap[px].forEach(x => { if (activeSeq[px] == null || x.seq > activeSeq[px]) activeSeq[px] = x.seq; }));
+    return rows.map((r, i) => {
+      const { blk, pb } = parsed[i];
+      const tRec = r.tripId ? logData.byTrip[r.tripId] : null;
+      const prefix = pb ? pb.prefix : ((tRec && tRec.blockPrefix) || '');
+      const pRec = prefix ? logData.byPrefix[prefix] : null;
+      const rowSeq = pb ? pb.seq : (tRec && tRec.tripSeq != null ? tRec.tripSeq : null);
+      const o = { f: '', plate: r.plate || '', gen: false, kind: '', old: false, kept: false };
+      if (pb && pb.forda) o.f = pb.forda; else if (tRec && tRec.forda) o.f = tRec.forda; else if (pRec && pRec.forda) o.f = pRec.forda;
+      const isPast = r.eff != null && r.eff < now;
+      if (r.plate) o.kind = 'direct';
+      else if (!isPast) {
+        const m = prefix ? pickLiveForPrefix(liveMap[prefix], rowSeq) : null;
+        if (m) { o.plate = m.plate; o.gen = true; o.kind = 'forda-live'; }
+        else if (tRec && tRec.plate) { o.plate = tRec.plate; o.gen = true; o.kind = 'forda-live'; }
+      } else {
+        if (tRec && tRec.plate) { o.plate = tRec.plate; o.gen = true; }
+        else if (pRec && pRec.plate) { o.plate = pRec.plate; o.gen = true; }
+        o.kind = 'past';
+      }
+      if (isPast && (o.f || o.plate)) {
+        const maxLive = prefix ? activeSeq[prefix] : null;
+        const logMax = (pRec && pRec.tripSeq != null) ? Number(pRec.tripSeq) : null;
+        const next = (rowSeq != null && maxLive != null && maxLive > rowSeq) || (rowSeq != null && logMax != null && logMax > rowSeq);
+        if (next) o.old = true; else o.kept = true;
+      }
+      o.has = !!(blk || prefix || o.f);
+      return o;
+    });
+  }
+  let decoBusy = false;
+  function decorate(body) {
+    if (!body || decoBusy) return;
+    const win = body.closest('.kt-fw'); if (!win) return;
+    if (win.dataset.winId && win.dataset.winId.indexOf('volan:') === 0) return;
+    const rows = [...body.querySelectorAll('.kt-dep-row[data-tid]')].filter(el => !el.closest('.kt-fw') || el.closest('.kt-fw') === win);
+    if (!rows.length) return;
+    const data = rows.map(el => {
+      const pl = el.querySelector('.kt-dep-plate');
+      return { tripId: el.dataset.tid || '', blockId: el.dataset.blk || '', eff: +el.dataset.eff, plate: pl && !pl.classList.contains('k317fp') ? pl.textContent.trim() : '', ln: '' };
+    });
+    const E = enrich(data);
+    decoBusy = true;
+    try {
+      rows.forEach((el, i) => {
+        const o = E[i];
+        el.classList.toggle('k317old', !!o.old);
+        el.classList.toggle('k317kept', !!o.kept && !o.old);
+        let fb = el.querySelector('.kt-dep-f');
+        if (o.has || o.f) {
+          if (!fb) { fb = document.createElement('b'); fb.className = 'kt-dep-f'; const ln = el.querySelector('.kt-dep-ln'); if (ln) ln.after(fb); else el.prepend(fb); }
+          const v = o.f ? 'F' + o.f : '';
+          if (fb.textContent !== v) fb.textContent = v;
+        }
+        let pl = el.querySelector('.kt-dep-plate');
+        if (o.plate && !data[i].plate) {
+          if (!pl) { pl = document.createElement('span'); pl.className = 'kt-dep-plate'; pl.title = 'Busz ablak megnyitása'; const hs = el.querySelector('.kt-dep-hs'); if (hs) hs.after(pl); else el.appendChild(pl); }
+          if (pl.textContent !== o.plate) pl.textContent = o.plate;
+          pl.dataset.k32p = o.plate;
+        }
+        if (pl) {
+          pl.classList.toggle('k317fp', o.kind === 'forda-live');
+          if (o.kind === 'forda-live') pl.title = 'Érkező jármű azonos fordán';
+        }
+      });
+    } finally { decoBusy = false; }
+  }
+  function decorateAll() { document.querySelectorAll('.kt-fw .kt-fw-body').forEach(decorate); }
+  const mo = new MutationObserver(muts => {
+    if (decoBusy) return;
+    const bodies = new Set();
+    muts.forEach(m => { const b = m.target.nodeType === 1 ? m.target.closest('.kt-fw-body') : (m.target.parentElement && m.target.parentElement.closest('.kt-fw-body')); if (b) bodies.add(b); });
+    bodies.forEach(decorate);
+  });
+  if (winDock) mo.observe(winDock, { childList: true, subtree: true });
+  setInterval(() => { harvest(); saveLocal(); }, 2000);
+  setInterval(() => { if (!document.hidden) decorateAll(); }, 20000);
+  window.__k317_3d = { log: () => logData, day: () => curDay, key: () => LS_PREFIX + curDay };
+
+  // ---------- 2) Fordák a viszonylaton ----------
+  function dist(a, b, c, d) { const R = 6371000, p1 = a * Math.PI / 180, p2 = c * Math.PI / 180, dp = p2 - p1, dl = (d - b) * Math.PI / 180; const x = Math.sin(dp / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); }
+  function fmtAge(sec) { sec = Math.max(0, Math.round(sec)); if (sec < 60) return sec + ' mp'; if (sec < 3600) return Math.floor(sec / 60) + ' p'; if (sec < 86400) { const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60); return h + ' ó' + (m ? ' ' + m + ' p' : ''); } return Math.floor(sec / 86400) + ' nap ' + Math.floor(sec % 86400 / 3600) + ' ó'; }
+  function fmtDist(m) { m = Math.round(m); return m < 1000 ? m + ' m' : (m / 1000).toFixed(1).replace('.', ',') + ' km'; }
+  function clock(sec) { return new Date(sec * 1000).toLocaleTimeString('hu-HU', { hour: '2-digit', minute: '2-digit', second: '2-digit' }); }
+  function openPlate(p) {
+    p = normP(p);
+    const f = liveList().find(x => x.properties && x.properties.plateNorm === p);
+    if (f) { renderBuszAblak(f, true); return true; }
+    return false;
+  }
+  function mkWin(id, cls, title, kind) {
+    let el = document.getElementById(id);
+    if (el) return el;
+    el = document.createElement('div');
+    el.id = id; el.className = 'kt-fw ' + cls;
+    el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', title);
+    el.innerHTML = '<div class="kt-fw-head"><span class="kt-fw-title">' + esc(title) + '</span><span class="kt-fw-kind">' + esc(kind) + '</span>' +
+      '<button class="kt-fw-icbtn js-ref" type="button" title="Frissítés" aria-label="Frissítés">↻</button>' +
+      '<button class="kt-fw-icbtn js-cls" type="button" title="Bezárás" aria-label="Bezárás">×</button></div>' +
+      '<div class="kt-fw-body js-body"></div>';
+    (winDock || document.body).appendChild(el);
+    const W = window.innerWidth;
+    el.style.left = Math.max(8, Math.min(W - 368, W - 436)) + 'px';
+    el.style.top = '70px';
+    try { ktWin.bindHead && null; } catch (_) {}
+    makeExtraDrag(el);
+    return el;
+  }
+  function makeExtraDrag(el) {
+    const h = el.querySelector('.kt-fw-head'); let s = null;
+    h.addEventListener('pointerdown', e => { if (window.innerWidth <= 700 || e.button !== 0 || e.target.closest('button')) return; const r = el.getBoundingClientRect(); s = { x0: e.clientX, y0: e.clientY, x: r.left, y: r.top }; try { h.setPointerCapture(e.pointerId); } catch (_) {} });
+    h.addEventListener('pointermove', e => { if (!s) return; el.style.left = Math.max(0, Math.min(s.x + e.clientX - s.x0, window.innerWidth - 60)) + 'px'; el.style.top = Math.max(0, Math.min(s.y + e.clientY - s.y0, window.innerHeight - 54)) + 'px'; });
+    const end = () => { s = null; }; h.addEventListener('pointerup', end); h.addEventListener('pointercancel', end);
+  }
+
+  const FL = { rid: '', ln: '', plate: '', tok: 0, tm: null };
+  function flClose() { const el = document.getElementById('kt32Line'); if (el) el.remove(); forget('x:line'); clearInterval(FL.tm); FL.tm = null; }
+  async function flLoad() {
+    const el = document.getElementById('kt32Line'); if (!el || !FL.rid) return;
+    const tok = ++FL.tok, body = el.querySelector('.js-body');
+    if (!body.children.length) body.innerHTML = '<div class="kt-dep-msg">Fordák a viszonylaton betöltése…</div>';
+    try {
+      const j = await futarGet('vehicles-for-route.json', { routeId: FL.rid, includeReferences: 'trips,routes' });
+      if (tok !== FL.tok || !el.isConnected) return;
+      const R = (j.data && j.data.references) || {}, TR = R.trips || {}, RO = R.routes || {}, n = Date.now() / 1000;
+      const byF = {}, free = [];
+      ((j.data && j.data.list) || []).filter(v => v.licensePlate && v.tripId).forEach(v => {
+        const t = TR[v.tripId] || {};
+        const m = /^[^_]+_(\w+?)_(\d+)_(\d+)$/.exec(t.blockId || '');
+        const x = { p: normPlate(v.licensePlate), ln: (RO[v.routeId] || {}).shortName || '?', hs: t.tripHeadsign || '', age: Math.max(0, n - (v.lastUpdateTime || n)), f: m ? String(+m[2]) : '' };
+        if (x.f) (byF[x.f] = byF[x.f] || []).push(x); else free.push(x);
+      });
+      const fs = Object.keys(byF).sort((a, b) => (+a) - (+b));
+      const nb = Object.values(byF).reduce((a, l) => a + l.length, 0) + free.length;
+      const my = normP(lsGet('myplate') || '');
+      let h = '<div class="kt32sm"><b>Fordák a viszonylaton · ' + esc(FL.ln || '?') + '</b></div><div class="kt32sm"><span>' + nb + ' busz menetben</span></div>';
+      h += '<div class="kt32sm">Fordák · bejelentkezett buszok</div>';
+      h += fs.length ? fs.map(f => { const L = byF[f]; const mine = L.some(x => x.p === FL.plate);
+        return '<div class="kt32fr' + (mine ? ' mine' : '') + '"><b class="ff">F' + esc(f) + '</b><span class="fx">' + L.map(x => renderLineBadgeHtml(x.ln, 'BUS', /^volan/i.test(FL.rid)) + ' <span class="kt32sm">▶ ' + esc(x.hs) + '</span> <b class="fp" data-p="' + esc(x.p) + '">' + esc(x.p) + '</b>' + (x.p === my ? ' ★' : '') + ' <span class="kt32sm">jel ' + fmtAge(x.age) + '</span>').join('<br>') + '</span></div>'; }).join('')
+        : '<div class="kt-dep-msg">Most nincs menetben busz a viszonylaton.</div>';
+      if (free.length) h += '<div class="kt32sm">Forda nélkül: ' + free.map(x => '<b class="fp" data-p="' + esc(x.p) + '">' + esc(x.p) + '</b>').join(', ') + '</div>';
+      if (!nb && fs.length) h = h; // handled below
+      h += '<div class="kt32sm">Frissítve ' + clock(n) + '</div>';
+      body.innerHTML = h;
+      // KT v2.37: ha a viszonylaton nincs online jármű: csak „Fordák: N”
+      if (!nb) {
+        const known = new Set();
+        Object.keys(logData.byPrefix).forEach(k => { const r = logData.byPrefix[k]; if (r && r.route === FL.ln && r.forda) known.add(String(+r.forda)); });
+      }
+      body.querySelectorAll('.fp[data-p]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); openPlate(b.dataset.p); }));
+      const rec = T.get('x:line'); if (rec && rec.tile) syncTile(rec);
+    } catch (e) { if (tok === FL.tok) body.innerHTML = '<div class="kt-dep-msg err">Hiba: ' + esc((e && e.message) || 'lekérés') + '</div>'; }
+  }
+  function flOpen(feat) {
+    const p = feat && feat.properties; if (!p) return;
+    const rid = p.routeId || '';
+    const el = mkWin('kt32Line', '', 'Fordák a viszonylaton', p.route || '');
+    el.querySelector('.kt-fw-kind').textContent = p.route || '';
+    FL.rid = rid; FL.ln = p.route || ''; FL.plate = normP(p.plateNorm || p.plate || '');
+    if (!T.has('x:line')) registerExtra('x:line', el, () => 'Fordák a viszonylaton · ' + (FL.ln || '?'), () => {}, flClose);
+    restore('x:line');
+    el.querySelector('.js-cls').onclick = flClose;
+    el.querySelector('.js-ref').onclick = () => flLoad();
+    const body = el.querySelector('.js-body');
+    if (!rid) { body.innerHTML = '<div class="kt-dep-msg"><b>' + esc(FL.plate) + '</b>: a busznak most <b>nincs bejelentkezett menete</b>, és a viszonylata sem ismert, ezért a Fordák a viszonylaton ehhez a buszhoz nem tölthető be.</div>'; return; }
+    body.innerHTML = '';
+    flLoad();
+    clearInterval(FL.tm); FL.tm = setInterval(() => { if (!document.hidden) flLoad(); }, 20000);
+  }
+  // button in the busz ablak action row
+  const acts = document.querySelector('#baProd .ba-acts');
+  if (acts && !acts.querySelector('.k32line')) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'ba-act k32line'; b.textContent = 'Fordák a viszonylaton';
+    b.title = 'Fordák a viszonylaton';
+    b.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); const pn = ((document.getElementById('baPlate') || {}).textContent || '').trim(); const f = liveList().find(x => x.properties && (x.properties.plateNorm === normP(pn) || normP(x.properties.plate) === normP(pn))) || null; flOpen(f); });
+    acts.appendChild(b);
+  }
+
+  window.__kt32 = { collapse, restore, T, FL };
+})();
+
+// ===== KT 3D v0.1.32: csomópont torony – egyetlen, korán és nagyobb méretben látszó torony a csomópont közepén =====
+const KT3D_HUB_TOWER_MINZOOM = 10;
+const KT3D_HUB_TOWER_SCALE = 1.8;
+const KT3D_HUB_SRC = 'kt3d-hub-tower';
+let kt3dHubList = null;
+function kt3dHubNameKey32(n) {
+  n = String(n || '').split(' (')[0].trim();
+  for (const suf of [' M+H', ' M', ' H']) if (n.endsWith(suf)) { n = n.slice(0, -suf.length); break; }
+  return n;
+}
+function kt3dHubDist(aLat, aLon, bLat, bLon) { return Math.hypot((aLat - bLat) * 111320, (aLon - bLon) * 75000); }
+function kt3dHubs32() {
+  if (kt3dHubList) return kt3dHubList;
+  const pts = [];
+  BKK_MODES.forEach(m => (BKK_RAW[m.key] || []).forEach((x, i) => {
+    if (x && x[3] && Number.isFinite(+x[1]) && Number.isFinite(+x[2])) pts.push({ mode: m.key, idx: i, name: String(x[0] || ''), key: kt3dHubNameKey32(x[0]), lat: +x[1], lon: +x[2] });
+  }));
+  const byName = new Map();
+  pts.forEach(p => { if (!byName.has(p.key)) byName.set(p.key, []); byName.get(p.key).push(p); });
+  const hubs = [];
+  byName.forEach((L, name) => {
+    const par = L.map((_, i) => i);
+    const f = i => { while (par[i] !== i) { par[i] = par[par[i]]; i = par[i]; } return i; };
+    for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) if (kt3dHubDist(L[i].lat, L[i].lon, L[j].lat, L[j].lon) <= 300) par[f(i)] = f(j);
+    const C = new Map();
+    L.forEach((p, i) => { const r = f(i); if (!C.has(r)) C.set(r, []); C.get(r).push(p); });
+    C.forEach(v => {
+      if (v.length < 3) return;
+      const lat = v.reduce((a, p) => a + p.lat, 0) / v.length, lon = v.reduce((a, p) => a + p.lon, 0) / v.length;
+      const radius = Math.max(...v.map(p => kt3dHubDist(lat, lon, p.lat, p.lon)));
+      const known = KT3D_HUBS.find(h => kt3dHubDist(h.lat, h.lon, lat, lon) <= Math.max(300, radius + 50));
+      hubs.push({ name: name, lat: lat, lon: lon, radius: radius, poles: v, modes: Array.from(new Set(v.map(p => p.mode))),
+        win: known || { bkk: 'hub32:' + name + ':' + lat.toFixed(4), lbl: name, name: name, lat: lat, lon: lon } });
+    });
+  });
+  kt3dHubList = hubs;
+  return hubs;
+}
+function kt3dHubPoleSet() {
+  const s = new Set();
+  kt3dHubs32().forEach(h => h.poles.forEach(p => s.add(p.mode + '|' + p.lon + ',' + p.lat)));
+  return s;
+}
+function kt3dHubAt32(lat, lon) {
+  let best = null, bd = Infinity;
+  kt3dHubs32().forEach(h => { const d = kt3dHubDist(h.lat, h.lon, +lat, +lon); if (d < bd) { bd = d; best = h; } });
+  return best && bd <= Math.max(40, best.radius) ? best : null;
+}
+function kt3dHubColor(h) {
+  const eff = loadMapStyle();
+  for (const key of KT3D_SHARED_PRIORITY) {
+    if (!h.modes.includes(key)) continue;
+    const m = BKK_MODES.find(x => x.key === key);
+    if (!m || !state[m.vaState]) continue;
+    return key === 'vill' ? '#ffd800' : ((eff[m.vaKey] && eff[m.vaKey].color) || '#3d8bff');
+  }
+  return null;
+}
+function buildHubTowerGeoJson() {
+  const features = [];
+  if (!map || map.getZoom() < KT3D_HUB_TOWER_MINZOOM) return { type: 'FeatureCollection', features };
+  // Távoli nézetben a torony a képernyőn akkorának látszik, mint egy rendes torony z15-ön; z15-től a rögzített 1,8-szoros méret.
+  const zoom = map.getZoom();
+  const S = KT3D_HUB_TOWER_SCALE * Math.pow(2, Math.max(0, 15 - zoom));
+  kt3dHubs32().forEach((h, hi) => {
+    const col = kt3dHubColor(h);
+    if (!col) return;
+    const lon = h.lon, lat = h.lat;
+    const nameMode = { name: h.name, mode: 'hub', hub: hi, hubTower: 1, stopLon: lon, stopLat: lat };
+    const sides = 12;
+    pushTowerPart(features, discPoly(lon, lat, 4.3 * S, sides), Object.assign({ part: 'plinth', h: 1.3 * S, b: 0, color: col }, nameMode));
+    pushTowerPart(features, discPoly(lon, lat, 3.2 * S, sides), Object.assign({ part: 'plinth2', h: 2.1 * S, b: 1.3 * S, color: shadeHex(col, 0.82) }, nameMode));
+    const body0 = 2.1 * S, body1 = 23.5 * S, bodyH = body1 - body0;
+    const bodyRadius = u => {
+      if (u < 0.34) return 1.05 + 0.35 * (u / 0.34);
+      if (u < 0.68) { const k = (u - 0.34) / 0.34, s = k * k * (3 - 2 * k); return 1.40 + (3.55 - 1.40) * s; }
+      const k = (u - 0.68) / 0.32, s = k * k * (3 - 2 * k); return 3.55 + (0.72 - 3.55) * s;
+    };
+    const slices = 11;
+    let widestZ = body0, widestR = 0;
+    for (let i = 0; i < slices; i++) {
+      const u0 = i / slices, u1 = (i + 1) / slices, r = bodyRadius((u0 + u1) / 2) * S;
+      const z0 = body0 + bodyH * u0, z1 = body0 + bodyH * u1;
+      pushTowerPart(features, discPoly(lon, lat, r, sides), Object.assign({ part: 'body', h: z1, b: z0, color: (i % 2 === 0) ? shadeHex(col, 1.08) : shadeHex(col, 0.78) }, nameMode));
+      if (r > widestR) { widestR = r; widestZ = (z0 + z1) / 2; }
+    }
+    pushTowerPart(features, annulusPoly(lon, lat, widestR + 0.55 * S, widestR - 0.05 * S, sides), Object.assign({ part: 'ring', h: widestZ + 0.45 * S, b: widestZ - 0.45 * S, color: col }, nameMode));
+    pushTowerPart(features, discPoly(lon, lat, 0.28 * S, 8), Object.assign({ part: 'mast', h: 44.5 * S, b: body1, color: shadeHex(col, 1.15) }, nameMode));
+  });
+  return { type: 'FeatureCollection', features };
+}
+function refreshHubTowers() {
+  if (!map) return;
+  if (!map.getSource(KT3D_HUB_SRC)) map.addSource(KT3D_HUB_SRC, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+  if (!map.getLayer(KT3D_HUB_SRC)) {
+    map.addLayer({ id: KT3D_HUB_SRC, type: 'fill-extrusion', source: KT3D_HUB_SRC, minzoom: KT3D_HUB_TOWER_MINZOOM,
+      paint: { 'fill-extrusion-color': ['get', 'color'], 'fill-extrusion-height': ['get', 'h'], 'fill-extrusion-base': ['get', 'b'], 'fill-extrusion-opacity': 0.94, 'fill-extrusion-vertical-gradient': true } },
+      map.getLayer('bkk-va-tower') ? 'bkk-va-tower' : undefined);
+  }
+  map.getSource(KT3D_HUB_SRC).setData(buildHubTowerGeoJson());
+}
+function kt3dHubOctagonParts(features, m, lon, lat, name, zoom) {
+  const scale = zoom < 16.8 ? 1.55 : (zoom < 17.6 ? 1.22 : 1);
+  const rot = -Math.PI / 8;
+  const meta = { name: name, mode: m.key, role: 'mh', stopLon: lon, stopLat: lat, hubPole: 1 };
+  const kioskStart = features.length;
+  const poleR = 0.28 * scale, bodyR = 2.35 * scale, poleTop = 6.3 * scale, panelTop = 10.5 * scale, ringT = 0.28 * scale;
+  pushTowerPart(features, octPoly(lon, lat, poleR, rot), Object.assign({ part: 'pole', h: poleTop, b: 0, color: '#0a3340' }, meta));
+  const topR = bodyR, panelH = panelTop - poleTop, tilt = 20 * Math.PI / 180;
+  const botR = Math.max(poleR * 1.6, topR - panelH * Math.tan(tilt));
+  const slices = zoom >= 17.6 ? 8 : (zoom >= 16.8 ? 6 : 5);
+  pushTowerPart(features, octAnnulus(lon, lat, botR + 0.22 * scale, Math.max(poleR, botR - 0.02 * scale), rot), Object.assign({ part: 'baseRing', h: poleTop + ringT, b: poleTop - ringT, color: '#2ce6ff' }, meta));
+  const edgeR = 0.11 * scale, mLat = 111320, mLon = 111320 * Math.cos(lat * Math.PI / 180);
+  for (let s = 0; s < slices; s++) {
+    const um = (s + 0.5) / slices, r = botR + (topR - botR) * um;
+    const z0 = poleTop + panelH * (s / slices), z1 = poleTop + panelH * ((s + 1) / slices);
+    pushTowerPart(features, octPoly(lon, lat, r, rot), Object.assign({ part: 'panels', h: z1, b: z0, color: (s % 2 === 0) ? '#143e4c' : '#123844' }, meta));
+    for (let k = 0; k < 8; k++) {
+      const a = rot + k * Math.PI / 4;
+      pushTowerPart(features, octPoly(lon + (r * Math.cos(a)) / mLon, lat + (r * Math.sin(a)) / mLat, edgeR, rot), Object.assign({ part: 'edge', h: z1, b: z0, color: '#38f2ff' }, meta));
+    }
+  }
+  pushTowerPart(features, octAnnulus(lon, lat, bodyR + 0.28 * scale, bodyR - 0.04 * scale, rot), Object.assign({ part: 'capRing', h: panelTop + ringT, b: panelTop - ringT * 0.35, color: '#2ce6ff' }, meta));
+  pushTowerPart(features, octPoly(lon, lat, bodyR * 0.62, rot), Object.assign({ part: 'cap', h: panelTop + 0.85 * scale, b: panelTop + ringT * 0.4, color: '#1a5564' }, meta));
+  if (m.key === 'vill') for (let j = kioskStart; j < features.length; j++) features[j].properties.color = '#ffd800';
+}
 
 })();
 </script>
