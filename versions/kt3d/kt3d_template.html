@@ -1188,6 +1188,49 @@
   #ktFdw.collapsed>.fdwh,#ktFdw.collapsed>.fdwb{display:none}
   #ktFdw.collapsed>.fdwtile{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:40px;padding:6px 12px;border:0;background:none;color:#cfe2ff;font:900 12px/1.3 ui-monospace,Menlo,Consolas,monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
   #ktFdw.collapsed>.fdwtile::after{content:'▴';color:#3d8bff}
+  /* v0.1.30: Pótlás gomb, Pótlóbusz ablak/csempe, rendszám-bekérő */
+  .p-btn{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;min-width:26px;border-radius:50%;background:#39ff14;color:#041208;border:1px solid #9eff8a;font:900 13px/1 system-ui,-apple-system,sans-serif;cursor:pointer;box-shadow:0 0 8px rgba(57,255,20,.45);padding:0;flex:0 0 auto;touch-action:manipulation}
+  .p-btn:active{transform:scale(.93)}
+  .p-btn.busy{opacity:.6;pointer-events:none}
+  .p-btn[hidden]{display:none}
+  #baPotlas{width:30px;height:30px;min-width:30px;font-size:15px;margin-left:auto}
+  .ba-head:has(#baPotlas:not([hidden])) #baClose{margin-left:4px}
+  .p-dep{width:24px;height:24px;min-width:24px;font-size:12px;margin-left:4px}
+  #ktPotlasWin{position:fixed;z-index:41;width:min(360px,calc(100vw - 16px));max-height:54vh;display:flex;flex-direction:column;background:rgba(4,12,10,.96);border:1.5px solid #39ff14;border-radius:6px;box-shadow:0 8px 28px rgba(0,0,0,.78),0 0 12px rgba(57,255,20,.25);color:#e2f7e8;font:700 11.5px/1.35 ui-monospace,Menlo,Consolas,monospace}
+  #ktPotlasWin .fdwh{display:flex;align-items:center;gap:6px;min-height:36px;padding:0 4px 0 8px;border-bottom:1px solid rgba(57,255,20,.4);cursor:grab;touch-action:none;user-select:none}
+  #ktPotlasWin .fdwt{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:900;color:#b8ffad}
+  #ktPotlasWin .fdwmin{flex:0 0 auto;width:36px;height:34px;padding:0;border:0;background:none;color:#b8ffad;font:900 18px/34px ui-monospace,Menlo,Consolas,monospace;cursor:pointer;touch-action:manipulation}
+  #ktPotlasWin .fdwb{overflow:auto;padding:6px 8px 8px}
+  #ktPotlasWin .fdwtile{display:none}
+  #ktFdwDock>#ktPotlasWin.collapsed{position:relative;left:auto!important;top:auto!important;width:auto;max-width:100%;max-height:none;box-sizing:border-box;pointer-events:auto;touch-action:manipulation}
+  #ktPotlasWin.collapsed>.fdwh,#ktPotlasWin.collapsed>.fdwb,#ktPotlasWin.collapsed>.pot-foot{display:none}
+  #ktPotlasWin.collapsed>.fdwtile{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:40px;padding:6px 12px;border:0;background:none;color:#b8ffad;font:900 12px/1.3 ui-monospace,Menlo,Consolas,monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+  #ktPotlasWin.collapsed>.fdwtile::after{content:'▴';color:#39ff14}
+  .pot-badge{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:#39ff14;color:#041208;font:900 11px/1 system-ui,sans-serif;flex:0 0 auto}
+  .pot-next{padding:5px 7px;margin-bottom:6px;border-radius:4px;background:rgba(57,255,20,.1);border:1px solid rgba(57,255,20,.35)}
+  .pot-next .qtk{color:#39ff14;font-weight:900}
+  .pot-stops{max-height:115px;overflow:auto;margin-top:4px;padding-top:4px;border-top:1px dashed rgba(57,255,20,.28);font-size:11px}
+  .pot-st{display:flex;gap:6px;padding:1px 0}.pot-st b{color:#8bff73;min-width:38px}
+  #ktPotlasWin .fdr{display:flex;align-items:baseline;gap:6px;padding:2px 4px;border-radius:3px;cursor:pointer}
+  #ktPotlasWin .fdt,#ktPotlasWin .fda{flex:0 0 auto;color:#9fe8b5}
+  #ktPotlasWin .fdn{flex:0 0 auto;min-width:26px;color:#39ff14;font-weight:900}
+  #ktPotlasWin .fdrt{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #ktPotlasWin .fdr.cur{background:rgba(57,255,20,.2);border-left:2px solid #39ff14}
+  .pot-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border-top:1px solid rgba(57,255,20,.3)}
+  .pot-end{padding:6px 10px;border-radius:4px;border:1px solid #ff5c6c;background:rgba(255,69,82,.18);color:#ffd6da;font:800 12px/1.1 system-ui,-apple-system,sans-serif;cursor:pointer;touch-action:manipulation}
+  .pot-end:active{background:rgba(255,69,82,.35)}
+  .ba-potbox{padding:6px 7px;border-radius:4px;background:rgba(57,255,20,.1);border:1px solid rgba(57,255,20,.45);display:flex;flex-direction:column;gap:5px;font:700 11.5px/1.35 ui-monospace,Menlo,Consolas,monospace}
+  .ba-potbox-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .ba-potbox-acts{display:flex;gap:6px;flex-wrap:wrap}
+  .ba-potopen{padding:5px 8px;border-radius:4px;border:1px solid #39ff14;background:rgba(57,255,20,.18);color:#d7ffd0;font:800 11.5px/1.1 system-ui,sans-serif;cursor:pointer}
+  #ktPotlasModal{position:fixed;inset:0;z-index:95;display:flex;align-items:center;justify-content:center;background:rgba(2,6,14,.72);padding:16px}
+  #ktPotlasModal[hidden]{display:none}
+  .pot-card{width:min(320px,100%);background:#071220;border:1.5px solid #39ff14;border-radius:10px;padding:14px;color:#e6f6ff;box-shadow:0 12px 36px rgba(0,0,0,.8);display:flex;flex-direction:column;gap:10px;font:600 13px/1.35 system-ui,-apple-system,sans-serif}
+  .pot-card h3{margin:0;font-size:15px;color:#b8ffad;display:flex;align-items:center;gap:8px}
+  .pot-card input{width:100%;box-sizing:border-box;padding:9px 10px;border-radius:6px;border:1px solid rgba(57,255,20,.55);background:#020810;color:#fff;font:800 15px/1.2 ui-monospace,Menlo,Consolas,monospace;text-transform:uppercase}
+  .pot-card-btns{display:flex;justify-content:flex-end;gap:8px}
+  .pot-card-btns button{padding:8px 12px;border-radius:6px;font:800 13px/1 system-ui,sans-serif;cursor:pointer;border:1px solid rgba(148,163,184,.4);background:rgba(15,23,42,.8);color:#e2e8f0}
+  .pot-card-btns button.ok{background:#39ff14;color:#041208;border-color:#9eff8a}
 
 </style>
 
@@ -1347,7 +1390,7 @@
     <button class="pill-btn on px-chip" type="button" data-px="MOS" aria-pressed="true">MOS</button>
     <button class="pill-btn on px-chip" type="button" data-px="MRZ" aria-pressed="true">MRZ</button>
     <button id="btnOnline" class="pill-btn online-on" type="button" aria-pressed="true" title="ONLINE: minden élő GPS jármű">ONLINE</button>
-    <button id="btnMineJump" class="pill-btn mine-chip hidden" type="button" title="Ugrás a saját buszomra"></button>
+    <button id="btnMineJump" class="pill-btn mine-chip hidden" type="button" title="Ugrás a pótlóbuszra"></button>
   </div>
   </div>
 </div>
@@ -1426,7 +1469,8 @@
   <div class="ba-head">
     <span id="baRoute" class="ba-route"></span>
     <span id="baPlate" class="ba-plate"></span>
-    <span id="baMine" class="ba-mine" style="display:none">★ SAJÁT</span>
+    <span id="baMine" class="ba-mine" style="display:none">★ PÓTLÓBUSZ</span>
+    <button id="baPotlas" class="p-btn" type="button" title="Pótlás" aria-label="Pótlás" hidden>P</button>
     <button id="baClose" class="ba-close" type="button" aria-label="Bezárás">×</button>
   </div>
   <div id="baDest" class="ba-dest"></div>
@@ -6926,6 +6970,7 @@ async function openBkkStopWindow(info) {
       const cdHtml = (st.mode === 'live' || (!past && r.eff - now < 10800)) ? ('<span class="kt-dep-cd">' + fmtCountdownSec(r.eff) + '</span>') : '';
       const plHtml = plat ? ('<span class="kt-dep-pl" title="Kocsiállás">' + esc(plat) + '</span>') : '';
       const plateHtml = r.plate ? ('<span class="kt-dep-plate" title="Busz ablak megnyitása">' + esc(r.plate) + '</span>') : '';
+      const potHtml = (typeof window.ktPotlasEligibleRow === 'function' && window.ktPotlasEligibleRow(r)) ? ('<button type="button" class="p-btn p-dep" title="Pótlás" aria-label="Pótlás" data-pidx="' + i + '">P</button>') : '';
       return '<div class="kt-dep-row' + (past ? ' past' : '') + (hasLiveVeh ? ' clickable' : '') + '" data-idx="' + i + '">' +
         renderLineBadgeHtmlWithRoute(r) +
         plHtml +
@@ -6934,11 +6979,20 @@ async function openBkkStopWindow(info) {
         '<span class="kt-dep-tm">' + fmtClockSec(r.eff) + '</span>' +
         dlHtml +
         cdHtml +
+        potHtml +
       '</div>';
     }).join('');
     bodyBox.innerHTML = html;
+    bodyBox.querySelectorAll('.p-dep[data-pidx]').forEach(btnEl => {
+      btnEl.addEventListener('click', e => {
+        e.preventDefault(); e.stopPropagation();
+        const r = rows[Number(btnEl.dataset.pidx)];
+        if (r && typeof window.ktPotlasFromDeparture === 'function') window.ktPotlasFromDeparture(r, btnEl);
+      });
+    });
     bodyBox.querySelectorAll('.kt-dep-row.clickable').forEach(rowEl => {
-      rowEl.addEventListener('click', () => {
+      rowEl.addEventListener('click', e => {
+        if (e.target && e.target.closest && e.target.closest('.p-dep')) return;
         const r = rows[Number(rowEl.dataset.idx)];
         if (r) openBuszFromDeparture(r);
       });
@@ -7957,10 +8011,11 @@ async function openHubWindow(hub) {
       } else if (r.live) dl = '<span class="kt-dep-dl ontime">● élő</span>';
       const cd = (st.mode === 'live' || (!past && r.eff - now < 10800)) ? '<span class="kt-dep-cd">' + fmtCountdownSec(r.eff) + '</span>' : '';
       const plate = r.plate ? '<span class="kt-dep-plate" title="Busz ablak megnyitása">' + esc(r.plate) + '</span>' : '';
+      const potHtml = (typeof window.ktPotlasEligibleRow === 'function' && window.ktPotlasEligibleRow(r)) ? ('<button type="button" class="p-btn p-dep" title="Pótlás" aria-label="Pótlás" data-pidx="' + i + '">P</button>') : '';
       return '<div class="kt-dep-row' + (past ? ' past' : '') + (hasLiveVeh ? ' clickable' : '') + '" data-idx="' + i + '">' +
         renderLineBadgeHtmlWithRoute(r) +
         '<span class="kt-dep-hs" title="' + esc(r.hs) + '">' + esc(r.hs || '–') + '</span>' + plate +
-        '<span class="kt-dep-tm">' + fmtClockSec(r.eff) + '</span>' + dl + cd + '</div>';
+        '<span class="kt-dep-tm">' + fmtClockSec(r.eff) + '</span>' + dl + cd + potHtml + '</div>';
     }).join('');
   }
 
@@ -7997,7 +8052,10 @@ async function openHubWindow(hub) {
       if (!st.closed) {
         render();
         const box = body.querySelector('.js-hubdeps');
-        if (box && d.rows) box.querySelectorAll('.kt-dep-row.clickable').forEach(el => el.addEventListener('click', () => { const r = d.rows[+el.dataset.idx]; if (r) openBuszFromDeparture(r); }));
+        if (box && d.rows) {
+          box.querySelectorAll('.p-dep[data-pidx]').forEach(el => el.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); const r = d.rows[+el.dataset.pidx]; if (r && typeof window.ktPotlasFromDeparture === 'function') window.ktPotlasFromDeparture(r, el); }));
+          box.querySelectorAll('.kt-dep-row.clickable').forEach(el => el.addEventListener('click', e => { if (e.target && e.target.closest && e.target.closest('.p-dep')) return; const r = d.rows[+el.dataset.idx]; if (r) openBuszFromDeparture(r); }));
+        }
       }
     }
   }
@@ -8319,7 +8377,7 @@ const ktSearchX = (function() {
       const t = raw ? (tsSec(raw.lastUpdateTime) || nowS128()) : nowS128();
       const prev = LKP[p.plateNorm];
       if (!prev || prev.t <= t + 1) {
-        LKP[p.plateNorm] = { lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0], t: t, ln: p.route || '', trip: p.tripId || '', hs: p.headsign || '', f: p.forda || '', blk: p.blockId || '', stale: raw && raw.stale ? 1 : 0 };
+        LKP[p.plateNorm] = { lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0], t: t, ln: p.route || '', trip: p.tripId || '', hs: p.headsign || '', f: p.forda || '', blk: p.blockId || '', rid: p.routeId || '', sd: p.serviceDate || '', cat: p.cat || '', ck: p.colorKey || '', stale: raw && raw.stale ? 1 : 0 };
         lkpDirty = true;
       }
       offPlates.delete(p.plateNorm);
@@ -8332,7 +8390,7 @@ const ktSearchX = (function() {
       const prev = LKP[pn];
       if (!prev || prev.t <= t) {
         const fg = fordaOf(tr && tr.blockId);
-        LKP[pn] = { lat: +v.location.lat, lon: +v.location.lon, t: t, ln: (function(){ const rr = refs && refs.routes && refs.routes[v.routeId || (tr && tr.routeId)]; return (rr && (rr.shortName || rr.iconDisplayText)) || (prev && prev.ln) || ''; })(), trip: v.tripId || '', hs: (tr && tr.tripHeadsign) || '', f: fg, blk: (tr && tr.blockId) || (prev && prev.trip === v.tripId && prev.blk) || '', stale: 0 };
+        LKP[pn] = { lat: +v.location.lat, lon: +v.location.lon, t: t, ln: (function(){ const rr = refs && refs.routes && refs.routes[v.routeId || (tr && tr.routeId)]; return (rr && (rr.shortName || rr.iconDisplayText)) || (prev && prev.ln) || ''; })(), trip: v.tripId || '', hs: (tr && tr.tripHeadsign) || '', f: fg, blk: (tr && tr.blockId) || (prev && prev.trip === v.tripId && prev.blk) || '', rid: String(v.routeId || (tr && tr.routeId) || (prev && prev.trip === v.tripId && prev.rid) || ''), sd: String(v.serviceDate || (prev && prev.trip === v.tripId && prev.sd) || ''), cat: (prev && prev.cat) || '', ck: (prev && prev.ck) || '', stale: 0 };
         lkpDirty = true;
       }
       offPlates.add(pn);
@@ -8620,7 +8678,8 @@ const ktSearchX = (function() {
     const o = LKP[pn]; if (!o) return null;
     return { type: 'Feature', geometry: { type: 'Point', coordinates: [o.lon, o.lat] }, properties: {
       key: 'OFF:' + pn, plate: pn, plateNorm: pn, route: o.ln || (o.trip ? '?' : 'ASP'), headsign: o.hs || '', tripId: '', vid: '',
-      offGhost: 1, lastT: o.t, isMine: state.myPlate === pn ? 1 : 0, lineColor: '#9aa4b2', color: '#9aa4b2', busColor: '#9aa4b2', cat: 'bkk_bus', forda: o.f || ''
+      lastTripId: o.trip || '', blockId: o.blk || '', routeId: o.rid || '', serviceDate: o.sd || '', lastCat: o.cat || '', colorKey: o.ck || '',
+      offGhost: 1, lastT: o.t, isMine: state.myPlate === pn ? 1 : 0, lineColor: '#9aa4b2', color: '#9aa4b2', busColor: '#9aa4b2', cat: o.cat || 'bkk_bus', forda: o.f || ''
     } };
   }
   const _getSel = getSelectedBusFeature;
@@ -8659,7 +8718,7 @@ const ktSearchX = (function() {
     extra.id = 'baProd';
     extra.innerHTML = '' +
       '<div class="ba-acts">' +
-      '<button type="button" class="ba-act own" data-a="own">★ Saját</button>' +
+      '<button type="button" class="ba-act own" data-a="own">★ Pótlóbusz</button>' +
       '<button type="button" class="ba-act rte" data-a="route">〰 Menet</button>' +
       '<button type="button" class="ba-act kov" data-a="kov">◎ követés</button>' +
       '</div><div id="baDst" class="ba-dst"></div><div id="baTrip" class="ba-trip"></div><div id="baMsg" class="ba-msg" hidden></div>';
@@ -8671,17 +8730,17 @@ const ktSearchX = (function() {
 
   function setOwn(pn) {
     // production: map menu „★ Saját” is a toggle; stored as kt_myplate (plain plate string)
-    if (state.myPlate === pn) { lsDel('myplate'); state.myPlate = ''; baMsg('☆ Saját busz törölve: ' + pn); }
+    if (state.myPlate === pn) { lsDel('myplate'); state.myPlate = ''; baMsg('☆ Pótlóbusz törölve: ' + pn); }
     else {
       lsSet('myplate', pn); state.myPlate = normPlate(pn);
       if (meetPlate() === pn) lsDel('meet');
-      baMsg('★ Saját busz: ' + pn);
+      baMsg('★ Pótlóbusz: ' + pn);
     }
     applyVehicleFilter();
   }
   function toggleMeet(pn) {
     if (meetPlate() === pn) { lsDel('meet'); baMsg('Találkozó vége'); }
-    else if (pn === state.myPlate) { baMsg('Ez a Saját busz – válassz másikat'); return; }
+    else if (pn === state.myPlate) { baMsg('Ez a Pótlóbusz – válassz másikat'); return; }
     else { lsSet('meet', pn); baMsg('⇄ Találkozó: ' + pn); }
     refreshBusOverlays();
   }
@@ -8794,7 +8853,7 @@ const ktSearchX = (function() {
       const pn = p.plateNorm || '';
       const own = extra.querySelector('[data-a=own]');
       own.classList.toggle('on', !!pn && pn === state.myPlate);
-      own.textContent = pn && pn === state.myPlate ? '★ Saját ✓' : '★ Saját';
+      own.textContent = pn && pn === state.myPlate ? '★ Pótlóbusz ✓' : '★ Pótlóbusz';
       extra.querySelector('[data-a=route]').classList.toggle('on', !!pn && pn === rtShownPlate);
       const kb = extra.querySelector('[data-a=kov]');
       kb.hidden = !!pn && pn === state.myPlate;
@@ -9043,7 +9102,7 @@ const ktSearchX = (function() {
     return '<div class="fdsum">' + L.length + ' menet · ' + fmtClock(L[0].dep || L[0].arr) + ' – ' + fmtClock(L[L.length - 1].arr || L[L.length - 1].dep) + '</div>' + h;
   }
   function fdwFill(el) { const b = el.querySelector('.fdwb'); b.innerHTML = fdwBody(FDW.I, FDW.L); const c = b.querySelector('.fdr.cur'); if (c && !el._sc && !el.classList.contains('collapsed')) { el._sc = 1; c.scrollIntoView({ block: 'center' }); } if (el.classList.contains('collapsed')) fdwDockPlace(); }
-  function fdwClose() { const el = document.getElementById('ktFdw'); if (el) el.remove(); const dock = document.getElementById('ktFdwDock'); if (dock) dock.remove(); FDW.I = null; FDW.L = null; clearInterval(FDW.tm); }
+  function fdwClose() { const el = document.getElementById('ktFdw'); if (el) el.remove(); const dock = document.getElementById('ktFdwDock'); if (dock && !dock.children.length) dock.remove(); FDW.I = null; FDW.L = null; clearInterval(FDW.tm); }
   function fdwPlace(el) {
     let s = null; try { s = JSON.parse(lsGet('fdwpos') || 'null'); } catch (_) {}
     const W = window.innerWidth, H = window.innerHeight;
@@ -9481,7 +9540,7 @@ const ktSearchX = (function() {
     if (!pn || !o || !isFinite(o.lat) || !isFinite(o.lon) || !o.t) return;
     const prev = LKP[pn];
     if (!prev || prev.t <= o.t) {
-      LKP[pn] = { lat: o.lat, lon: o.lon, t: o.t, ln: o.ln || (prev && prev.ln) || '', trip: o.trip || '', hs: (prev && prev.hs) || '', f: (prev && prev.f) || '', blk: (prev && o.trip && prev.trip === o.trip && prev.blk) || '', stale: 0, src: 'szerver', dep: o.dep || '' };
+      LKP[pn] = { lat: o.lat, lon: o.lon, t: o.t, ln: o.ln || (prev && prev.ln) || '', trip: o.trip || '', hs: (prev && prev.hs) || '', f: (prev && prev.f) || '', blk: (prev && o.trip && prev.trip === o.trip && prev.blk) || '', rid: (prev && o.trip && prev.trip === o.trip && prev.rid) || '', sd: (prev && o.trip && prev.trip === o.trip && prev.sd) || '', cat: (prev && prev.cat) || '', ck: (prev && prev.ck) || '', stale: 0, src: 'szerver', dep: o.dep || '' };
       lkpDirty = true;
     }
     LKS.m[pn] = o;
@@ -9527,6 +9586,516 @@ const ktSearchX = (function() {
   map.on('moveend', () => { lksAreaVisible(); });
   setTimeout(() => { lksAreaVisible(); }, 2500);
   setInterval(() => { lksAreaVisible(); }, 60000);
+
+
+  // ===== KT 3D v0.1.30: Pótlás (jármű- és megállóablakból, Pótlóbusz ablak/csempe, offline forda-visszaállítás) =====
+  const POT_KEY = 'potlas';
+  const POT_COLL_KEY = 'potlas_collapsed';
+  const POT_POS_KEY = 'potlas_pos';
+
+  function potLoad() {
+    try {
+      const o = JSON.parse(lsGet(POT_KEY) || 'null');
+      if (o && typeof o === 'object' && Array.isArray(o.trips)) return o;
+    } catch (_) {}
+    return null;
+  }
+  function potSave(o) {
+    try {
+      if (!o) lsDel(POT_KEY);
+      else lsSet(POT_KEY, JSON.stringify(o));
+    } catch (_) {}
+  }
+
+  let POT = potLoad();
+  let potActiveTripId = POT ? (POT.curTripId || (POT.trips[0] && POT.trips[0].id) || '') : '';
+  let potTm = 0;
+
+  function isMetroLine(ln, rid, ck) {
+    if (ck && /^kt_m[1-4]$/.test(ck)) return true;
+    if (rid && KT_METRO_RIDS.indexOf(rid) >= 0) return true;
+    return /^M[1-4]$/i.test(String(ln || '').trim());
+  }
+  function isVolanId(rid, tid, vid, ck) {
+    if (ck === 'kt_volan') return true;
+    return /^volan_/i.test(String(rid || '')) || /^volan_/i.test(String(tid || '')) || /^volan_/i.test(String(vid || ''));
+  }
+
+  function potEligibleRow(r) {
+    if (!r || !r.tripId || r.ylw) return false;
+    if (isVolanId(r.routeId, r.tripId, '', '')) return false;
+    if (isMetroLine(r.ln, r.routeId, '')) return false;
+    const tp = String(r.type || '').toUpperCase();
+    if (tp && tp !== 'BUS' && tp !== 'TRAM' && tp !== 'TROLLEYBUS') return false;
+    if (!tp && /^H[5-9]$/i.test(String(r.ln || '').trim())) return false;
+    return true;
+  }
+  window.ktPotlasEligibleRow = potEligibleRow;
+
+  function potEligibleVeh(feat) {
+    if (!feat || !feat.properties) return false;
+    const p = feat.properties;
+    if (p.planned || p.cat === 'mav') return false;
+    const lk = p.plateNorm ? LKP[p.plateNorm] : null;
+    const rid = p.routeId || (lk && lk.rid) || '';
+    const tid = p.tripId || p.lastTripId || (lk && lk.trip) || '';
+    const blk = p.blockId || (lk && lk.blk) || '';
+    const ck = p.colorKey || (lk && lk.ck) || '';
+    if (isMetroLine(p.route, rid, ck)) return false;
+    if (isVolanId(rid, tid, p.vid, ck)) return false;
+    if (p.offGhost) return !!(tid || blk);
+    return !!(tid || blk);
+  }
+
+  function potPromptPlate() {
+    return new Promise(resolve => {
+      let modal = document.getElementById('ktPotlasModal');
+      if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'ktPotlasModal';
+        modal.innerHTML =
+          '<div class="pot-card" role="dialog" aria-modal="true" aria-label="Pótlóbusz rendszám">' +
+            '<h3><span class="pot-badge">P</span> Pótlóbusz beállítása</h3>' +
+            '<div>Add meg a Pótlóbusz rendszámát a pótlás átvételéhez:</div>' +
+            '<input id="ktPotlasPlateIn" type="text" autocomplete="off" spellcheck="false" placeholder="pl. STZ840" maxlength="16">' +
+            '<div class="pot-card-btns">' +
+              '<button type="button" class="cancel">Mégse</button>' +
+              '<button type="button" class="ok">Mentés</button>' +
+            '</div>' +
+          '</div>';
+        document.body.appendChild(modal);
+      }
+      const inp = modal.querySelector('#ktPotlasPlateIn');
+      const ok = modal.querySelector('.ok');
+      const cancel = modal.querySelector('.cancel');
+      inp.value = state.myPlate || '';
+      modal.hidden = false;
+      setTimeout(() => { try { inp.focus(); inp.select(); } catch (_) {} }, 20);
+      function done(val) {
+        modal.hidden = true;
+        ok.onclick = null; cancel.onclick = null; inp.onkeydown = null; modal.onclick = null;
+        resolve(val);
+      }
+      ok.onclick = () => {
+        const pn = normPlate(inp.value);
+        if (!pn) { inp.focus(); return; }
+        lsSet('myplate', pn);
+        state.myPlate = pn;
+        applyVehicleFilter();
+        done(pn);
+      };
+      cancel.onclick = () => done('');
+      modal.onclick = e => { if (e.target === modal) done(''); };
+      inp.onkeydown = e => {
+        if (e.key === 'Enter') { e.preventDefault(); ok.click(); }
+        else if (e.key === 'Escape') { e.preventDefault(); cancel.click(); }
+      };
+    });
+  }
+
+  async function potEnsureMyPlate() {
+    if (state.myPlate) return state.myPlate;
+    return await potPromptPlate();
+  }
+
+  async function potFetchTripFull(tripId) {
+    if (!tripId) return null;
+    try {
+      return await futarGet('trip-details.json', { tripId: tripId, includeReferences: 'stops,trips,routes' });
+    } catch (_) {
+      return await getSharedTripDetails(tripId, 15000);
+    }
+  }
+
+  function potCleanTrip(t) {
+    return {
+      id: t.id || '',
+      ln: t.ln || '',
+      route: t.route || '',
+      head: t.head || '',
+      dep: t.dep || null,
+      arr: t.arr || null,
+      pdep: t.pdep || null,
+      depN: t.depN || '',
+      arrN: t.arrN || '',
+      depS: t.depS || '',
+      arrS: t.arrS || '',
+      can: !!t.can,
+      dx: t.dx ? 1 : 0
+    };
+  }
+
+  function potSelectRemaining(L, startTripId) {
+    const now = nowS128();
+    const sorted = (L || []).slice().sort((a, b) => ((a.dep || a.arr || 0) - (b.dep || b.arr || 0)));
+    if (!sorted.length) return [];
+    if (startTripId) {
+      const idx = sorted.findIndex(t => t.id === startTripId);
+      if (idx >= 0) {
+        const cur = sorted[idx];
+        // For OFF vehicles whose last trip is already long over, start from the next upcoming trip
+        if ((cur.arr || cur.dep || 0) >= now - 900) return sorted.slice(idx);
+      }
+    }
+    const future = sorted.filter(t => (t.arr || t.dep || 0) >= now - 600);
+    return future.length ? future : sorted.slice(-1);
+  }
+
+  function potNextTrip(o) {
+    if (!o || !o.trips || !o.trips.length) return null;
+    const now = nowS128();
+    if (potActiveTripId) {
+      const found = o.trips.find(t => t.id === potActiveTripId);
+      if (found) return found;
+    }
+    return o.trips.find(t => !t.can && ((t.arr || t.dep || 0) >= now - 120)) || o.trips[0];
+  }
+
+  function ensurePotlasRouteLayers() {
+    if (!map) return false;
+    try {
+    if (!map.getSource('kt3d-potlas-route')) {
+      map.addSource('kt3d-potlas-route', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+      map.addLayer({ id: 'kt3d-potlas-route-case', type: 'line', source: 'kt3d-potlas-route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#041208', 'line-width': 7.5, 'line-opacity': 0.85 } });
+      map.addLayer({ id: 'kt3d-potlas-route-line', type: 'line', source: 'kt3d-potlas-route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#39ff14', 'line-width': 4, 'line-opacity': 0.95 } });
+    }
+    return true;
+    } catch (_) { return false; }
+  }
+
+  let potRouteCoords = null;
+  function potSetRouteCoords(coords) {
+    potRouteCoords = (coords && coords.length >= 2) ? coords : null;
+    if (!ensurePotlasRouteLayers()) { if (map && potRouteCoords) map.once('idle', () => { if (POT && potRouteCoords) potSetRouteCoords(potRouteCoords); }); return; }
+    const src = map.getSource('kt3d-potlas-route');
+    if (!src) return;
+    src.setData({
+      type: 'FeatureCollection',
+      features: potRouteCoords ? [{ type: 'Feature', geometry: { type: 'LineString', coordinates: potRouteCoords }, properties: {} }] : []
+    });
+  }
+
+  let potStopsTok = 0;
+  let potStopsHtml = '';
+  let potStopsForId = '';
+  async function potLoadTripDetails(tripId) {
+    const tok = ++potStopsTok;
+    const stBox = document.getElementById('ktPotlasStops');
+    if (!tripId) {
+      potSetRouteCoords(null);
+      if (stBox) stBox.innerHTML = '';
+      return;
+    }
+    potStopsForId = tripId;
+    potStopsHtml = '<div class="pot-st">Megállók betöltése…</div>';
+    if (stBox) stBox.innerHTML = potStopsHtml;
+    try {
+      const j = await potFetchTripFull(tripId);
+      if (tok !== potStopsTok || !POT) return;
+      const entry = j && j.data && j.data.entry;
+      const refs = (j && j.data && j.data.references) || {};
+      const rs = refs.stops || {};
+      const sts = (entry && Array.isArray(entry.stopTimes)) ? entry.stopTimes : [];
+      let coords = [];
+      if (entry && entry.polyline && entry.polyline.points) {
+        try { coords = decodeSelectedTripPoly(entry.polyline.points); } catch (_) {}
+      }
+      if (coords.length < 2 && sts.length >= 2) {
+        coords = sts.map(s => rs[s.stopId]).filter(x => x && isFinite(x.lon) && isFinite(x.lat)).map(x => [x.lon, x.lat]);
+      }
+      potSetRouteCoords(coords);
+      potStopsHtml = sts.length
+        ? sts.map(s => '<div class="pot-st"><b>' + fmtClock(s.predictedDepartureTime || s.departureTime || s.arrivalTime) + '</b><span>' + esc128((rs[s.stopId] && rs[s.stopId].name) || s.stopId) + '</span></div>').join('')
+        : '<div class="pot-st">Nincs megállólista</div>';
+      const stBoxNow = document.getElementById('ktPotlasStops');
+      if (stBoxNow) stBoxNow.innerHTML = potStopsHtml;
+    } catch (_) {
+      if (tok === potStopsTok && stBox) stBox.innerHTML = '<div class="pot-st">Megállók nem tölthetők be</div>';
+    }
+  }
+
+  function potEnd() {
+    POT = null;
+    potActiveTripId = '';
+    potSave(null);
+    potSetRouteCoords(null);
+    clearInterval(potTm);
+    const el = document.getElementById('ktPotlasWin');
+    if (el) el.remove();
+    const dock = document.getElementById('ktFdwDock');
+    if (dock && !dock.children.length) dock.remove();
+    if (selectedBusFeature) renderBuszAblak(selectedBusFeature, false);
+  }
+
+  function potPlace(el) {
+    let s = null; try { s = JSON.parse(lsGet(POT_POS_KEY) || 'null'); } catch (_) {}
+    const w = Math.min(360, window.innerWidth - 16);
+    const x = s && isFinite(s.x) ? Math.max(8, Math.min(window.innerWidth - w - 8, s.x)) : 8;
+    const mh = Math.min(el.offsetHeight || Math.round(window.innerHeight * 0.54), Math.round(window.innerHeight * 0.54));
+    const y = s && isFinite(s.y) ? Math.max(54, Math.min(window.innerHeight - mh - 12, s.y)) : Math.max(54, window.innerHeight - mh - 52);
+    el.style.left = x + 'px'; el.style.top = y + 'px';
+  }
+  function potDrag(el) {
+    const h = el.querySelector('.fdwh'); let s = null;
+    h.addEventListener('pointerdown', e => { if (e.button > 0 || e.target.closest('.fdwmin')) return; s = { x0: e.clientX, y0: e.clientY, x: el.offsetLeft, y: el.offsetTop, mv: false }; try { h.setPointerCapture(e.pointerId); } catch (_) {} });
+    h.addEventListener('pointermove', e => { if (!s) return; const dx = e.clientX - s.x0, dy = e.clientY - s.y0; if (!s.mv && dx * dx + dy * dy > 16) s.mv = true; if (!s.mv) return; el.style.left = Math.max(4, Math.min(window.innerWidth - el.offsetWidth - 4, s.x + dx)) + 'px'; el.style.top = Math.max(44, Math.min(window.innerHeight - 44, s.y + dy)) + 'px'; });
+    const end = () => { if (!s) return; const mv = s.mv; s = null; if (mv) lsSet(POT_POS_KEY, JSON.stringify({ x: el.offsetLeft, y: el.offsetTop })); };
+    h.addEventListener('pointerup', end); h.addEventListener('pointercancel', end);
+  }
+
+  function potRenderState(el) {
+    if (!el || !POT) return;
+    const collapsed = lsGet(POT_COLL_KEY) === '1';
+    el.classList.toggle('collapsed', collapsed);
+    const nx = potNextTrip(POT);
+    const tm = nx ? fmtClock(nx.pdep || nx.dep || nx.arr) : '–:–';
+    el.querySelector('.fdwtile').textContent = 'P ' + (POT.myPlate || state.myPlate || '') + ' · ' + (POT.ln || '?') + ' · forda ' + (POT.fl || '?') + ' · ' + tm;
+    el.setAttribute('role', collapsed ? 'group' : 'dialog');
+    if (collapsed) {
+      let dock = document.getElementById('ktFdwDock');
+      if (!dock) { dock = document.createElement('div'); dock.id = 'ktFdwDock'; document.body.appendChild(dock); }
+      if (el.parentNode !== dock) dock.appendChild(el);
+      fdwDockPlace();
+    } else {
+      if (el.parentNode !== document.body) document.body.appendChild(el);
+      potPlace(el);
+    }
+  }
+  function potSetCollapsed(el, collapsed) {
+    lsSet(POT_COLL_KEY, collapsed ? '1' : '0');
+    potRenderState(el);
+  }
+
+  function potFill(el) {
+    if (!el || !POT) return;
+    const nx = potNextTrip(POT);
+    const now = nowS128();
+    el.querySelector('.fdwt').innerHTML = '<span class="pot-badge">P</span> Pótlóbusz ' + esc128(POT.myPlate || state.myPlate || '') + ' · ' + esc128(POT.ln || '?') + ' · forda ' + esc128(POT.fl || '?') + (POT.srcPlate ? ' ← ' + esc128(POT.srcPlate) : '');
+    const b = el.querySelector('.fdwb');
+    let nextHtml = '';
+    if (nx) {
+      const dep = nx.pdep || nx.dep;
+      nextHtml = '<div class="pot-next">' +
+        '<div class="qtk">KÖVETKEZŐ MENET · ' + esc128(nx.ln || POT.ln || '?') + '</div>' +
+        '<div><b>' + fmtClock(dep) + '</b> ' + esc128(nx.depN || '') + ' → <b>' + fmtClock(nx.arr) + '</b> ' + esc128(nx.arrN || nx.head || '') + '</div>' +
+        '<div id="ktPotlasStops" class="pot-stops">' + (potStopsForId === nx.id ? potStopsHtml : '') + '</div>' +
+      '</div>';
+    }
+    const rowsHtml = (POT.trips || []).map(t => {
+      const cur = nx && t.id === nx.id;
+      const past = !cur && ((t.arr || t.dep || 0) < now - 120);
+      const cls = cur ? 'cur' : (past ? 'past' : 'fut');
+      return '<div class="fdr ' + cls + (t.can ? ' can' : '') + '" data-tid="' + esc128(t.id) + '">' +
+        '<span class="fdt">' + fmtClock(t.pdep || t.dep) + '</span>' +
+        '<span class="fdn">' + esc128(t.ln || POT.ln || '?') + '</span>' +
+        '<span class="fdrt">' + esc128(t.depN || '') + ' → ' + esc128(t.arrN || t.head || '') + '</span>' +
+        '<span class="fda">' + fmtClock(t.arr) + '</span></div>';
+    }).join('');
+    b.innerHTML = nextHtml + '<div class="fdsum">Átvett forda: ' + (POT.trips || []).length + ' menet</div>' + rowsHtml;
+    b.querySelectorAll('.fdr[data-tid]').forEach(row => {
+      row.addEventListener('click', () => {
+        potActiveTripId = row.dataset.tid || '';
+        potFill(el);
+        potLoadTripDetails(potActiveTripId);
+      });
+    });
+    potRenderState(el);
+  }
+
+  function potOpen(forceExpand) {
+    if (!POT) return;
+    let el = document.getElementById('ktPotlasWin');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'ktPotlasWin'; el.className = 'fdw';
+      el.innerHTML =
+        '<div class="fdwh"><span class="fdwt"></span><button type="button" class="fdwmin" aria-label="Pótlóbusz ablak összecsukása" title="Összecsukás">▾</button></div>' +
+        '<div class="fdwb"></div>' +
+        '<div class="pot-foot"><span class="qtm">Átvéve: ' + fmtClock(POT.at) + '</span><button type="button" class="pot-end">Átvétel vége</button></div>' +
+        '<button type="button" class="fdwtile" aria-label="Pótlóbusz ablak kinyitása"></button>';
+      document.body.appendChild(el);
+      potDrag(el);
+      el.querySelector('.fdwmin').addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); potSetCollapsed(el, true); });
+      el.querySelector('.fdwtile').addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); potSetCollapsed(el, false); });
+      el.querySelector('.pot-end').addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); potEnd(); });
+    }
+    if (forceExpand) lsSet(POT_COLL_KEY, '0');
+    const nx = potNextTrip(POT);
+    potActiveTripId = nx ? nx.id : '';
+    potFill(el);
+    potLoadTripDetails(potActiveTripId);
+    clearInterval(potTm);
+    potTm = setInterval(() => { if (!el.isConnected || !POT) { clearInterval(potTm); return; } potRenderState(el); }, 30000);
+  }
+
+  async function potBuildAndActivate(opts) {
+    const myPlate = await potEnsureMyPlate();
+    if (!myPlate) return false;
+    let { srcPlate, srcVid, ln, rid, blk, sd, tripId, headsign } = opts;
+    sd = sd || sdToday129();
+    let curTripObj = null;
+
+    if (tripId && (!blk || !rid || !ln)) {
+      const j = await potFetchTripFull(tripId);
+      const entry = j && j.data && j.data.entry;
+      const refs = (j && j.data && j.data.references) || {};
+      const tr = (refs.trips && refs.trips[tripId]) || {};
+      const ro = (refs.routes && refs.routes[tr.routeId || rid]) || {};
+      const rs = refs.stops || {};
+      blk = blk || tr.blockId || '';
+      rid = rid || tr.routeId || '';
+      ln = ln || ro.shortName || ro.iconDisplayText || '';
+      sd = (entry && entry.serviceDate) || sd;
+      const sts = (entry && Array.isArray(entry.stopTimes)) ? entry.stopTimes : [];
+      if (sts.length) {
+        const a = sts[0], z = sts[sts.length - 1];
+        curTripObj = {
+          id: tripId, ln: ln, route: rid, head: tr.tripHeadsign || headsign || '',
+          dep: a.departureTime || a.arrivalTime || null, pdep: a.predictedDepartureTime || null,
+          depN: (rs[a.stopId] && rs[a.stopId].name) || '', depS: a.stopId || '',
+          arr: z.arrivalTime || z.departureTime || null,
+          arrN: (rs[z.stopId] && rs[z.stopId].name) || '', arrS: z.stopId || '', dx: 1
+        };
+      }
+    }
+
+    let L = null;
+    if (blk) {
+      try { L = await dayPlan129(blk, sd, rid ? [rid] : []); } catch (_) { L = null; }
+    }
+    let rem = potSelectRemaining(L, tripId);
+    if (!rem.length && curTripObj) rem = [curTripObj];
+    if (!rem.length) {
+      baMsg('A forda nem állítható össze ehhez a járathoz.');
+      return false;
+    }
+
+    // Fill details for the first 4 remaining trips immediately so departure/arrival & stop names are ready
+    try { await tiFill129(rem.slice(0, 4)); } catch (_) {}
+    POT = {
+      v: 1,
+      myPlate: myPlate,
+      srcPlate: srcPlate || '',
+      srcVid: srcVid || '',
+      ln: ln || (rem[0] && rem[0].ln) || '?',
+      rid: rid || (rem[0] && rem[0].route) || '',
+      blk: blk || '',
+      fl: fordaLabelOf(blk) || (ln || '?'),
+      sd: sd,
+      at: nowS128(),
+      curTripId: (rem[0] && rem[0].id) || tripId || '',
+      trips: rem.map(potCleanTrip)
+    };
+    potSave(POT);
+    potOpen(true);
+    if (selectedBusFeature) renderBuszAblak(selectedBusFeature, false);
+
+    // Background-fill any remaining trips beyond the first 4
+    const rest = rem.slice(4).filter(t => !t.dx);
+    if (rest.length) {
+      tiFill129(rest).then(() => {
+        if (!POT || POT.blk !== blk) return;
+        POT.trips = rem.map(potCleanTrip);
+        potSave(POT);
+        const w = document.getElementById('ktPotlasWin');
+        if (w) potFill(w);
+      }).catch(() => {});
+    }
+    return true;
+  }
+
+  async function potTakeoverFromVehicle(feat, btnEl) {
+    if (!feat || !feat.properties) return;
+    const p = feat.properties;
+    const lk = p.plateNorm ? LKP[p.plateNorm] : null;
+    if (btnEl) btnEl.classList.add('busy');
+    try {
+      baMsg('Pótlás forda betöltése…');
+      const ok = await potBuildAndActivate({
+        srcPlate: p.plateNorm || p.plate || '',
+        srcVid: p.vid || '',
+        ln: p.route || (lk && lk.ln) || '',
+        rid: p.routeId || (lk && lk.rid) || '',
+        blk: p.blockId || (lk && lk.blk) || '',
+        sd: p.serviceDate || (lk && lk.sd) || sdToday129(),
+        tripId: p.tripId || p.lastTripId || (lk && lk.trip) || '',
+        headsign: p.headsign || (lk && lk.hs) || ''
+      });
+      if (ok) baMsg('Pótlás átvéve: ' + POT.ln + ' · forda ' + POT.fl);
+    } finally {
+      if (btnEl) btnEl.classList.remove('busy');
+    }
+  }
+
+  window.ktPotlasFromDeparture = async function(r, btnEl) {
+    if (!r || !r.tripId) return;
+    if (btnEl) btnEl.classList.add('busy');
+    try {
+      await potBuildAndActivate({
+        srcPlate: normPlate(r.plate || ''),
+        srcVid: (r.veh && r.veh.vehicleId) ? String(r.veh.vehicleId) : '',
+        ln: r.ln || '',
+        rid: r.routeId || '',
+        blk: '',
+        sd: sdToday129(),
+        tripId: r.tripId,
+        headsign: r.hs || ''
+      });
+    } finally {
+      if (btnEl) btnEl.classList.remove('busy');
+    }
+  };
+
+  const baPotBtn = document.getElementById('baPotlas');
+  if (baPotBtn) {
+    baPotBtn.addEventListener('click', e => {
+      e.preventDefault(); e.stopPropagation();
+      if (selectedBusFeature) potTakeoverFromVehicle(selectedBusFeature, baPotBtn);
+    });
+  }
+
+  // Hook renderBuszAblak to toggle #baPotlas and show active takeover summary on the Pótlóbusz window
+  const _renderBaPot = renderBuszAblak;
+  renderBuszAblak = function(feat, trig) {
+    const r = _renderBaPot.apply(this, arguments);
+    try {
+      if (baPotBtn) baPotBtn.hidden = !potEligibleVeh(feat);
+      if (extra && feat && feat.properties) {
+        let pb = document.getElementById('baPotlasBox');
+        const isMyBus = !!(state.myPlate && feat.properties.plateNorm === state.myPlate);
+        if (isMyBus && POT && !feat.properties.planned) {
+          if (!pb) {
+            pb = document.createElement('div');
+            pb.id = 'baPotlasBox'; pb.className = 'ba-potbox';
+            extra.insertBefore(pb, extra.firstChild);
+          }
+          const nx = potNextTrip(POT);
+          pb.innerHTML =
+            '<div class="ba-potbox-row"><span class="pot-badge">P</span><b>PÓTLÁS · ' + esc128(POT.ln || '?') + ' · forda ' + esc128(POT.fl || '?') + '</b>' + (POT.srcPlate ? '<span>← ' + esc128(POT.srcPlate) + '</span>' : '') + '</div>' +
+            (nx ? '<div>Következő: <b>' + fmtClock(nx.pdep || nx.dep) + '</b> ' + esc128(nx.depN || '') + ' → ' + esc128(nx.arrN || nx.head || '') + '</div>' : '') +
+            '<div class="ba-potbox-acts"><button type="button" class="ba-potopen">▤ Átvett forda</button><button type="button" class="pot-end">Átvétel vége</button></div>';
+          pb.querySelector('.ba-potopen').onclick = e => { e.preventDefault(); e.stopPropagation(); potOpen(true); };
+          pb.querySelector('.pot-end').onclick = e => { e.preventDefault(); e.stopPropagation(); potEnd(); };
+        } else if (pb) {
+          pb.remove();
+        }
+      }
+    } catch (e) { console.warn('potlas', e); }
+    return r;
+  };
+
+  map.on('style.load', () => {
+    setTimeout(() => { if (POT && potRouteCoords) potSetRouteCoords(potRouteCoords); }, 350);
+  });
+  window.addEventListener('storage', ev => {
+    if (!ev || ev.key !== ('kt_' + POT_KEY)) return;
+    POT = potLoad();
+    if (POT) potOpen(false);
+    else potEnd();
+  });
+  if (POT) {
+    setTimeout(() => { if (POT) potOpen(false); }, 600);
+  }
 
   setTimeout(() => { try { refreshBusOverlays(); } catch (_) {} }, 1500);
 })();

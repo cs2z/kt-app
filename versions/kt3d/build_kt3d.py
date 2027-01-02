@@ -8,7 +8,7 @@ import json
 import re
 from pathlib import Path
 
-VERSION = 'KT 3D v0.1.29.4'
+VERSION = 'KT 3D v0.1.30'
 VD = Path(__file__).resolve().parent
 ROOT = VD.parent.parent
 REL = ROOT / 'release'
