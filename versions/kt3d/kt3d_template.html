@@ -1179,6 +1179,15 @@
   .trlz{background:#ffb547;color:#000}
 
   .trltl{padding:0 3px;color:#ffb547;font:800 10px/14px ui-monospace,Menlo,Consolas,monospace;text-shadow:0 0 3px #000,0 0 3px #000;pointer-events:none}
+
+  #ktFdw .fdwmin{flex:0 0 auto;width:40px;height:36px;padding:0;border:0;background:none;color:#cfe2ff;font:900 18px/36px ui-monospace,Menlo,Consolas,monospace;cursor:pointer;touch-action:manipulation}
+  #ktFdw .fdwtile{display:none}
+  #ktFdwDock{position:fixed;z-index:40;left:max(8px,env(safe-area-inset-left));right:72px;bottom:48px;display:flex;flex-direction:column;flex-wrap:wrap;align-items:flex-start;justify-content:flex-end;gap:6px;pointer-events:none;max-width:calc(100vw - 76px)}
+  #ktFdwDock>#ktFdw.collapsed{position:relative;left:auto!important;top:auto!important;width:auto;max-width:100%;max-height:none;box-sizing:border-box;pointer-events:auto;touch-action:manipulation}
+  #ktFdw.collapsed>.fdwh,#ktFdw.collapsed>.fdwb{display:none}
+  #ktFdw.collapsed>.fdwtile{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:40px;padding:6px 12px;border:0;background:none;color:#cfe2ff;font:900 12px/1.3 ui-monospace,Menlo,Consolas,monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+  #ktFdw.collapsed>.fdwtile::after{content:'▴';color:#3d8bff}
+
 </style>
 
 <style id="kt3d-v128">
@@ -2374,6 +2383,200 @@ function kt3dSharedHidden(winners, lon, lat, mode, va) {
   return !!w && (w.mode !== mode || w.va !== va);
 }
 
+// v0.1.29.1: a közeli, de különálló oszlopok mind megmaradnak.
+// Átfedéskor a képernyőn oldalirányban szétválnak, mindegyik a saját oldalán marad.
+const KT3D_NEAR_POLE_M = 25;
+let kt3dPoleCache = null;
+let kt3dPoleOffsets = new Map();
+let kt3dPoleApplied = null;
+
+function kt3dPoleLayout() {
+  const zoom = map.getZoom(), pitchDeg = map.getPitch();
+  const center = map.getCenter();
+  const canvas = map.getCanvas();
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  const pad = map.getPadding ? map.getPadding() : { top: 0, bottom: 0, left: 0, right: 0 };
+  const shared = kt3dSharedWinners();
+  const terrainOn = !!(map.getTerrain && map.getTerrain());
+  const cElev = terrainOn ? kt3dElevAt(center.lng, center.lat) : 0;
+  const sig = [center.lng, center.lat, zoom, pitchDeg, map.getBearing(), w, h,
+    pad.top, pad.bottom, pad.left, pad.right, terrainOn, cElev,
+    ...BKK_MODES.map(m => (state[m.vaState] ? '1' : '0') + (state[m.mhState] ? '1' : '0'))].join('|');
+  const sources = BKK_MODES.map(m => {
+    const src = map.getSource('bkk-' + m.key);
+    const data = src && src.serialize().data;
+    return data && data.features;
+  });
+  // A domborzati csempék később is betöltődhetnek, ezért a szomszédos pontok magasságát is figyeljük.
+  const old = kt3dPoleCache;
+  if (old && old.sig === sig && old.shared === shared &&
+      sources.every((v, i) => v === old.sources[i] && (!v || v.length === old.lengths[i])) &&
+      (!terrainOn || old.poles.every(p => p.elev === kt3dElevAt(p.lon, p.lat)))) return old;
+
+  const c = maplibregl.MercatorCoordinate.fromLngLat(center);
+  const world = 512 * Math.pow(2, zoom);
+  const pitch = pitchDeg * Math.PI / 180, bearing = map.getBearing() * Math.PI / 180;
+  const sp = Math.sin(pitch), cp = Math.cos(pitch), sb = Math.sin(bearing), cb = Math.cos(bearing);
+  const fov = (map.getVerticalFieldOfView ? map.getVerticalFieldOfView() : 36.86989764584402) * Math.PI / 180;
+  const D = h / 2 / Math.tan(fov / 2);
+  const meter = world * c.meterInMercatorCoordinateUnits();
+  const cx = (w + pad.left - pad.right) / 2, cy = (h + pad.top - pad.bottom) / 2;
+  const scale = zoom < 16.8 ? 1.55 : (zoom < 17.6 ? 1.22 : 1);
+  const poles = [], offsets = new Map();
+
+  function project(mc, alt, elev) {
+    const dx = (mc.x - c.x) * world, dy = (mc.y - c.y) * world;
+    const right = dx * cb + dy * sb;
+    const forward = dx * sb - dy * cb;
+    const z = (alt + (terrainOn ? elev : 0) - cElev) * meter;
+    const df = forward + D * sp, dz = z - D * cp;
+    const depth = df * sp - dz * cp;
+    if (depth <= 0) return null;
+    return { x: cx + D * right / depth, y: cy - D * (df * cp + dz * sp) / depth, depth: depth };
+  }
+
+  if (pitchDeg >= MH_FLAT_PITCH && zoom >= VA_TOWER_MINZOOM) {
+    const seen = new Set();
+    // Durva előszűrés, hogy a teljes város minden pontját ne kelljen részletesen vetíteni.
+    const b = map.getBounds();
+    const padLon = Math.max(0, b.getEast() - b.getWest()) * 0.35 + 0.001;
+    const padLat = Math.max(0, b.getNorth() - b.getSouth()) * 0.55 + 0.001;
+    const west = b.getWest() - padLon, east = b.getEast() + padLon;
+    const south = b.getSouth() - padLat, north = b.getNorth() + padLat;
+    BKK_MODES.forEach((m, mi) => {
+      const feats = sources[mi];
+      if (!feats) return;
+      const hidden = kt3dStopTowerHiddenCached(m, feats);
+      for (let i = 0; i < feats.length; i++) {
+        const f = feats[i];
+        if (!f.properties || hidden.has(i)) continue;
+        const va = f.properties.va;
+        if (va !== 0 && va !== 1) continue;
+        if (!state[va === 1 ? m.vaState : m.mhState]) continue;
+        if (zoom < (va === 1 ? VA_TOWER_MINZOOM : MH_KIOSK_MINZOOM)) continue;
+        const lon = f.geometry.coordinates[0], lat = f.geometry.coordinates[1];
+        if (lon < west || lon > east || lat < south || lat > north) continue;
+        if (kt3dSharedHidden(shared, lon, lat, m.key, va)) continue;
+        const key = lon + ',' + lat;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const mc = maplibregl.MercatorCoordinate.fromLngLat([lon, lat]);
+        poles.push({ key: key, lon: lon, lat: lat, mc: mc, va: va === 1 });
+      }
+    });
+  }
+
+  // Csak a 25 méteren belüli szomszéddal rendelkező oszlopokat vetítjük.
+  const grid = new Map();
+  const cell = 0.0004;
+  const pairs = [];
+  poles.forEach((p, i) => {
+    const gx = Math.floor(p.lon / cell), gy = Math.floor(p.lat / 0.0003);
+    for (let x = gx - 1; x <= gx + 1; x++) for (let y = gy - 1; y <= gy + 1; y++) {
+      const arr = grid.get(x + ',' + y);
+      if (!arr) continue;
+      for (const j of arr) {
+        const q = poles[j];
+        const dx = (p.lon - q.lon) * 111320 * Math.cos((p.lat + q.lat) * Math.PI / 360);
+        const dy = (p.lat - q.lat) * 111320;
+        const d = Math.hypot(dx, dy);
+        if (d > 0 && d <= KT3D_NEAR_POLE_M) {
+          pairs.push([q, p, d]);
+          p.near = q.near = true;
+        }
+      }
+    }
+    const k = gx + ',' + gy;
+    if (!grid.has(k)) grid.set(k, []);
+    grid.get(k).push(i);
+  });
+
+  const near = poles.filter(p => p.near);
+  near.forEach(p => {
+    p.elev = terrainOn ? kt3dElevAt(p.lon, p.lat) : 0;
+    p.radius = p.va ? 4.3 : 2.63 * scale;
+    p.size = 1;
+    p.shift = 0;
+    p.height = p.va ? 24 : 11.35 * scale;
+  });
+
+  // Ha maguk az alaprajzok is fedik egymást, először mérsékelten szűkítjük a nyolcszögeket.
+  pairs.forEach(([a, b, d]) => {
+    const sum = a.radius + b.radius;
+    if (d < sum) {
+      const k = Math.max(0.65, (d * 0.9) / sum);
+      a.size = Math.min(a.size, k);
+      b.size = Math.min(b.size, k);
+    }
+  });
+
+  near.forEach(p => {
+    const bottom = project(p.mc, 0, p.elev);
+    const top = project(p.mc, p.height, p.elev);
+    const mid = project(p.mc, p.height * 0.7, p.elev);
+    if (!bottom || !top || !mid) { p.invalid = true; return; }
+    p.ppm = D * world * p.mc.meterInMercatorCoordinateUnits() / mid.depth;
+    p.x = mid.x;
+    p.half = p.radius * p.size * p.ppm;
+    p.top = Math.min(top.y, bottom.y) - p.half * cp;
+    p.bottom = Math.max(top.y, bottom.y) + p.half * cp;
+  });
+
+  const ordered = pairs.filter(([a, b]) => !a.invalid && !b.invalid).map(([a, b, d]) => {
+    const swap = a.x > b.x || (a.x === b.x && a.key > b.key);
+    return swap ? [b, a, d] : [a, b, d];
+  });
+  for (let iter = 0; iter < 80; iter++) {
+    let changed = false;
+    for (const [a, b, d] of ordered) {
+      if (a.bottom <= b.top || b.bottom <= a.top) {
+        // Képernyőn külön, de az alaprajz még fedheti egymást a nagyon közeli oszlopoknál.
+        if (d >= a.radius * a.size + b.radius * b.size) continue;
+      }
+      const ax = a.x + a.shift * a.ppm, bx = b.x + b.shift * b.ppm;
+      const need = a.half + b.half + 3;
+      const overlap = need - (bx - ax);
+      if (overlap <= 0.05) continue;
+      a.shift -= overlap / 2 / a.ppm;
+      b.shift += overlap / 2 / b.ppm;
+      changed = true;
+    }
+    if (!changed) break;
+  }
+
+  near.forEach(p => {
+    if (p.invalid || (!p.shift && p.size === 1)) return;
+    const m = p.mc.meterInMercatorCoordinateUnits();
+    const mx = p.mc.x + cb * p.shift * m;
+    const my = p.mc.y + sb * p.shift * m;
+    const ll = new maplibregl.MercatorCoordinate(mx, my).toLngLat();
+    offsets.set(p.key, { lon: ll.lng, lat: ll.lat, mx: mx, my: my, size: p.size, shift: p.shift });
+  });
+  kt3dPoleCache = { sig: sig, shared: shared, sources: sources, lengths: sources.map(v => v ? v.length : 0),
+    poles: near, offsets: offsets };
+  return kt3dPoleCache;
+}
+
+function kt3dSeparatePoleFeatures(features) {
+  const layout = kt3dPoleLayout();
+  kt3dPoleApplied = layout;
+  kt3dPoleOffsets = layout.offsets;
+  if (!layout.offsets.size) return features;
+  for (const f of features) {
+    const p = f.properties;
+    const o = layout.offsets.get(p.stopLon + ',' + p.stopLat);
+    if (!o) continue;
+    for (const ring of f.geometry.coordinates) {
+      for (let i = 0; i < ring.length; i++) {
+        const q = ring[i];
+        ring[i] = [o.lon + (q[0] - p.stopLon) * o.size, o.lat + (q[1] - p.stopLat) * o.size];
+      }
+    }
+    // A szűkítés csak vízszintes; a magasság és a feliratok kapcsolódása megmarad.
+  }
+  return features;
+}
+
 function buildVaTowerGeoJson() {
   const features = [];
   if (!map || map.getZoom() < VA_TOWER_MINZOOM) return { type: 'FeatureCollection', features };
@@ -2445,11 +2648,17 @@ function buildVaTowerGeoJson() {
       pushTowerPart(features, discPoly(lon, lat, 0.28, 8), Object.assign({ part: 'mast', h: 44.5, b: body1, color: shadeHex(col, 1.15) }, nameMode));
     }
   });
-  return { type: 'FeatureCollection', features };
+  return { type: 'FeatureCollection', features: kt3dSeparatePoleFeatures(features) };
 }
+let kt3dPoleRefreshing = false;
 function refreshVaTowers() {
   if (!map || !map.getSource(VA_TOWER_SRC)) return;
+  const prev = kt3dPoleApplied;
   map.getSource(VA_TOWER_SRC).setData(buildVaTowerGeoJson());
+  if (!kt3dPoleRefreshing && prev !== kt3dPoleApplied && map.getSource(MH_KIOSK_SRC)) {
+    kt3dPoleRefreshing = true;
+    try { refreshMhKiosks(); } finally { kt3dPoleRefreshing = false; }
+  }
 }
 function scheduleVaTowers() {
   if (vaTowerTimer) clearTimeout(vaTowerTimer);
@@ -2603,7 +2812,7 @@ function buildMhKioskGeoJson() {
       }
     }
   });
-  return { type: 'FeatureCollection', features };
+  return { type: 'FeatureCollection', features: kt3dSeparatePoleFeatures(features) };
 }
 
 // v0.1.26: a megálló-nyolcszögek a 3D épületek mögött takarásba kerülhetnek,
@@ -2653,12 +2862,19 @@ const kt3dKioskLayer = {
     if (!(blend > 0.02)) return;
     const matrix = args && args.defaultProjectionData ? args.defaultProjectionData.mainMatrix : args;
     const verts = [];
+    // A WebGL float32 abszolút Mercator-koordinátái Budapesten méteres lépésekre kerekítenek.
+    // Helyi origóhoz képest töltjük fel a csúcsokat, az origót a mátrixba vonjuk össze.
+    const center = map.getCenter();
+    const origin = kt3dMerc(center.lng, center.lat, kt3dElevAt(center.lng, center.lat));
+    const elevations = new Map();
     for (let i = 0; i < feats.length; i++) {
       const f = feats[i];
       const ring = f.geometry && f.geometry.coordinates && f.geometry.coordinates[0];
       if (!ring || ring.length < 3) continue;
       const lon0 = Number(f.properties.stopLon), lat0 = Number(f.properties.stopLat);
-      const elev = kt3dElevAt(lon0, lat0);
+      const elevKey = lon0 + ',' + lat0;
+      if (!elevations.has(elevKey)) elevations.set(elevKey, kt3dElevAt(lon0, lat0));
+      const elev = elevations.get(elevKey);
       const base = elev + (Number(f.properties.b) || 0);
       const top = elev + (Number(f.properties.h) || 0);
       const col = kt3dHex(f.properties.color);
@@ -2668,7 +2884,7 @@ const kt3dKioskLayer = {
         bot.push(kt3dMerc(ring[k][0], ring[k][1], base));
         tp.push(kt3dMerc(ring[k][0], ring[k][1], top));
       }
-      const push = (m) => { verts.push(m.x, m.y, m.z, col[0], col[1], col[2]); };
+      const push = (m) => { verts.push(m.x - origin.x, m.y - origin.y, m.z - origin.z, col[0], col[1], col[2]); };
       for (let k = 1; k < n - 1; k++) {
         push(tp[0]); push(tp[k]); push(tp[k + 1]);
       }
@@ -2687,7 +2903,12 @@ const kt3dKioskLayer = {
     gl.vertexAttribPointer(this.aPos, 3, gl.FLOAT, false, 24, 0);
     gl.enableVertexAttribArray(this.aCol);
     gl.vertexAttribPointer(this.aCol, 3, gl.FLOAT, false, 24, 12);
-    gl.uniformMatrix4fv(this.uMat, false, matrix);
+    const localMatrix = new Float32Array(16);
+    for (let i = 0; i < 16; i++) localMatrix[i] = matrix[i];
+    for (let row = 0; row < 4; row++) {
+      localMatrix[12 + row] = matrix[12 + row] + matrix[row] * origin.x + matrix[4 + row] * origin.y + matrix[8 + row] * origin.z;
+    }
+    gl.uniformMatrix4fv(this.uMat, false, localMatrix);
     gl.uniform1f(this.uOp, 0.96 * blend);
     gl.disable(gl.DEPTH_TEST);
     gl.depthMask(false);
@@ -2712,7 +2933,12 @@ function ensureKioskTopLayer() {
 
 function refreshMhKiosks() {
   if (!map || !map.getSource(MH_KIOSK_SRC)) return;
+  const prev = kt3dPoleApplied;
   map.getSource(MH_KIOSK_SRC).setData(buildMhKioskGeoJson());
+  if (!kt3dPoleRefreshing && prev !== kt3dPoleApplied && map.getSource(VA_TOWER_SRC)) {
+    kt3dPoleRefreshing = true;
+    try { refreshVaTowers(); } finally { kt3dPoleRefreshing = false; }
+  }
 }
 function scheduleMhKiosks() {
   if (mhKioskTimer) clearTimeout(mhKioskTimer);
@@ -2762,6 +2988,11 @@ function ensureMhKioskLayer() {
     map.__ktMhKioskBound = true;
     map.on('moveend', scheduleMhKiosks);
     map.on('zoomend', scheduleMhKiosks);
+    map.on('sourcedata', function(ev) {
+      if (ev.sourceId !== 'kt3d-dem' || !ev.isSourceLoaded) return;
+      if (!map.getTerrain || !map.getTerrain()) return;
+      scheduleMhKiosks();
+    });
     map.on('pitch', syncMhView);
     map.on('moveend', syncMhView);
   }
@@ -5801,7 +6032,7 @@ var stopLineBadges = (function() {
       const ids = (BKK_STOP_ROUTES[m.key] || [])[i] || [];
       if (!ids.length) return;
       const mc = maplibregl.MercatorCoordinate.fromLngLat([x[2], x[1]]);
-      entr.push({ m: m, name: x[0], va: !!x[3], mx: mc.x, my: mc.y, ids: ids, el: null });
+      entr.push({ m: m, name: x[0], va: !!x[3], mx: mc.x, my: mc.y, poleKey: (+x[2]) + ',' + (+x[1]), ids: ids, el: null });
     });
   });
   // v0.1.28.2: azonos módú, azonos nevű és azonos koordinátájú ismétlődések egyetlen oszlopban.
@@ -5911,7 +6142,8 @@ var stopLineBadges = (function() {
       let show = !e.duplicate && !e.mergeOff && !!(state[e.va ? e.m.vaState : e.m.mhState] && map.getLayer(e.va ? 'bkk-va-tower' : 'bkk-mh-kiosk'));
       let x = 0, y = 0;
       if (show) {
-        const dx = (e.mx - c.x) * world, dy = (e.my - c.y) * world;
+        const poleOffset = kt3dPoleOffsets.get(e.poleKey);
+        const dx = ((poleOffset ? poleOffset.mx : e.mx) - c.x) * world, dy = ((poleOffset ? poleOffset.my : e.my) - c.y) * world;
         // At high zoom the visible ground area is limited; exclude faraway stops early.
         if (Math.abs(dx) > w * 12 + 2000 || Math.abs(dy) > h * 12 + 2000) show = false;
         else {
@@ -8792,8 +9024,8 @@ const ktSearchX = (function() {
     }).join('');
     return '<div class="fdsum">' + L.length + ' menet · ' + fmtClock(L[0].dep || L[0].arr) + ' – ' + fmtClock(L[L.length - 1].arr || L[L.length - 1].dep) + '</div>' + h;
   }
-  function fdwFill(el) { const b = el.querySelector('.fdwb'); b.innerHTML = fdwBody(FDW.I, FDW.L); const c = b.querySelector('.fdr.cur'); if (c && !el._sc) { el._sc = 1; c.scrollIntoView({ block: 'center' }); } }
-  function fdwClose() { const el = document.getElementById('ktFdw'); if (el) el.remove(); FDW.I = null; FDW.L = null; clearInterval(FDW.tm); }
+  function fdwFill(el) { const b = el.querySelector('.fdwb'); b.innerHTML = fdwBody(FDW.I, FDW.L); const c = b.querySelector('.fdr.cur'); if (c && !el._sc && !el.classList.contains('collapsed')) { el._sc = 1; c.scrollIntoView({ block: 'center' }); } if (el.classList.contains('collapsed')) fdwDockPlace(); }
+  function fdwClose() { const el = document.getElementById('ktFdw'); if (el) el.remove(); const dock = document.getElementById('ktFdwDock'); if (dock) dock.remove(); FDW.I = null; FDW.L = null; clearInterval(FDW.tm); }
   function fdwPlace(el) {
     let s = null; try { s = JSON.parse(lsGet('fdwpos') || 'null'); } catch (_) {}
     const W = window.innerWidth, H = window.innerHeight;
@@ -8803,7 +9035,7 @@ const ktSearchX = (function() {
   }
   function fdwDrag(el) {
     const h = el.querySelector('.fdwh'); let s = null;
-    h.addEventListener('pointerdown', e => { if (e.button > 0 || e.target.closest('.fdwx')) return; s = { x0: e.clientX, y0: e.clientY, x: el.offsetLeft, y: el.offsetTop, mv: false }; try { h.setPointerCapture(e.pointerId); } catch (_) {} });
+    h.addEventListener('pointerdown', e => { if (e.button > 0 || e.target.closest('.fdwx,.fdwmin')) return; s = { x0: e.clientX, y0: e.clientY, x: el.offsetLeft, y: el.offsetTop, mv: false }; try { h.setPointerCapture(e.pointerId); } catch (_) {} });
     h.addEventListener('pointermove', e => { if (!s) return; const dx = e.clientX - s.x0, dy = e.clientY - s.y0; if (!s.mv && Math.hypot(dx, dy) < 6) return; s.mv = true; el.style.left = Math.max(0, Math.min(s.x + dx, window.innerWidth - 60)) + 'px'; el.style.top = Math.max(0, Math.min(s.y + dy, window.innerHeight - 40)) + 'px'; });
     const end = () => { if (!s) return; const mv = s.mv; s = null; if (mv) lsSet('fdwpos', JSON.stringify({ x: el.offsetLeft, y: el.offsetTop })); };
     h.addEventListener('pointerup', end); h.addEventListener('pointercancel', end);
@@ -8814,21 +9046,74 @@ const ktSearchX = (function() {
     await tiFill129(L);
     if (FDW.I === I && el.isConnected) { L.sort((a, b) => ((a.dep || a.arr || 0) - (b.dep || b.arr || 0))); fdwFill(el); }
   }
+  function fdwDockPlace() {
+    const dock = document.getElementById('ktFdwDock'); if (!dock) return;
+    const hud = document.getElementById('hudBottomLeft');
+    const right = document.getElementById('hudRight');
+    let bottom = 48;
+    if (hud) {
+      const r = hud.getBoundingClientRect();
+      if (r.height > 0) bottom = Math.max(bottom, window.innerHeight - r.top + 6);
+    }
+    let rightGap = 72;
+    if (right) {
+      const r = right.getBoundingClientRect();
+      if (r.width > 0) rightGap = Math.max(rightGap, window.innerWidth - r.left + 8);
+    }
+    dock.style.bottom = bottom + 'px';
+    dock.style.right = rightGap + 'px';
+  }
+  function fdwRenderState(el) {
+    const collapsed = lsGet('kt3d_fdw_collapsed') === '1';
+    el.classList.toggle('collapsed', collapsed);
+    el.querySelector('.fdwtile').textContent = FDW.I ? 'forda ' + (FDW.I.fl || '?') + ' · ' + (FDW.I.ln || '?') : '';
+    el.setAttribute('role', collapsed ? 'group' : 'dialog');
+    if (collapsed) {
+      let dock = document.getElementById('ktFdwDock');
+      if (!dock) {
+        dock = document.createElement('div'); dock.id = 'ktFdwDock';
+        document.body.appendChild(dock);
+      }
+      if (el.parentNode !== dock) dock.appendChild(el);
+      fdwDockPlace();
+    } else {
+      if (el.parentNode !== document.body) document.body.appendChild(el);
+      fdwPlace(el);
+    }
+  }
+  function fdwSetCollapsed(el, collapsed) {
+    lsSet('kt3d_fdw_collapsed', collapsed ? '1' : '0');
+    fdwRenderState(el);
+    if (!collapsed) {
+      const b = el.querySelector('.fdwb'), c = b.querySelector('.fdr.cur');
+      if (c) {
+        const br = b.getBoundingClientRect(), cr = c.getBoundingClientRect();
+        b.scrollTop += (cr.top - br.top) - (b.clientHeight - cr.height) / 2;
+      }
+      el._sc = 1;
+    }
+  }
+  window.addEventListener('resize', fdwDockPlace);
+
   async function fdwOpen(I, LL) {
     if (!I) return;
     let el = document.getElementById('ktFdw');
     if (!el) {
       el = document.createElement('div');
       el.id = 'ktFdw'; el.className = 'fdw'; el.setAttribute('role', 'dialog');
-      el.innerHTML = '<div class="fdwh"><span class="fdwt"></span><button type="button" class="fdwx" aria-label="Forda-ablak bezárása">✕</button></div><div class="fdwb"></div>';
+      el.innerHTML = '<div class="fdwh"><span class="fdwt"></span><button type="button" class="fdwmin" aria-label="Forda-ablak összecsukása" title="Összecsukás" aria-expanded="true">▾</button><button type="button" class="fdwx" aria-label="Forda-ablak bezárása">✕</button></div><div class="fdwb"></div><button type="button" class="fdwtile" aria-label="Forda-ablak kinyitása" aria-expanded="false"></button>';
       document.body.appendChild(el);
       fdwDrag(el);
       el.querySelector('.fdwx').addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); fdwClose(); });
+      el.querySelector('.fdwmin').addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); fdwSetCollapsed(el, true); });
+      el.querySelector('.fdwtile').addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); fdwSetCollapsed(el, false); });
     }
     FDW.I = I; FDW.L = LL || null;
     el.querySelector('.fdwt').innerHTML = fdwTitle(I);
     el.setAttribute('aria-label', el.querySelector('.fdwt').textContent);
-    fdwFill(el); fdwPlace(el);
+    fdwRenderState(el);
+    fdwFill(el);
+    if (!el.classList.contains('collapsed')) fdwPlace(el);
     if (!LL) {
       try { const L2 = await dayPlan129(I.blk, I.sd, [I.rid]); if (FDW.I !== I) return; FDW.L = L2 || []; fdwFill(el); fdwDet(el, I); }
       catch (_) { if (FDW.I === I) { FDW.L = []; fdwFill(el); } }
