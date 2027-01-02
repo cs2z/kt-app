@@ -1900,6 +1900,7 @@ function applyMapProfile() {
       }
     } catch (_) {}
   });
+  if (map.getLayer('selected-vehicle-route-line')) ktStreetLabelsAboveRoutes(false);
   enhance3DBuildings(!active.factory);
   state.activeProfile = {
     mode: mode,
@@ -2653,6 +2654,33 @@ function mhLayerClickable(id) {
   return true;
 }
 
+// v0.1.27: az útvonal szélessége csak a nagyítástól függ, és a legszélesebb útosztályhoz igazodik.
+function ktRouteWidth() {
+  const w = map.getLayer('road-motorway') ? map.getPaintProperty('road-motorway', 'line-width') : null;
+  return w != null ? JSON.parse(JSON.stringify(w)) : ['interpolate', ['exponential', 1.4], ['zoom'], 5, 0.8, 8, 1.6, 11, 3.2, 13, 5.5, 15, 9, 17, 16];
+}
+function ktStreetLabelsAboveRoutes(force) {
+  const ids = (map.getStyle().layers || []).filter(l => l.type === 'symbol' && l['source-layer'] === 'transportation_name').map(l => l.id);
+  const order = (map.getStyle().layers || []).map(l => l.id);
+  const routes = ['selected-vehicle-route-glow', 'selected-vehicle-route-line', 'volan-trip-casing', 'volan-trip-main'];
+  const top = Math.max(...routes.map(id => order.indexOf(id)));
+  ids.forEach(id => {
+    const now = (map.getStyle().layers || []).map(l => l.id);
+    const currentTop = Math.max(...routes.map(r => now.indexOf(r)));
+    if (force || now.indexOf(id) < currentTop) {
+      let before;
+      for (let i = currentTop + 1; i < now.length; i++) {
+        if (!ids.includes(now[i])) { before = now[i]; break; }
+      }
+      if (before !== id) map.moveLayer(id, before);
+    }
+    map.setPaintProperty(id, 'text-color', '#ffffff');
+    map.setPaintProperty(id, 'text-halo-color', '#060a0f');
+    map.setPaintProperty(id, 'text-halo-width', id === 'road-shield' ? 2.6 : 2.2);
+    map.setPaintProperty(id, 'text-halo-blur', 0.3);
+  });
+}
+
 function ensureAllLayers() {
   const eff = loadMapStyle();
   const isNight = (state.theme === 'night');
@@ -2903,8 +2931,8 @@ function ensureAllLayers() {
       layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: {
         'line-color': ['get', 'color'],
-        'line-width': ['interpolate', ['linear'], ['zoom'], 9, 2.5, 14, 4, 17, 5],
-        'line-opacity': 0.95
+        'line-width': ktRouteWidth(),
+        'line-opacity': 1
       }
     });
   }
@@ -3041,6 +3069,7 @@ function ensureAllLayers() {
     }
   });
 
+  ktStreetLabelsAboveRoutes(false);
   layersReady = true;
 }
 
@@ -6569,9 +6598,10 @@ const ktVolanTrip = (function() {
         type: 'line',
         source: 'volan-trip-line',
         layout: { 'line-join': 'round', 'line-cap': 'round' },
-        paint: { 'line-color': '#ffd400', 'line-width': 5, 'line-opacity': 0.95 }
+        paint: { 'line-color': '#ffd400', 'line-width': ktRouteWidth(), 'line-opacity': 1 }
       });
     }
+    if (map.getSource('volan-trip-line')) ktStreetLabelsAboveRoutes(false);
     if (!map.getSource('volan-trip-stops')) {
       map.addSource('volan-trip-stops', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
       map.addLayer({
