@@ -1153,6 +1153,59 @@
   .kt-hub-depbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .kt-hub-deptitle { font-weight: 800; }
 </style>
+
+<style id="kt3d-v128">
+.k3ibxw{pointer-events:none}
+.k3ibx{position:absolute;left:0;top:0;pointer-events:none;font:900 12px/1.25 ui-monospace,Menlo,Consolas,monospace;white-space:nowrap}
+.k3ibx .blk{position:absolute;left:24px;top:-24px;transform:translate(0,-100%);pointer-events:auto;cursor:pointer;padding:2px 5px;border:1px solid #5ce1ff;border-radius:1px;background:#000;color:#fff;box-shadow:0 0 4px rgba(92,225,255,.35)}
+.k3ibx .blk .ln{color:#5ce1ff}.k3ibx .blk .pp{color:#fff;letter-spacing:.03em}.k3ibx .blk .fo{color:#fff}
+.k3ibx .blk .hs{color:#ffe14d}.k3ibx .blk .hsn.full{display:inline-block;max-width:13ch;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
+.k3ibx .blk .hd{color:#5ce1ff}
+.k3ibx .dn{display:inline;margin-right:4px;font-size:13px;text-shadow:-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000,1px 1px 0 #000}
+.k3ibx .dn.dG{color:#3eff8f}.k3ibx .dn.dL{color:#4da6ff}.k3ibx .dn.dE{color:#ff4552}
+.k3ibx.mini .blk{display:flex;align-items:baseline;gap:6px}
+.k3ibx.mini .blk .l1,.k3ibx.mini .blk .l2{display:inline;margin:0}
+.k3ibx.mini.mdG .blk{box-shadow:inset 0 -2px 0 #39ff14,0 0 4px rgba(92,225,255,.35)}
+.k3ibx.mini.mdB .blk{box-shadow:inset 0 -2px 0 #4da3ff,0 0 4px rgba(92,225,255,.35)}
+.k3ibx.mini.mdR .blk{box-shadow:inset 0 -2px 0 #ff4552,0 0 4px rgba(92,225,255,.35)}
+.k3ibx.asp .blk{border-color:#9aa4b2;color:#e3e7ec}.k3ibx.asp .blk .ln{color:#c3cad4}
+.k3ibx.stale{opacity:.6}.k3ibx.stale .blk{border-style:dashed}
+.k3ibx.mine .blk{background:#000;border:2px solid #39ff14;box-shadow:0 0 14px #39ff14,0 0 4px #39ff14}
+.k3ibx.mine .blk .ln,.k3ibx.mine .blk .pp,.k3ibx.mine .blk .fo,.k3ibx.mine .blk .hs{color:#39ff14}
+.k3ibx.meet .blk{background:#000;border:2px solid #ff9f1a;box-shadow:0 0 12px #ff9f1a}
+.k3ibx.meet .blk .ln,.k3ibx.meet .blk .pp{color:#ffb547}
+.k3ibx.kov9 .blk{outline:2px dashed #c084fc;outline-offset:2px}
+.k3ibx .lkpd{position:absolute;left:-7px;top:-7px;width:14px;height:14px;border-radius:50%;background:#7d8794;border:2px dashed #c9d1da;box-sizing:border-box;box-shadow:0 0 6px rgba(201,209,218,.5);pointer-events:auto;cursor:pointer}
+.k3ibx.dotonly .lkpd{width:16px;height:16px;left:-8px;top:-8px;background:radial-gradient(circle,#7d8794 0 52%,#02060c 54%);border:2.5px dashed #eef2f6}
+.k3ibx .lkpb{position:absolute;left:12px;top:-30px;min-width:150px;padding:3px 6px 4px;background:rgba(12,15,20,.95);border:1px dashed rgba(201,209,218,.75);border-radius:2px;color:#c9d1da;font-size:11px;pointer-events:auto;cursor:pointer}
+.k3ibx .lkph{display:flex;gap:6px}.k3ibx .lkph b{color:#e6ebf0}.k3ibx .lkln{color:#9aa4b2}.k3ibx .lkpt{color:#aeb7c2}.k3ibx .lkpw{color:#ffcf6b;margin-top:2px}
+.k3ibx.mine .lkph b{color:#39ff14}
+#btnIbx{display:flex;min-width:52px;height:36px;justify-content:center;border:1px solid rgba(92,225,255,.7);background:rgba(2,8,18,.85);color:#dff6ff;border-radius:8px;cursor:pointer;flex-direction:column;align-items:center;line-height:1;gap:1px}
+#btnIbx small{font-size:8px;opacity:.85}#btnIbx b{font-size:11px}
+#btnIbx[data-st=off]{opacity:.7;border-style:dashed}
+#btnIbx[data-st=all]{color:#5ce1ff}
+#btnIbx[data-st=jel]{color:#ffe14d}
+#btnIbx[data-st=offl]{color:#c9d1da;border-style:dashed}
+#baProd{display:flex;flex-direction:column;gap:6px;padding:4px 8px 2px;max-height:46vh;overflow:auto}
+#baProd[hidden]{display:none}
+.ba-trip{font:700 11.5px/1.4 ui-monospace,Menlo,Consolas,monospace}
+.ba-trip .qtk{color:#5ce1ff;font-weight:900;margin-top:3px}.ba-trip .qvh{opacity:.7;font-size:10px}
+.ba-trip .ba-st{opacity:.9}
+.ba-acts{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.ba-act{font:800 12px/1.2 inherit;padding:6px 4px;border:1px solid rgba(92,225,255,.6);background:rgba(0,0,0,.45);color:#dff6ff;border-radius:3px;cursor:pointer}
+.ba-act.on{background:#5ce1ff;color:#03111a}
+.ba-act.own{border-color:#39ff14}.ba-act.own.on{background:#39ff14;color:#021}
+.ba-act.meet{border-color:#ff9f1a}
+.ba-dst{font:700 11.5px/1.4 ui-monospace,Menlo,Consolas,monospace}
+.ba-dst summary{cursor:pointer;list-style:none}
+.ba-dst .qdlst{display:flex;flex-direction:column;gap:2px;margin:3px 0}
+.ba-dst .qdg{opacity:.7;font-size:10px}
+.ba-dst .qdo{display:flex;justify-content:space-between;gap:8px;background:rgba(0,0,0,.4);color:inherit;border:1px solid rgba(255,255,255,.2);padding:3px 5px;cursor:pointer}
+.ba-dst .qdo.on{border-color:#5ce1ff}.ba-dst .qdo.near{color:#ffe14d}
+.ba-dst .qdnav a{color:#7dd3fc}
+.ba-msg{font-size:11px;color:#ffe14d}
+</style>
+
 </head>
 <body class="theme-night">
 <div id="map"></div>
@@ -3361,6 +3414,8 @@ function normalizeVehiclesToFeatures(rawList, refs) {
           plateLivery === 'kt_bkk' ? '#3d8bff' : plateLivery === 'kt_plate_y' ? '#ffb800' : lineSpec.fill,
         hasPlateLivery: (sourceColor || plateLivery) ? 1 : 0,
         bearing: bearing,
+        staleFlag: v.stale ? 1 : 0,
+        forda: (function(){ const m = /^[^_]+_(\w+?)_(\d+)_(\d+)$/.exec((tr && tr.blockId) || ''); return m ? m[2] : ''; })(),
         inactiveState: (v.stale || (Number(v.lastUpdateTime) > 0 && Date.now() / 1000 - (Number(v.lastUpdateTime) > 1e12 ? Number(v.lastUpdateTime) / 1000 : Number(v.lastUpdateTime)) > 900)) ? 'OFF' : (!v.tripId ? 'ASP' : ''),
         areaState: '',
         route: routeShort,
@@ -7790,6 +7845,538 @@ const ktSearchX = (function() {
   });
   mo.observe(results, { childList: true });
   return { render: renderExtras };
+})();
+
+
+/* ===== KT 3D v0.1.28: OFF buszok utolsó ismert helye · busz infobox módok · teljes busz ablak · Saját busz ===== */
+(function kt3dV128() {
+  const OFF_S = 900;
+  const LKP_KEEP = 7 * 86400;
+  const LKP_MAX = 2500;
+  const esc128 = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const nowS128 = () => Date.now() / 1000;
+  function tsSec(t) { t = Number(t) || 0; return t > 1e12 ? t / 1000 : t; }
+
+  // ---- last known places (local, 7 days, max 2500 plates; own storage key, not the Saját busz key) ----
+  let LKP = {};
+  try { LKP = JSON.parse(lsGet('kt3d_lkp') || '{}') || {}; } catch (_) { LKP = {}; }
+  let lkpDirty = false;
+  function lkpSave() {
+    if (!lkpDirty) return;
+    lkpDirty = false;
+    const lim = nowS128() - LKP_KEEP;
+    let keys = Object.keys(LKP).filter(k => LKP[k] && LKP[k].t >= lim);
+    if (keys.length > LKP_MAX) { keys.sort((a, b) => LKP[b].t - LKP[a].t); keys = keys.slice(0, LKP_MAX); }
+    const o = {}; keys.forEach(k => { o[k] = LKP[k]; }); LKP = o;
+    try { lsSet('kt3d_lkp', JSON.stringify(o)); } catch (_) {}
+  }
+  setInterval(lkpSave, 20000);
+  window.addEventListener('pagehide', lkpSave);
+
+  const offPlates = new Set(); // plates seen with a signal older than 15 min
+  const _normalize = normalizeVehiclesToFeatures;
+  normalizeVehiclesToFeatures = function(rawList, refs) {
+    const trips = (refs && refs.trips) || {};
+    const fresh = [], old = [];
+    (rawList || []).forEach(v => {
+      if (!v) return;
+      const t = tsSec(v.lastUpdateTime);
+      if (t > 0 && nowS128() - t > OFF_S) old.push(v); else fresh.push(v);
+    });
+    const feats = _normalize(fresh, refs);
+    const freshPlates = new Set(feats.map(f => f.properties.plateNorm).filter(Boolean));
+    feats.forEach(f => {
+      const p = f.properties;
+      if (!p.plateNorm) return;
+      const raw = fresh.find(v => normPlate(v.licensePlate || '') === p.plateNorm);
+      const t = raw ? (tsSec(raw.lastUpdateTime) || nowS128()) : nowS128();
+      const prev = LKP[p.plateNorm];
+      if (!prev || prev.t <= t + 1) {
+        LKP[p.plateNorm] = { lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0], t: t, ln: p.route || '', trip: p.tripId || '', hs: p.headsign || '', f: p.forda || '', stale: raw && raw.stale ? 1 : 0 };
+        lkpDirty = true;
+      }
+      offPlates.delete(p.plateNorm);
+    });
+    old.forEach(v => {
+      const pn = normPlate(v.licensePlate || '');
+      if (!pn || freshPlates.has(pn) || !v.location) return;
+      const t = tsSec(v.lastUpdateTime);
+      const tr = v.tripId ? trips[v.tripId] : null;
+      const prev = LKP[pn];
+      if (!prev || prev.t <= t) {
+        const fg = fordaOf(tr && tr.blockId);
+        LKP[pn] = { lat: +v.location.lat, lon: +v.location.lon, t: t, ln: (function(){ const rr = refs && refs.routes && refs.routes[v.routeId || (tr && tr.routeId)]; return (rr && (rr.shortName || rr.iconDisplayText)) || (prev && prev.ln) || ''; })(), trip: v.tripId || '', hs: (tr && tr.tripHeadsign) || '', f: fg, stale: 0 };
+        lkpDirty = true;
+      }
+      offPlates.add(pn);
+    });
+    return feats;
+  };
+  function fordaOf(blockId) { const m = /^[^_]+_(\w+?)_(\d+)_(\d+)$/.exec(blockId || ''); return m ? m[2] : ''; }
+
+  // keep blockId-derived forda on live features
+  const _norm2 = normalizeVehiclesToFeatures;
+
+  // ---- shared KT storage (read only, same keys as production) ----
+  function jget(k, d) { try { const v = JSON.parse(lsGet(k) || 'null'); return v == null ? d : v; } catch (_) { return d; } }
+  function meetPlate() { return String(lsGet('meet') || '').toUpperCase(); }
+  function kovList() { const a = jget('kovet', []); return Array.isArray(a) ? a.map(x => normPlate(String(x || ''))).filter(Boolean) : []; }
+  function taskList() { const a = jget('tasks', []); return Array.isArray(a) ? a : []; }
+  function taskMsel() {
+    let a = jget('tkmsel', null);
+    if (!Array.isArray(a)) { a = []; const s = lsGet('tasksel') || ''; if (s) a.push(s); }
+    const ids = new Set(taskList().map(t => t && t.id));
+    return a.filter((x, i) => typeof x === 'string' && ids.has(x) && a.indexOf(x) === i);
+  }
+  function tilePlates() {
+    const s = jget('kjtiles', null); const out = [];
+    if (s && s.t && typeof s.t === 'object') Object.keys(s.t).forEach(p => { if (!/^T:/.test(p)) out.push(normPlate(p)); });
+    return out;
+  }
+  function jelSet() {
+    const S = new Set(tilePlates());
+    if (state.myPlate) S.add(state.myPlate);
+    taskList().forEach(t => { if (t && t.ref && t.ref.k === 'plate' && t.ref.plate) S.add(normPlate(t.ref.plate)); });
+    if (rtShownPlate) S.add(rtShownPlate);
+    return S;
+  }
+  function selPlates() {
+    const m = taskMsel();
+    const tp = taskList().filter(t => m.includes(t.id) && t.ref && t.ref.k === 'plate' && t.ref.plate).map(t => normPlate(t.ref.plate));
+    const sel = selectedBusFeature && selectedBusFeature.properties ? selectedBusFeature.properties.plateNorm : '';
+    return [state.myPlate, rtShownPlate, meetPlate(), sel].concat(tp).filter(Boolean);
+  }
+  function selLines() {
+    const S = new Set(); const ps = selPlates();
+    allLiveFeatures.forEach(f => { if (ps.includes(f.properties.plateNorm) && f.properties.route) S.add(String(f.properties.route)); });
+    const m = taskMsel();
+    taskList().forEach(t => { if (m.includes(t.id) && t.ref && t.ref.r && t.ref.r.shortName) S.add(String(t.ref.r.shortName)); });
+    const sid = lsGet('tasksel') || '';
+    taskList().forEach(t => { if (t && t.id === sid && t.ref && t.ref.k === 'line' && t.ref.r && t.ref.r.shortName) S.add(String(t.ref.r.shortName)); });
+    return S;
+  }
+  function mselLineMatch(ln, f) {
+    if (!ln) return false;
+    const m = taskMsel();
+    return taskList().some(t => {
+      if (!m.includes(t.id)) return false;
+      const r = t.ref || {};
+      if (r.k === 'line') return !!(r.r && String(r.r.shortName) === ln);
+      if (r.k === 'forda' && r.q) { const mm = /^\s*([^\s\/]+)\s*\/\s*(\d+)/.exec(String(r.q)); return !!mm && mm[1] === ln && (!f || mm[2] === f); }
+      return false;
+    });
+  }
+
+  // ---- infobox mode ----
+  function ibxMode() { const v = lsGet('ibx'); return (v === 'all' || v === 'off' || v === 'jel' || v === 'offl') ? v : 'auto'; }
+  const IBX_T = { auto: 'AUTO', all: 'MIND', off: 'KI', jel: 'JELÖLT', offl: 'OFF' };
+  const IBX_N = { off: 'all', all: 'auto', auto: 'jel', jel: 'offl', offl: 'off' };
+  const IBX_H = {
+    off: 'Infobox: KI – csak a kijelölt vonal címkéi, a többi busz pötty',
+    all: 'Infobox: MIND – minden busznál',
+    auto: 'Infobox: AUTO – kicsinyítve pötty, nagyítva infobox',
+    jel: 'Infobox: JELÖLT – csak a megjelölt (csempés) buszok infoboxa, a többi busz pötty',
+    offl: 'Infobox: OFF – csak az offline / jel nélküli / kijelentkezett buszok (szürke, szaggatott), a többi busz pötty'
+  };
+  function ibxBtnUpd() {
+    const b = document.getElementById('btnIbx'); if (!b) return;
+    const md = ibxMode();
+    b.dataset.st = md;
+    b.querySelector('b').textContent = IBX_T[md];
+    b.setAttribute('aria-pressed', md === 'auto' ? 'false' : 'true');
+    b.setAttribute('aria-label', 'Infobox kapcsoló: KI / MIND / AUTO / JELÖLT / OFF – most ' + IBX_T[md]);
+    b.title = IBX_H[md] + ' (bökés: ' + IBX_T[IBX_N[md]] + ')';
+  }
+  const fb = document.getElementById('fleetBar');
+  if (fb) {
+    const b = document.createElement('button');
+    b.id = 'btnIbx'; b.type = 'button'; b.className = 'pill-btn kibx3';
+    b.innerHTML = '<small>INFOBOX</small><b>AUTO</b>';
+    const mj = document.getElementById('btnMineJump');
+    const hd=document.getElementById('hudHeader'); if(hd) hd.appendChild(b); else fb.insertBefore(b, mj || null);
+    b.addEventListener('click', () => { lsSet('ibx', IBX_N[ibxMode()]); ibxBtnUpd(); refreshBusOverlays(); });
+  }
+  ibxBtnUpd();
+
+  // ---- overlay markers ----
+  const markers = new Map(); // key -> {mk, html, lng, lat}
+  const expanded = new Set();
+  let rtShownPlate = '';
+  let rtHiddenByUser = false;
+
+  function isLiveFresh(pn) {
+    return allLiveFeatures.some(f => f.properties.plateNorm === pn && !f.properties.offGhost);
+  }
+  function offCandidates() {
+    const out = [];
+    const live = new Set(allLiveFeatures.map(f => f.properties.plateNorm));
+    const lim = nowS128() - LKP_KEEP;
+    Object.keys(LKP).forEach(pn => {
+      const o = LKP[pn];
+      if (!o || o.t < lim || live.has(pn)) return;
+      if (nowS128() - o.t <= OFF_S) return; // not yet OFF (may be outside the query area)
+      out.push({ pn: pn, o: o });
+    });
+    return out;
+  }
+  function prefixVisible(pn, isMine) {
+    if (isMine || state.fleetOnline) return true;
+    const activePx = LINE_PLATE_PREFIXES.filter(px => state.fleetOff.indexOf(px) < 0);
+    return activePx.some(px => pn.indexOf(px) === 0);
+  }
+
+  function delaySec(p) {
+    if (p.delayMin !== null && p.delayMin !== undefined && Number.isFinite(+p.delayMin)) return Math.round(+p.delayMin * 60);
+    const c = p.tripId ? delayCache.get(p.tripId) : null;
+    return c ? Math.round(c.min * 60) : null;
+  }
+  function tdCls128(d) { return Math.abs(d) <= 90 ? 'tG' : (d > 0 ? 'tB' : 'tR'); }
+  function tdTxt128(d) { const a = Math.abs(d), n = a < 30 ? 0 : (a <= 90 ? 1 : Math.max(2, Math.round(a / 60))); return (d < 0 && n > 0 ? '−' : '+') + n + ' p'; }
+  function fmtT128(t) { const d = new Date(t * 1000); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+  function ageTxt(t) { const s = Math.max(0, Math.round(nowS128() - t)); if (s >= 86400) { const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600); return d + ' nap' + (h ? ' ' + h + ' ó' : ''); } const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return (h ? h + ' ó ' : '') + m + ' p'; }
+  function whenTxt(t) {
+    const day = x => new Date(x * 1000).toLocaleDateString('sv-SE');
+    const d = day(t), n = nowS128();
+    if (d === day(n)) return 'ma ' + fmtT128(t);
+    if (d === day(n - 86400)) return 'tegnap (' + d.slice(5, 7) + '. ' + d.slice(8, 10) + '.) ' + fmtT128(t);
+    return d.slice(0, 4) + '. ' + d.slice(5, 7) + '. ' + d.slice(8, 10) + '. ' + fmtT128(t);
+  }
+
+  function labelHtml(it) {
+    const p = it.p;
+    const cls = ['k3ibx'];
+    if (it.ghost) cls.push('ghost');
+    else if (it.asp) cls.push('asp');
+    if (it.stale && !it.ghost) cls.push('stale');
+    if (it.mine) cls.push('mine');
+    if (it.meet) cls.push('meet');
+    if (it.kov) cls.push('kov9');
+    if (it.dot) cls.push('dotonly');
+    const plate = esc128(p.plate || p.plateNorm || '');
+    if (it.ghost) {
+      if (it.dot) return '<div class="' + cls.join(' ') + '" data-plate="' + esc128(p.plateNorm) + '" data-ghost="1"><i class="lkpd"></i></div>';
+      return '<div class="' + cls.join(' ') + '" data-plate="' + esc128(p.plateNorm) + '" data-ghost="1"><i class="lkpd"></i><div class="lkpb"><div class="lkph">' +
+        (p.route ? '<span class="lkln">' + esc128(p.route) + '</span> ' : '') + '<b>' + (it.mine ? '★ ' : '') + plate + '</b></div>' +
+        '<div class="lkpt">utoljára látva: ' + esc128(whenTxt(it.t)) + ' · ' + esc128(ageTxt(it.t)) + ' ezelőtt</div>' +
+        '<div class="lkpw">utolsó ismert hely · nincs friss jel – a hely elavult (KI)</div></div></div>';
+    }
+    const line = it.asp ? 'ASP' : (p.route || '?');
+    const mini = it.mini;
+    if (mini) cls.push('mini');
+    const dl = it.dl;
+    const dc = dl != null ? '<span class="dn ' + ({ tG: 'dG', tB: 'dL', tR: 'dE' })[tdCls128(dl)] + '">' + tdTxt128(dl) + '</span>' : '';
+    if (dl != null) cls.push(({ tG: 'mdG', tB: 'mdB', tR: 'mdR' })[tdCls128(dl)]);
+    const hd = (!mini && p.bearing != null) ? ' <span class="hd" style="display:inline-block;transform:rotate(' + Math.round(p.bearing) + 'deg)">▲</span>' : '';
+    const hs = (!mini && p.headsign) ? '<div class="hs">▶ <span class="hsn full">' + esc128(p.headsign) + '</span></div>' : '';
+    const body = '<div class="l1"><b class="ln">' + esc128(line) + '</b>' + (!mini && p.forda ? ' <b class="fo">F' + esc128(p.forda) + '</b>' : '') + hd + '</div>' +
+      '<div class="l2"><b class="pp">' + (it.mine ? '★ ' : '') + plate + '</b></div>' + hs +
+      (!mini && dc ? '<div class="l3">' + dc + '</div>' : '');
+    return '<div class="' + cls.join(' ') + '" data-plate="' + esc128(p.plateNorm) + '" data-key="' + esc128(p.key) + '"><div class="blk">' + body + '</div></div>';
+  }
+
+  function refreshBusOverlays() {
+    if (!map || !layersReady) return;
+    try { if (map.getLayer('live-vehicles-label')) map.setLayoutProperty('live-vehicles-label', 'visibility', 'none'); } catch (_) {}
+    const md = ibxMode();
+    const meet = meetPlate();
+    const kov = new Set(kovList());
+    const jel = jelSet();
+    const selP = new Set(selPlates());
+    const selL = selLines();
+    const want = new Map();
+    const live = state.showLive ? visibleLiveFeatures.filter(f => f && f.properties && !f.properties.planned) : [];
+    const items = live.map(f => {
+      const p = f.properties;
+      const asp = !p.tripId;
+      const stale = !!p.staleFlag;
+      return { f: f, p: p, asp: asp, stale: stale, off: (asp || stale) && !p.isMine && p.plateNorm !== meet,
+        mine: !!p.isMine, meet: !!meet && p.plateNorm === meet, sel: state.selectedVehKey === p.key, ghost: false };
+    });
+    const isJel = it => it.mine || it.meet || (it.p.plateNorm && jel.has(it.p.plateNorm)) || mselLineMatch(String(it.p.route || ''), it.p.forda || '');
+    const keep = it => md === 'offl' ? (it.off || it.sel || it.mine || it.meet)
+      : md === 'jel' ? isJel(it)
+      : (it.sel || it.mine || it.meet || (md === 'off' && ((it.p.plateNorm && selP.has(it.p.plateNorm)) || (it.p.route && selL.has(String(it.p.route))))));
+    let bb = null; try { bb = map.getBounds(); } catch (_) {}
+    const inView = it => !bb || bb.contains(it.f.geometry.coordinates);
+    const nIn = items.filter(it => !keep(it) && inView(it)).length;
+    let on;
+    if (md === 'all') on = true; else if (md === 'off' || md === 'jel' || md === 'offl') on = false;
+    else { const z = map.getZoom(); on = (z >= 15 && nIn <= 40) || (z >= 13 && nIn <= 8); }
+    const dots = items.length > 0 && !on;
+    items.forEach(it => {
+      const show = !dots || keep(it);
+      if (!show) return; // arrow stays as the dot
+      const alwaysFull = it.mine || it.meet || (it.p.plateNorm && jel.has(it.p.plateNorm));
+      it.mini = !alwaysFull && !expanded.has(it.p.plateNorm);
+      it.dl = it.asp ? null : delaySec(it.p);
+      it.kov = kov.has(it.p.plateNorm) && !it.mine;
+      want.set('L:' + it.p.key, { it: it, c: it.f.geometry.coordinates });
+    });
+
+    // OFF last known places
+    if (state.showLive) {
+      const jelMode = md === 'jel' || md === 'offl' || md === 'all' || md === 'off';
+      if (jelMode) {
+        const dotStyle = md === 'off';
+        let pad = null; try { pad = map.getBounds().pad ? map.getBounds() : null; } catch (_) {}
+        offCandidates().forEach(g => {
+          const pn = g.pn;
+          const mine = !!state.myPlate && pn === state.myPlate;
+          if (!prefixVisible(pn, mine)) return;
+          const marked = jel.has(pn) || mine || pn === meet;
+          const inB = !pad || pad.contains([g.o.lon, g.o.lat]);
+          if (!(marked || (md !== 'jel' && inB))) return;
+          const manual = manualOpen[pn] && Date.now() - manualOpen[pn] < 600000;
+          const it = { p: { plateNorm: pn, plate: pn, route: g.o.ln || '', key: 'OFF:' + pn }, ghost: true, mine: mine, meet: pn === meet,
+            t: g.o.t, dot: dotStyle && !manual, sel: false };
+          want.set('G:' + pn, { it: it, c: [g.o.lon, g.o.lat] });
+        });
+      }
+    }
+    markers.forEach((m, k) => { if (!want.has(k)) { m.mk.remove(); markers.delete(k); } });
+    want.forEach((w, k) => {
+      const html = labelHtml(w.it);
+      let m = markers.get(k);
+      if (!m) {
+        const el = document.createElement('div');
+        el.className = 'k3ibxw';
+        el.innerHTML = html;
+        const mk = new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat(w.c).addTo(map);
+        m = { mk: mk, el: el, html: html };
+        markers.set(k, m);
+      } else {
+        if (m.html !== html) { m.el.innerHTML = html; m.html = html; }
+        m.mk.setLngLat(w.c);
+      }
+    });
+    window._kt3dIbx = { mode: md, dots: dots, n: markers.size, labels: [...want.keys()].filter(k => k[0] === 'L').length, ghosts: [...want.keys()].filter(k => k[0] === 'G').length };
+  }
+  const manualOpen = {};
+  window.kt3dRefreshBusOverlays = refreshBusOverlays;
+
+  const _apply = applyVehicleFilter;
+  applyVehicleFilter = function() { const r = _apply.apply(this, arguments); try { refreshBusOverlays(); } catch (e) { console.warn('ibx', e); } return r; };
+  map.on('moveend', () => { try { refreshBusOverlays(); } catch (_) {} });
+  map.on('zoomend', () => { try { refreshBusOverlays(); } catch (_) {} });
+  map.on('style.load', () => { setTimeout(() => { try { refreshBusOverlays(); } catch (_) {} }, 300); });
+  setInterval(() => { try { refreshBusOverlays(); } catch (_) {} }, 5000);
+
+  // label interactions: hover expands (mouse), first tap expands (touch), then opens the busz ablak
+  let lastPtr = 'mouse';
+  document.addEventListener('pointerdown', e => { lastPtr = e.pointerType || 'mouse'; }, true);
+  document.addEventListener('pointerover', e => {
+    if (e.pointerType && e.pointerType !== 'mouse') return;
+    const a = e.target.closest && e.target.closest('.k3ibx.mini');
+    if (a && a.dataset.plate) { expanded.add(a.dataset.plate); refreshBusOverlays(); }
+  }, true);
+  document.addEventListener('pointerout', e => {
+    if (e.pointerType && e.pointerType !== 'mouse') return;
+    const a = e.target.closest && e.target.closest('.k3ibx');
+    if (a && a.dataset.plate && expanded.has(a.dataset.plate) && !(e.relatedTarget && a.contains(e.relatedTarget))) { expanded.delete(a.dataset.plate); refreshBusOverlays(); }
+  }, true);
+
+  function featureForPlate(pn) {
+    return visibleLiveFeatures.find(f => f.properties.plateNorm === pn) || allLiveFeatures.find(f => f.properties.plateNorm === pn) || null;
+  }
+  function ghostFeature(pn) {
+    const o = LKP[pn]; if (!o) return null;
+    return { type: 'Feature', geometry: { type: 'Point', coordinates: [o.lon, o.lat] }, properties: {
+      key: 'OFF:' + pn, plate: pn, plateNorm: pn, route: o.ln || (o.trip ? '?' : 'ASP'), headsign: o.hs || '', tripId: '', vid: '',
+      offGhost: 1, lastT: o.t, isMine: state.myPlate === pn ? 1 : 0, lineColor: '#9aa4b2', color: '#9aa4b2', busColor: '#9aa4b2', cat: 'bkk_bus', forda: o.f || ''
+    } };
+  }
+  const _getSel = getSelectedBusFeature;
+  getSelectedBusFeature = function(key) {
+    if (key && String(key).indexOf('OFF:') === 0) {
+      const pn = String(key).slice(4);
+      if (selectedBusFeature && selectedBusFeature.properties.key === key) return selectedBusFeature;
+      return ghostFeature(pn);
+    }
+    return _getSel.apply(this, arguments);
+  };
+
+  document.addEventListener('click', e => {
+    const a = e.target.closest && e.target.closest('.k3ibx');
+    if (!a) return;
+    e.preventDefault(); e.stopPropagation();
+    const pn = a.dataset.plate;
+    if (a.classList.contains('dotonly')) { manualOpen[pn] = Date.now(); refreshBusOverlays(); return; }
+    if (a.classList.contains('mini') && lastPtr !== 'mouse') {
+      expanded.forEach(x => expanded.delete(x)); expanded.add(pn); refreshBusOverlays(); return;
+    }
+    let feat = a.dataset.ghost ? null : (featureForPlate(pn) || null);
+    if (!feat) feat = ghostFeature(pn);
+    if (feat) { rtHiddenByUser = false; renderBuszAblak(feat, true); }
+  }, true);
+
+  // ---- busz ablak: production actions ----
+  const box = document.getElementById('buszAblak');
+  let extra = null;
+  if (box) {
+    extra = document.createElement('div');
+    extra.id = 'baProd';
+    extra.innerHTML = '' +
+      '<div class="ba-acts">' +
+      '<button type="button" class="ba-act own" data-a="own">★ Saját</button>' +
+      '<button type="button" class="ba-act meet" data-a="meet">⇄ Találkozó</button>' +
+      '<button type="button" class="ba-act rte" data-a="route">〰 Menet</button>' +
+      '<button type="button" class="ba-act kov" data-a="kov">◎ követés</button>' +
+      '</div><div id="baDst" class="ba-dst"></div><div id="baTrip" class="ba-trip"></div><div id="baMsg" class="ba-msg" hidden></div>';
+    const foot = box.querySelector('.ba-foot');
+    box.insertBefore(extra, foot);
+    extra.addEventListener('click', onBaAction);
+  }
+  function baMsg(t) { const m = document.getElementById('baMsg'); if (!m) return; m.textContent = t; m.hidden = !t; clearTimeout(baMsg.t); baMsg.t = setTimeout(() => { m.hidden = true; }, 2600); }
+
+  function setOwn(pn) {
+    // production: map menu „★ Saját” is a toggle; stored as kt_myplate (plain plate string)
+    if (state.myPlate === pn) { lsDel('myplate'); state.myPlate = ''; baMsg('☆ Saját busz törölve: ' + pn); }
+    else {
+      lsSet('myplate', pn); state.myPlate = normPlate(pn);
+      if (meetPlate() === pn) lsDel('meet');
+      baMsg('★ Saját busz: ' + pn);
+    }
+    applyVehicleFilter();
+  }
+  function toggleMeet(pn) {
+    if (meetPlate() === pn) { lsDel('meet'); baMsg('Találkozó vége'); }
+    else if (pn === state.myPlate) { baMsg('Ez a Saját busz – válassz másikat'); return; }
+    else { lsSet('meet', pn); baMsg('⇄ Találkozó: ' + pn); }
+    refreshBusOverlays();
+  }
+  function toggleKov(pn) {
+    if (pn === state.myPlate) return;
+    const a = kovList().filter(x => x !== pn);
+    if (!kovList().includes(pn)) a.push(pn);
+    lsSet('kovet', JSON.stringify(a));
+    refreshBusOverlays();
+  }
+  function onBaAction(e) {
+    const b = e.target.closest('button'); if (!b || !selectedBusFeature) return;
+    const pn = selectedBusFeature.properties.plateNorm;
+    if (!pn) return;
+    const a = b.dataset.a;
+    if (a === 'own') setOwn(pn);
+    else if (a === 'meet') toggleMeet(pn);
+    else if (a === 'kov') toggleKov(pn);
+    else if (a === 'route') {
+      if (rtShownPlate === pn) { rtShownPlate = ''; rtHiddenByUser = true; clearSelectedTrip(); }
+      else { rtShownPlate = pn; rtHiddenByUser = false; syncSelectedTrip(selectedBusFeature); }
+    }
+    if (a) { e.preventDefault(); e.stopPropagation(); renderBuszAblak(selectedBusFeature, false); refreshBusOverlays(); }
+    const o = e.target.closest('.qdo');
+    if (o) { DSTSEL[pn] = o.dataset.k; renderDst(pn); }
+  }
+
+  // Menet: production draws the current trip only after „〰 Menet”
+  const _syncTrip = syncSelectedTrip;
+  syncSelectedTrip = function(feat) {
+    const pn = feat && feat.properties ? feat.properties.plateNorm : '';
+    if (!feat.properties.planned && rtShownPlate !== pn) {
+      if (selectedTrip) clearSelectedTrip();
+      return;
+    }
+    return _syncTrip.apply(this, arguments);
+  };
+
+  // destination list: CNG / telephely + waze · google
+  const DEPOTS128 = [['Hunyadi', 47.4306299, 19.0423898, 'Hunyadi telephely'], ['Etele', 47.464017, 19.0224192, 'Etele telephely'], ['Pevdi', 47.5969396, 18.9527357, 'Pevdi telephely'], ['Mogyoródi', 47.5069959, 19.112158, 'Mogyoródi telephely']];
+  const CNGS128 = [{ s: 'CNG Budafoki', lat: 47.4619134, lon: 19.0530582 }, { s: 'CNG Bécsi', lat: 47.5602093, lon: 19.0239660 }];
+  const DSTSEL = {};
+  function dstList128(pn, ll) {
+    const L0 = [];
+    if (/^AAGL/.test(pn)) CNGS128.forEach((c, i) => L0.push({ k: 'c' + i, t: 'cng', n: c.s.replace(/^CNG /, ''), lat: c.lat, lon: c.lon }));
+    DEPOTS128.forEach(d => L0.push({ k: 'd' + d[0], t: 'dep', n: d[0], lat: d[1], lon: d[2] }));
+    L0.forEach(x => { x.m = ll ? distM(ll[1], ll[0], x.lat, x.lon) : null; });
+    ['cng', 'dep'].forEach(t => { const g = L0.filter(x => x.t === t && x.m != null); if (g.length) { const mn = Math.min.apply(null, g.map(x => x.m)); g.forEach(x => { if (x.m === mn) x.near = 1; }); } });
+    return L0;
+  }
+  function kmTxt(m) { return m == null ? '' : (m < 1000 ? Math.round(m) + ' m' : (m / 1000).toFixed(1).replace('.', ',') + ' km'); }
+  function renderDst(pn) {
+    const el = document.getElementById('baDst'); if (!el || !selectedBusFeature) return;
+    const ll = selectedBusFeature.geometry.coordinates;
+    const L0 = dstList128(pn, ll);
+    const sel = L0.find(x => x.k === DSTSEL[pn]) || L0.find(x => x.t === 'cng' && x.near) || L0.find(x => x.t === 'dep' && x.near) || L0[0];
+    const by = (a, b) => (a.m == null ? 1e12 : a.m) - (b.m == null ? 1e12 : b.m);
+    const opt = x => '<button type="button" class="qdo' + (x.near ? ' near' : '') + (x === sel ? ' on' : '') + '" data-k="' + x.k + '"><span>' + (x.t === 'cng' ? 'CNG ' : '') + esc128(x.n) + '</span><span class="qkm">' + kmTxt(x.m) + '</span></button>';
+    const c = L0.filter(x => x.t === 'cng'), d = L0.filter(x => x.t === 'dep');
+    const wasOpen = !!(el.querySelector('details') && el.querySelector('details').open);
+    el.innerHTML = '<details class="qdd"' + (wasOpen ? ' open' : '') + '><summary><span>' + (c.length ? 'CNG / telephely' : 'Telephely') + ':</span> <b>' + (sel.t === 'cng' ? 'CNG ' + esc128(sel.n) : esc128(sel.n) + ' telephely') + '</b> <span class="qkm">' + kmTxt(sel.m) + '</span> ▾</summary>' +
+      '<div class="qdlst">' + (c.length ? '<div class="qdg">CNG-kutak</div>' + c.sort(by).map(opt).join('') : '') + '<div class="qdg">Telephelyek</div>' + d.sort(by).map(opt).join('') + '</div></details>' +
+      '<div class="qdnav"><a target="_blank" rel="noopener" href="https://waze.com/ul?ll=' + sel.lat + ',' + sel.lon + '&navigate=yes">waze</a> · <a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=' + sel.lat + ',' + sel.lon + '">google</a></div>';
+  }
+
+  function fmtClock(t) { return t ? fmtT128(t) : '–:–'; }
+  async function renderTripBlock(feat) {
+    const el = document.getElementById('baTrip'); if (!el) return;
+    const p = feat.properties;
+    if (p.planned) { el.innerHTML = ''; return; }
+    if (p.offGhost) {
+      el.innerHTML = '<div class="qtk">OFFLINE</div><div class="qtl">utoljára látva: ' + esc128(whenTxt(p.lastT)) + ' · ' + esc128(ageTxt(p.lastT)) + ' ezelőtt</div><div class="qtl">utolsó ismert hely · nincs friss jel – a hely elavult (KI)</div>';
+      return;
+    }
+    if (!p.tripId) { el.innerHTML = '<div class="qtk">MENET</div><div class="qtl">nincs bejelentkezett menet</div>'; return; }
+    const key = p.key + '|' + p.tripId;
+    if (el.dataset.k !== key) { el.dataset.k = key; el.innerHTML = '<div class="qtk">MENET</div><div class="qtl">betöltés…</div>'; }
+    try {
+      const j = await getSharedTripDetails(p.tripId, 15000);
+      if (!selectedBusFeature || selectedBusFeature.properties.key !== p.key || el.dataset.k !== key) return;
+      const entry = j && j.data && j.data.entry;
+      const stops = entry && Array.isArray(entry.stopTimes) ? entry.stopTimes : [];
+      const refs = (j && j.data && j.data.references) || {};
+      const sn = sid => (refs.stops && refs.stops[sid] && refs.stops[sid].name) || '';
+      if (!stops.length) { el.innerHTML = '<div class="qtk">MENET</div><div class="qtl">nincs bejelentkezett menet</div>'; return; }
+      const a = stops[0], z = stops[stops.length - 1];
+      const dep = a.departureTime || a.arrivalTime, pdep = a.predictedDepartureTime || a.predictedArrivalTime;
+      const arr = z.arrivalTime || z.departureTime, parr = z.predictedArrivalTime || z.predictedDepartureTime;
+      const dd = pdep && dep ? pdep - dep : null, ad = parr && arr ? parr - arr : null;
+      const dtxt = d => d == null ? '' : ' <span class="dn ' + ({ tG: 'dG', tB: 'dL', tR: 'dE' })[tdCls128(d)] + '">' + tdTxt128(d) + '</span>';
+      el.innerHTML = '<div class="qtk">MOST ' + esc128(p.route || '?') + (p.forda ? '<span class="qtm"> forda ' + esc128(p.forda) + '</span>' : '') + '</div>' +
+        '<div class="qtl">' + fmtClock(dep) + dtxt(dd) + ' <span>' + esc128(sn(a.stopId)) + '</span></div>' +
+        '<div class="qtl">→ ' + fmtClock(parr || arr) + dtxt(ad) + ' <span class="qvh">várható</span> <span>' + esc128(sn(z.stopId)) + '</span></div>' +
+        '<div class="qtl ba-stops-h">MEGÁLLÓK</div>' + stops.map(s => '<div class="qtl ba-st">' + fmtClock(s.predictedDepartureTime || s.departureTime || s.arrivalTime) + ' <span>' + esc128(sn(s.stopId)) + '</span></div>').join('');
+    } catch (_) {
+      if (el.dataset.k === key) el.innerHTML = '<div class="qtk">MENET</div><div class="qtl">hiba</div>';
+    }
+  }
+
+  const _render = renderBuszAblak;
+  renderBuszAblak = function(feat, trig) {
+    const r = _render.apply(this, arguments);
+    try {
+      if (!extra || !feat) return r;
+      const p = feat.properties;
+      const planned = !!p.planned;
+      extra.hidden = planned;
+      if (planned) return r;
+      const pn = p.plateNorm || '';
+      const own = extra.querySelector('[data-a=own]');
+      own.classList.toggle('on', !!pn && pn === state.myPlate);
+      own.textContent = pn && pn === state.myPlate ? '★ Saját ✓' : '★ Saját';
+      extra.querySelector('[data-a=meet]').classList.toggle('on', !!pn && pn === meetPlate());
+      extra.querySelector('[data-a=route]').classList.toggle('on', !!pn && pn === rtShownPlate);
+      const kb = extra.querySelector('[data-a=kov]');
+      kb.hidden = !!pn && pn === state.myPlate;
+      kb.classList.toggle('on', kovList().includes(pn));
+      const mEl = document.getElementById('baMine');
+      if (mEl) mEl.style.display = (pn && pn === state.myPlate) ? '' : 'none';
+      if (p.offGhost) {
+        document.getElementById('baRoute').textContent = p.route || 'OFF';
+        document.getElementById('baDest').textContent = 'OFFLINE · utolsó ismert hely';
+      }
+      renderTripBlock(feat);
+      renderDst(pn);
+    } catch (e) { console.warn('ba', e); }
+    return r;
+  };
+
+  // storage sync from production KT pages (same origin)
+  window.addEventListener('storage', ev => {
+    if (!ev) return;
+    if (ev.key === 'kt_myplate') { state.myPlate = readMyPlate(); }
+    if (['kt_ibx', 'kt_meet', 'kt_kovet', 'kt_kjtiles', 'kt_myplate', 'kt_tasks', 'kt_tkmsel'].includes(ev.key)) { ibxBtnUpd(); applyVehicleFilter(); }
+  });
+  setTimeout(() => { try { refreshBusOverlays(); } catch (_) {} }, 1500);
 })();
 
 })();
