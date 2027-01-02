@@ -1373,6 +1373,21 @@
   </div>
 </div>
 <script>
+(function () {
+  try {
+    var q = new URLSearchParams(location.search || '');
+    if (q.get('reset3d') !== '1') return;
+    var drop = [];
+    for (var i = 0; i < localStorage.length; i++) {
+      var k = localStorage.key(i);
+      if (!k || k === 'kt_myplate') continue;
+      if (k.indexOf('kt3d') >= 0 || k.indexOf('kt_v317_forda_log_') === 0 || k === 'kt_potlas' || k === 'kt_potlas_collapsed' || k === 'kt_potlas_pos' || k === 'kt_fdwpos' || k.indexOf('kt_day3_') === 0) drop.push(k);
+    }
+    drop.forEach(function (k) { try { localStorage.removeItem(k); } catch (_) {} });
+  } catch (_) {}
+})();
+</script>
+<script>
 (function() {
   const drawer = document.getElementById('layerDrawer');
   const button = document.getElementById('btnLayerDrawer');
@@ -5791,6 +5806,14 @@ map.on('click', function(e) {
     openMavStationWindow({ raw: p.raw || p.name || '', name: p.name || '', lat: coords[1], lon: coords[0], pu: lid.indexOf('mav-pu-') === 0 });
     return;
   }
+  if (lid === 'kt3d-volan-sign' && typeof openVolanStopWindow === 'function') {
+    openVolanStopWindow({ name: p.name || '', lat: +(p.stopLat != null ? p.stopLat : coords[1]), lon: +(p.stopLon != null ? p.stopLon : coords[0]), isPu: !!p.pu || !!p.volanTower || !!p.volanHub });
+    return;
+  }
+  if ((lid === 'volan-mh-hit' || lid === 'volan-pu-hit') && typeof openVolanStopWindow === 'function') {
+    openVolanStopWindow({ name: p.name || '', lat: coords[1], lon: coords[0], isPu: lid === 'volan-pu-hit' });
+    return;
+  }
   if ((lid.indexOf('volan-pu-') === 0 || lid.indexOf('volan-mh-') === 0) && typeof openVolanStopWindow === 'function') {
     openVolanStopWindow({ name: p.name || '', lat: coords[1], lon: coords[0], isPu: lid.indexOf('volan-pu-') === 0 });
     return;
@@ -6731,9 +6754,7 @@ function fmtCountdownSec(sec) {
   const d = Math.round(sec - Date.now() / 1000);
   if (d <= 30) return 'indul';
   const m = Math.floor(d / 60);
-  if (m < 60) return m + '′';
-  const h = Math.floor(m / 60), rm = m % 60;
-  return h + 'ó' + String(rm).padStart(2, '0');
+  return m + '′';
 }
 function natSortHu(a, b) {
   return String(a).localeCompare(String(b), 'hu', { numeric: true });
@@ -8426,7 +8447,7 @@ const ktSearchX = (function() {
 
   // ---- last known places (local, 7 days, max 2500 plates; own storage key, not the Saját busz key) ----
   let LKP = {};
-  try { LKP = JSON.parse(lsGet('kt3d_lkp') || '{}') || {}; } catch (_) { LKP = {}; }
+  try { LKP = JSON.parse(lsGet('kt3d_lkp') || '{}') || {}; if (!LKP || typeof LKP !== 'object' || Array.isArray(LKP)) LKP = {}; } catch (_) { LKP = {}; }
   let lkpDirty = false;
   function lkpSave() {
     if (!lkpDirty) return;
@@ -8885,8 +8906,14 @@ const ktSearchX = (function() {
     if (!p.tripId) { el.innerHTML = '<div class="qtk">MENET</div><div class="qtl">nincs bejelentkezett menet</div>'; return; }
     const key = p.key + '|' + p.tripId;
     if (el.dataset.k !== key) { el.dataset.k = key; el.innerHTML = '<div class="qtk">MENET</div><div class="qtl">betöltés…</div>'; }
+    const menetWatch = setTimeout(() => {
+      try {
+        if (el.dataset.k === key && /betöltés/.test(el.textContent || '')) el.innerHTML = '<div class="qtk">MENET</div><div class="qtl">a menet adatai nem érkeztek meg</div>';
+      } catch (_) {}
+    }, 9000);
     try {
       const j = await getSharedTripDetails(p.tripId, 15000);
+      clearTimeout(menetWatch);
       if (!selectedBusFeature || selectedBusFeature.properties.key !== p.key || el.dataset.k !== key) return;
       const entry = j && j.data && j.data.entry;
       const stops = entry && Array.isArray(entry.stopTimes) ? entry.stopTimes : [];
@@ -9662,7 +9689,12 @@ const ktSearchX = (function() {
   function potLoad() {
     try {
       const o = JSON.parse(lsGet(POT_KEY) || 'null');
-      if (o && typeof o === 'object' && Array.isArray(o.trips)) return o;
+      if (o && typeof o === 'object' && Array.isArray(o.trips)) {
+        o.trips = o.trips.filter(t => t && typeof t === 'object');
+        if (!o.trips.length) { try { lsDel(POT_KEY); } catch (_) {} return null; }
+        return o;
+      }
+      try { if (lsGet(POT_KEY)) lsDel(POT_KEY); } catch (_) {}
     } catch (_) {}
     return null;
   }
@@ -10993,6 +11025,227 @@ function kt3dHubOctagonParts(features, m, lon, lat, name, zoom) {
   pushTowerPart(features, octPoly(lon, lat, bodyR * 0.62, rot), Object.assign({ part: 'cap', h: panelTop + 0.85 * scale, b: panelTop + ringT * 0.4, color: '#1a5564' }, meta));
   kt3dStyleSign(features, kioskStart, m.key);
 }
+
+
+// ===== KT 3D v0.1.32.2: Volán 3D megállótábla · Volán végállomás-torony · nagyobb láthatatlan bökési felület =====
+(function kt3dV1322() {
+  const ORANGE_MH = '#ffb547';
+  const ORANGE_PU = '#ff5a00';
+  const PINK = '#ff5cb8';
+  const SRC = 'kt3d-volan-sign';
+  let mavPts = null;
+  function mavList() {
+    if (mavPts) return mavPts;
+    mavPts = [];
+    try {
+      (typeof MAVBUSZ_RAW !== 'undefined' ? MAVBUSZ_RAW : []).forEach(x => {
+        if (!x) return;
+        const lat = +x[1], lon = +x[2];
+        if (Number.isFinite(lat) && Number.isFinite(lon)) mavPts.push([lat, lon]);
+      });
+    } catch (_) {}
+    return mavPts;
+  }
+  function nearMav(lat, lon) {
+    const L = mavList();
+    for (let i = 0; i < L.length; i++) if (kt3dHubDist(lat, lon, L[i][0], L[i][1]) <= 28) return true;
+    return false;
+  }
+  function volanPoles() {
+    const out = [];
+    if (!volanData) return out;
+    (volanData.mh || []).forEach(f => out.push({ f, pu: false, name: String(f.properties.name || ''), lon: f.geometry.coordinates[0], lat: f.geometry.coordinates[1] }));
+    (volanData.pu || []).forEach(f => out.push({ f, pu: true, name: String(f.properties.name || ''), lon: f.geometry.coordinates[0], lat: f.geometry.coordinates[1] }));
+    return out;
+  }
+  let volanHubCache = null, volanHubSig = '';
+  function volanHubs() {
+    const poles = volanPoles().filter(p => p.pu);
+    const sig = poles.length + '|' + (volanData ? 1 : 0);
+    if (volanHubCache && sig === volanHubSig) return volanHubCache;
+    const by = new Map();
+    poles.forEach(p => {
+      const k = kt3dHubNameKey32(p.name);
+      if (!by.has(k)) by.set(k, []);
+      by.get(k).push(p);
+    });
+    const hubs = [];
+    by.forEach((L, name) => {
+      const par = L.map((_, i) => i);
+      const f = i => { while (par[i] !== i) { par[i] = par[par[i]]; i = par[i]; } return i; };
+      for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) if (kt3dHubDist(L[i].lat, L[i].lon, L[j].lat, L[j].lon) <= 300) par[f(i)] = f(j);
+      const C = new Map();
+      L.forEach((p, i) => { const r = f(i); if (!C.has(r)) C.set(r, []); C.get(r).push(p); });
+      C.forEach(v => {
+        if (v.length < 2) return;
+        const lat = v.reduce((a, p) => a + p.lat, 0) / v.length, lon = v.reduce((a, p) => a + p.lon, 0) / v.length;
+        const radius = Math.max(...v.map(p => kt3dHubDist(lat, lon, p.lat, p.lon)));
+        hubs.push({ name, lat, lon, radius, poles: v });
+      });
+    });
+    volanHubCache = hubs; volanHubSig = sig;
+    return hubs;
+  }
+  function inVolanHub(p) {
+    return volanHubs().some(h => h.poles.indexOf(p) >= 0 || (kt3dHubNameKey32(p.name) === h.name && kt3dHubDist(p.lat, p.lon, h.lat, h.lon) <= Math.max(40, h.radius + 5)));
+  }
+  function signParts(features, lon, lat, name, pu, shared, zoom) {
+    const scale = zoom < 16.8 ? 1.55 : (zoom < 17.6 ? 1.22 : 1);
+    const rot = -Math.PI / 8;
+    const frame = pu ? ORANGE_PU : ORANGE_MH;
+    const meta = { name, mode: 'volan', role: pu ? 'pu' : 'mh', stopLon: lon, stopLat: lat, pu: pu ? 1 : 0 };
+    const poleR = 0.28 * scale, bodyR = 2.35 * scale, poleTop = 6.3 * scale, panelTop = 10.5 * scale, ringT = 0.28 * scale;
+    pushTowerPart(features, octPoly(lon, lat, poleR, rot), Object.assign({ part: 'pole', h: poleTop, b: 0, color: '#0a3340' }, meta));
+    const topR = bodyR, panelH = panelTop - poleTop, tilt = 20 * Math.PI / 180;
+    const botR = Math.max(poleR * 1.6, topR - panelH * Math.tan(tilt));
+    const slices = zoom >= 17.6 ? 8 : (zoom >= 16.8 ? 6 : 5);
+    pushTowerPart(features, octAnnulus(lon, lat, botR + 0.22 * scale, Math.max(poleR, botR - 0.02 * scale), rot), Object.assign({ part: 'baseRing', h: poleTop + ringT, b: poleTop - ringT, color: frame }, meta));
+    const edgeR = 0.11 * scale, mLat = 111320, mLon = 111320 * Math.cos(lat * Math.PI / 180);
+    for (let s = 0; s < slices; s++) {
+      const um = (s + 0.5) / slices, r = botR + (topR - botR) * um;
+      const z0 = poleTop + panelH * (s / slices), z1 = poleTop + panelH * ((s + 1) / slices);
+      pushTowerPart(features, octPoly(lon, lat, r, rot), Object.assign({ part: 'panels', h: z1, b: z0, color: KT3D_SIGN_DISPLAY }, meta));
+      for (let k = 0; k < 8; k++) {
+        const a = rot + k * Math.PI / 4;
+        const pinkBand = shared && (s === Math.floor(slices / 2));
+        pushTowerPart(features, octPoly(lon + (r * Math.cos(a)) / mLon, lat + (r * Math.sin(a)) / mLat, edgeR, rot), Object.assign({ part: 'edge', h: z1, b: z0, color: pinkBand ? PINK : frame }, meta));
+      }
+    }
+    pushTowerPart(features, octAnnulus(lon, lat, bodyR + 0.28 * scale, bodyR - 0.04 * scale, rot), Object.assign({ part: 'capRing', h: panelTop + ringT, b: panelTop - ringT * 0.35, color: shared ? PINK : frame }, meta));
+    pushTowerPart(features, octPoly(lon, lat, bodyR * 0.62, rot), Object.assign({ part: 'cap', h: panelTop + 0.85 * scale, b: panelTop + ringT * 0.4, color: KT3D_SIGN_DISPLAY }, meta));
+  }
+  function towerParts(features, lon, lat, name, col) {
+    const nameMode = { name, mode: 'volan', stopLon: lon, stopLat: lat, pu: 1, volanTower: 1 };
+    const sides = 12;
+    pushTowerPart(features, discPoly(lon, lat, 4.3, sides), Object.assign({ part: 'plinth', h: 1.3, b: 0, color: col }, nameMode));
+    pushTowerPart(features, discPoly(lon, lat, 3.2, sides), Object.assign({ part: 'plinth2', h: 2.1, b: 1.3, color: shadeHex(col, 0.82) }, nameMode));
+    const body0 = 2.1, body1 = 23.5, bodyH = body1 - body0;
+    const bodyRadius = u => {
+      if (u < 0.34) return 1.05 + 0.35 * (u / 0.34);
+      if (u < 0.68) { const k = (u - 0.34) / 0.34, ss = k * k * (3 - 2 * k); return 1.40 + (3.55 - 1.40) * ss; }
+      const k = (u - 0.68) / 0.32, ss = k * k * (3 - 2 * k); return 3.55 + (0.72 - 3.55) * ss;
+    };
+    let widestZ = body0, widestR = 0;
+    for (let i = 0; i < 11; i++) {
+      const u0 = i / 11, u1 = (i + 1) / 11, r = bodyRadius((u0 + u1) / 2);
+      const z0 = body0 + bodyH * u0, z1 = body0 + bodyH * u1;
+      pushTowerPart(features, discPoly(lon, lat, r, sides), Object.assign({ part: 'body', h: z1, b: z0, color: (i % 2 === 0) ? shadeHex(col, 1.08) : shadeHex(col, 0.78) }, nameMode));
+      if (r > widestR) { widestR = r; widestZ = (z0 + z1) / 2; }
+    }
+    pushTowerPart(features, annulusPoly(lon, lat, widestR + 0.55, widestR - 0.05, sides), Object.assign({ part: 'ring', h: widestZ + 0.45, b: widestZ - 0.45, color: col }, nameMode));
+    pushTowerPart(features, discPoly(lon, lat, 0.28, 8), Object.assign({ part: 'mast', h: 44.5, b: body1, color: shadeHex(col, 1.15) }, nameMode));
+  }
+  function buildVolanSigns() {
+    const features = [];
+    if (!map || !volanData) return { type: 'FeatureCollection', features };
+    const zoom = map.getZoom();
+    const b = map.getBounds();
+    const west = b.getWest() - 0.02, east = b.getEast() + 0.02, south = b.getSouth() - 0.02, north = b.getNorth() + 0.02;
+    const hubs = volanHubs();
+    const hubPole = new Set();
+    hubs.forEach(h => h.poles.forEach(p => hubPole.add(p.lon + ',' + p.lat)));
+    volanPoles().forEach(p => {
+      if (p.lon < west || p.lon > east || p.lat < south || p.lat > north) return;
+      const shared = nearMav(p.lat, p.lon);
+      if (p.pu && !hubPole.has(p.lon + ',' + p.lat)) {
+        if (zoom >= VA_TOWER_MINZOOM && (p.pu ? state.showVpu : state.showVmh)) towerParts(features, p.lon, p.lat, p.name, ORANGE_PU);
+        return;
+      }
+      if (zoom < MH_KIOSK_MINZOOM) return;
+      if (p.pu ? !state.showVpu : !state.showVmh) return;
+      signParts(features, p.lon, p.lat, p.name, p.pu, shared, zoom);
+    });
+    if (zoom >= KT3D_HUB_TOWER_MINZOOM) {
+      const S = KT3D_HUB_TOWER_SCALE * Math.pow(2, Math.max(0, 15 - zoom));
+      hubs.forEach(h => {
+        if (!state.showVpu) return;
+        if (h.lon < west || h.lon > east || h.lat < south || h.lat > north) return;
+        const before = features.length;
+        towerParts(features, h.lon, h.lat, h.name, ORANGE_PU);
+        for (let i = before; i < features.length; i++) {
+          const pr = features[i].properties;
+          pr.h = pr.h * S; pr.b = pr.b * S; pr.hub = 1; pr.volanHub = 1;
+        }
+      });
+    }
+    return { type: 'FeatureCollection', features };
+  }
+
+  function refreshVolanHubAreas() {
+    const id = 'kt3d-volan-hub-area';
+    if (!map.getSource(id)) map.addSource(id, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    const before = map.getLayer('buildings-3d') ? 'buildings-3d' : undefined;
+    if (!map.getLayer(id + '-fill')) {
+      const layer = { id: id + '-fill', type: 'fill', source: id, minzoom: 14, paint: { 'fill-color': '#ff5a00', 'fill-opacity': 0.05 } };
+      if (before) map.addLayer(layer, before); else map.addLayer(layer);
+    }
+    if (!map.getLayer(id + '-line')) {
+      const layer = { id: id + '-line', type: 'line', source: id, minzoom: 14, layout: { 'line-join': 'round' }, paint: { 'line-color': '#ff5a00', 'line-width': 1, 'line-opacity': 0.45 } };
+      if (before) map.addLayer(layer, before); else map.addLayer(layer);
+    }
+    const features = [];
+    if (state.showVpu) volanHubs().forEach(h => {
+      const ring = kt3dHubAreaRing({ lat: h.lat, lon: h.lon, poles: h.poles.map(p => ({ lat: p.lat, lon: p.lon })) });
+      if (ring && ring.length) features.push({ type: 'Feature', geometry: { type: 'Polygon', coordinates: [ring] }, properties: {} });
+    });
+    map.getSource(id).setData({ type: 'FeatureCollection', features });
+  }
+  function refreshVolanSigns() {
+    if (!map || !map.isStyleLoaded && !map.getStyle()) return;
+    try {
+      if (!map.getSource(SRC)) map.addSource(SRC, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+      if (!map.getLayer(SRC)) {
+        map.addLayer({ id: SRC, type: 'fill-extrusion', source: SRC, minzoom: 10,
+          paint: { 'fill-extrusion-color': ['get', 'color'], 'fill-extrusion-height': ['get', 'h'], 'fill-extrusion-base': ['get', 'b'], 'fill-extrusion-opacity': 0.96, 'fill-extrusion-vertical-gradient': true } });
+      }
+      map.getSource(SRC).setData(buildVolanSigns());
+      refreshVolanHubAreas();
+      const hideMh = map.getZoom() >= MH_KIOSK_MINZOOM;
+      const hidePu = map.getZoom() >= VA_TOWER_MINZOOM;
+      if (map.getLayer('volan-mh-dot')) map.setPaintProperty('volan-mh-dot', 'circle-opacity', hideMh ? 0 : 1);
+      if (map.getLayer('volan-mh-dot')) map.setPaintProperty('volan-mh-dot', 'circle-stroke-opacity', hideMh ? 0 : 1);
+      if (map.getLayer('volan-pu-dot')) map.setPaintProperty('volan-pu-dot', 'circle-opacity', hidePu ? 0 : 1);
+      if (map.getLayer('volan-pu-dot')) map.setPaintProperty('volan-pu-dot', 'circle-stroke-opacity', hidePu ? 0 : 1);
+      if (map.getLayer('volan-pu-glow')) map.setPaintProperty('volan-pu-glow', 'circle-opacity', hidePu ? 0 : 0.2);
+    } catch (_) {}
+  }
+  function addHit(id, source, minzoom, filter) {
+    if (!map.getSource(source) || map.getLayer(id)) return;
+    const layer = { id, type: 'circle', source, minzoom,
+      paint: { 'circle-radius': 23, 'circle-color': '#000000', 'circle-opacity': 0, 'circle-stroke-opacity': 0, 'circle-pitch-alignment': 'viewport' } };
+    if (filter) layer.filter = filter;
+    map.addLayer(layer);
+    if (CLICK_LAYERS.indexOf(id) < 0) CLICK_LAYERS.push(id);
+  }
+  function ensureHits() {
+    try {
+      addHit('volan-mh-hit', 'volan-mh', 13);
+      addHit('volan-pu-hit', 'volan-pu', 8);
+      addHit('mavbusz-hit', 'mavbusz-stops', 11);
+      BKK_MODES.forEach(m => {
+        addHit('bkk-' + m.key + '-mh-hit', 'bkk-' + m.key, m.mhMinZ || 12, ['==', ['get', 'va'], 0]);
+        addHit('bkk-' + m.key + '-va-hit', 'bkk-' + m.key, 12, ['==', ['get', 'va'], 1]);
+      });
+    } catch (_) {}
+  }
+  if (CLICK_LAYERS.indexOf(SRC) < 0) CLICK_LAYERS.push(SRC);
+  map.on('moveend', () => { ensureHits(); refreshVolanSigns(); });
+  map.on('zoomend', () => { ensureHits(); refreshVolanSigns(); });
+  map.on('idle', () => { ensureHits(); });
+  setTimeout(() => { ensureHits(); refreshVolanSigns(); }, 1200);
+  setInterval(() => { if (volanData) refreshVolanSigns(); }, 4000);
+
+  map.on('click', e => {
+    if (!layersReady) return;
+    const hits = map.queryRenderedFeatures(e.point, { layers: [SRC].filter(id => map.getLayer(id)) });
+    if (!hits.length) return;
+    const p = hits[0].properties || {};
+    if (p.volanHub) {
+      const h = volanHubs().find(x => x.name === p.name && Math.abs(x.lon - +p.stopLon) < 1e-6);
+      if (h) { openVolanStopWindow({ name: h.poles[0].name, lat: h.lat, lon: h.lon, isPu: true }); return; }
+    }
+  });
+})();
 
 })();
 </script>
