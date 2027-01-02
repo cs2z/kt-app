@@ -1374,13 +1374,232 @@
 </div>
 <script>
 (function () {
+  var KEY = 'kt3d_diag';
+  var MAX = 200;
+  var state = { v: 1, clean: true, suspected: false, entries: [] };
+  function ver() {
+    try {
+      var m = document.querySelector('meta[name="kt-version"]');
+      if (m && m.content) return m.content;
+      var b = document.getElementById('verBadge');
+      return b ? (b.textContent || '').trim() : '';
+    } catch (e) { return ''; }
+  }
+  function load() {
+    try {
+      var raw = localStorage.getItem(KEY);
+      if (!raw) return null;
+      var o = JSON.parse(raw);
+      if (!o || !Array.isArray(o.entries)) return null;
+      return o;
+    } catch (e) { return null; }
+  }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+  }
+  function tiles() {
+    try {
+      var d = document.getElementById('ktFdwDock');
+      if (!d) return [];
+      return Array.prototype.map.call(d.children, function (e) {
+        return String(e.id || e.getAttribute('data-k32') || e.className || '').slice(0, 60);
+      }).slice(0, 12);
+    } catch (e) { return []; }
+  }
+  function menetPot() {
+    var o = {};
+    try {
+      var pot = localStorage.getItem('kt_potlas');
+      o.pot = pot ? ('len:' + pot.length) : '';
+      if (pot) {
+        try { var pj = JSON.parse(pot); o.potMode = pj && pj.mode || ''; o.potLn = pj && pj.ln || ''; } catch (e) {}
+      }
+    } catch (e) {}
+    try { o.menetTile = !!document.getElementById('ktMenetTile'); } catch (e) {}
+    try {
+      var ba = document.getElementById('buszAblak');
+      o.busOpen = !!(ba && ba.classList.contains('open'));
+    } catch (e) {}
+    return o;
+  }
+  function storeKeys() {
+    var out = [];
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (!k || k === 'kt_myplate' || k === KEY) continue;
+        var v = localStorage.getItem(k) || '';
+        out.push(k + ':' + v.length);
+      }
+    } catch (e) {}
+    return out.slice(0, 40);
+  }
+  function view() {
+    var o = {};
+    try {
+      var m = window.__kt3d && window.__kt3d.map;
+      if (m) {
+        o.z = Math.round(m.getZoom() * 10) / 10;
+        o.pitch = Math.round(m.getPitch());
+        o.bearing = Math.round(m.getBearing());
+        var b = m.getLayer('buildings-3d');
+        o.bldg = b ? (m.getLayoutProperty('buildings-3d', 'visibility') || 'visible') : 'none';
+      }
+    } catch (e) {}
+    return o;
+  }
+  function log(ev, extra) {
+    try {
+      var row = { t: new Date().toISOString(), ver: ver(), ev: String(ev || '') };
+      var vw = view();
+      row.z = vw.z; row.pitch = vw.pitch; row.bearing = vw.bearing; row.bldg = vw.bldg;
+      row.tiles = tiles();
+      var mp = menetPot();
+      row.busOpen = mp.busOpen; row.menetTile = mp.menetTile; row.pot = mp.pot; row.potMode = mp.potMode; row.potLn = mp.potLn;
+      if (extra) {
+        Object.keys(extra).forEach(function (k) {
+          if (k === 'kt_myplate' || /token|secret|password/i.test(k)) return;
+          row[k] = extra[k];
+        });
+      }
+      if (ev === 'boot' || ev === 'heartbeat') row.store = storeKeys();
+      state.entries.push(row);
+      if (state.entries.length > MAX) state.entries = state.entries.slice(-MAX);
+      state.clean = false;
+      save();
+    } catch (e) {}
+  }
+  window.kt3dDiag = log;
+  var prev = load();
+  if (prev && prev.clean === false) {
+    var last = prev.entries.length ? prev.entries[prev.entries.length - 1] : null;
+    var suspected = !!(last && last.ev !== 'heartbeat' && last.ev !== 'unload');
+    prev.suspected = suspected;
+    try { localStorage.setItem(KEY, JSON.stringify(prev)); } catch (e) {}
+    state.entries = prev.entries.slice(-MAX);
+    state.suspected = suspected;
+    log('boot', { prevUnclean: true, suspectedFreeze: suspected, prevLast: last ? last.ev : '' });
+  } else {
+    if (prev && prev.entries) state.entries = prev.entries.slice(-MAX);
+    log('boot', { prevUnclean: false, suspectedFreeze: false });
+  }
+  window.addEventListener('error', function (e) {
+    log('js-error', { msg: String(e && e.message || '').slice(0, 180) });
+  });
+  window.addEventListener('unhandledrejection', function (e) {
+    var msg = '';
+    try { msg = String(e && e.reason && (e.reason.message || e.reason) || '').slice(0, 180); } catch (x) {}
+    log('unhandledrejection', { msg: msg });
+  });
+  function markClean() {
+    try { log('unload'); state.clean = true; save(); } catch (e) {}
+  }
+  window.addEventListener('pagehide', markClean);
+  window.addEventListener('beforeunload', markClean);
+  setInterval(function () { log('heartbeat'); }, 2000);
+
+  function hookClose() {
+    try {
+      var bc = document.getElementById('baClose');
+      if (bc && !bc._diag) {
+        bc._diag = 1;
+        bc.addEventListener('click', function () { log('x-click', { win: 'buszAblak' }); }, true);
+      }
+      document.addEventListener('click', function (e) {
+        var b = e.target && e.target.closest && e.target.closest('.js-cls, .kt32x, .menet-x, .pot-end');
+        if (!b) return;
+        if (b.id === 'baClose') return;
+        var w = b.closest('.kt-fw, #buszAblak, #ktPotlasWin, #ktMenetTile, .kt32tile');
+        var id = w ? (w.dataset && w.dataset.winId || w.id || w.className) : (b.className || '');
+        log('x-click', { win: String(id).slice(0, 80) });
+      }, true);
+    } catch (e) {}
+    try {
+      var ba = document.getElementById('buszAblak');
+      if (ba) {
+        var was = ba.classList.contains('open');
+        new MutationObserver(function () {
+          var now = ba.classList.contains('open');
+          if (now !== was) { log(now ? 'window-open' : 'window-close', { win: 'buszAblak' }); was = now; }
+        }).observe(ba, { attributes: true, attributeFilter: ['class'] });
+      }
+      var dock = document.getElementById('ktWinDock');
+      if (dock) {
+        new MutationObserver(function (muts) {
+          muts.forEach(function (m) {
+            Array.prototype.forEach.call(m.addedNodes || [], function (n) {
+              if (n.nodeType === 1 && n.classList && n.classList.contains('kt-fw')) log('window-open', { win: String(n.dataset.winId || n.className).slice(0, 80) });
+            });
+            Array.prototype.forEach.call(m.removedNodes || [], function (n) {
+              if (n.nodeType === 1 && n.classList && n.classList.contains('kt-fw')) log('window-close', { win: String(n.dataset.winId || n.className).slice(0, 80) });
+            });
+          });
+        }).observe(dock, { childList: true });
+      }
+    } catch (e) {}
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', hookClose);
+  else hookClose();
+
+  function showDiag() {
+    var data = load() || state;
+    var text = JSON.stringify(data, null, 2);
+    var box = document.createElement('div');
+    box.id = 'kt3dDiagView';
+    box.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#071018;color:#e8f1f8;display:flex;flex-direction:column;padding:10px;font:12px/1.35 ui-monospace,Menlo,Consolas,monospace';
+    var bar = document.createElement('div');
+    bar.style.cssText = 'display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap';
+    function btn(label) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = label;
+      b.style.cssText = 'min-height:40px;padding:6px 12px;border:1px solid #5ce1ff;background:#0c1a24;color:#e8f1f8;font:700 14px sans-serif';
+      return b;
+    }
+    var copy = btn('Másolás');
+    var share = btn('Megosztás');
+    var close = btn('Bezárás');
+    var note = document.createElement('div');
+    note.style.cssText = 'align-self:center;color:#9fd7ea';
+    note.textContent = data.suspected ? 'Előző munkamenet: feltételezett lefagyás' : 'Diagnosztikai napló';
+    bar.appendChild(copy); bar.appendChild(share); bar.appendChild(close); bar.appendChild(note);
+    var ta = document.createElement('textarea');
+    ta.readOnly = true;
+    ta.value = text;
+    ta.style.cssText = 'flex:1;width:100%;background:#02070c;color:#d7e6ef;border:1px solid #234;padding:8px';
+    box.appendChild(bar); box.appendChild(ta);
+    document.body.appendChild(box);
+    copy.onclick = function () {
+      var done = function () { note.textContent = 'Másolva'; };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done).catch(function () { ta.select(); try { document.execCommand('copy'); done(); } catch (e) {} });
+      else { ta.select(); try { document.execCommand('copy'); done(); } catch (e) {} }
+    };
+    share.onclick = function () {
+      if (navigator.share) navigator.share({ title: 'KT 3D diagnosztika', text: text }).catch(function () {});
+      else { copy.onclick(); note.textContent = 'Megosztás nem elérhető, másolás'; }
+    };
+    close.onclick = function () { box.remove(); };
+  }
+  function maybeShow() {
+    try {
+      var q = new URLSearchParams(location.search || '');
+      if (q.get('diag') === '1') showDiag();
+    } catch (e) {}
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', maybeShow);
+  else maybeShow();
+})();
+</script>
+
+<script>
+(function () {
   try {
     var q = new URLSearchParams(location.search || '');
     if (q.get('reset3d') !== '1') return;
     var drop = [];
     for (var i = 0; i < localStorage.length; i++) {
       var k = localStorage.key(i);
-      if (!k || k === 'kt_myplate') continue;
+      if (!k || k === 'kt_myplate' || k === 'kt3d_diag') continue;
       if (k.indexOf('kt3d') >= 0 || k.indexOf('kt_v317_forda_log_') === 0 || k === 'kt_potlas' || k === 'kt_potlas_collapsed' || k === 'kt_potlas_pos' || k === 'kt_fdwpos' || k.indexOf('kt_day3_') === 0) drop.push(k);
     }
     drop.forEach(function (k) { try { localStorage.removeItem(k); } catch (_) {} });
@@ -5201,6 +5420,7 @@ function renderBuszAblak(feat, triggerDelayFetch) {
 }
 
 function closeBuszAblak() {
+  if (window.kt3dDiag) window.kt3dDiag('close-start', { win: 'buszAblak' });
   const hadExtra = selectedVehicleNeedsMapMarker();
   if (!(typeof window.ktMenetKeep === 'function' && window.ktMenetKeep())) clearSelectedTrip();
   selectedBusFeature = null;
@@ -5208,8 +5428,10 @@ function closeBuszAblak() {
   if (hadExtra) updateLiveVehicleMap();
   state.followVehKey = null;
   const box = document.getElementById('buszAblak');
+  if (window.kt3dDiag) window.kt3dDiag('close-before-hide', { win: 'buszAblak' });
   if (box) box.classList.remove('open');
   if (typeof window.ktMenetTile === 'function') window.ktMenetTile();
+  if (window.kt3dDiag) window.kt3dDiag('close-end', { win: 'buszAblak' });
 }
 
 document.getElementById('baClose').addEventListener('click', closeBuszAblak);
@@ -6730,11 +6952,13 @@ const ktWin = (function() {
   }
 
   function close(id) {
+    if (window.kt3dDiag) window.kt3dDiag('close-start', { win: String(id).slice(0, 80) });
     const rec = wins.get(id);
     if (!rec) return;
     wins.delete(id);
     if (rec.onClose) { try { rec.onClose(); } catch (_) {} }
     rec.el.remove();
+    if (window.kt3dDiag) window.kt3dDiag('close-end', { win: String(id).slice(0, 80) });
   }
 
   return { open, close, focus, bindHead, has: id => wins.has(id), get: id => wins.get(id) };
@@ -10488,11 +10712,11 @@ const ktSearchX = (function() {
   function restore(key) {
     const rec = T.get(key); if (!rec) return;
     removeTile(key);
-    rec.el.classList.remove('kt32hid');
+    if (rec.el.classList.contains('kt32hid')) rec.el.classList.remove('kt32hid');
     try { rec.restore(); } catch (_) {}
     if (key === 'bus' && typeof window.ktMenetTile === 'function') window.ktMenetTile();
   }
-  function forget(key) { const rec = T.get(key); if (!rec) return; removeTile(key); rec.el.classList.remove('kt32hid'); T.delete(key); }
+  function forget(key) { const rec = T.get(key); if (!rec) return; removeTile(key); if (rec.el.classList.contains('kt32hid')) rec.el.classList.remove('kt32hid'); T.delete(key); }
   window.kt32BusCollapsed = () => { const r = T.get('bus'); return !!(r && r.tile); };
 
   // Menet tile: hidden while the busz ablak is collapsed to its own tile
@@ -10552,11 +10776,11 @@ const ktSearchX = (function() {
     T.set('bus', { key: 'bus', el: ba, tile: null,
       label: () => { const r = (document.getElementById('baRoute') || {}).textContent || ''; const p = (document.getElementById('baPlate') || {}).textContent || ''; return '🚌 ' + (r.trim() || '?') + (p.trim() ? ' · ' + p.trim() : ''); },
       restore: () => { ba.classList.add('open'); },
-      close: () => { ba.classList.remove('kt32hid'); closeBuszAblak(); } });
+      close: () => { if (ba.classList.contains('kt32hid')) ba.classList.remove('kt32hid'); closeBuszAblak(); } });
     bindHeadTap(ba.querySelector('.ba-head'), 'bus');
     new MutationObserver(() => {
       const r = T.get('bus');
-      if (!ba.classList.contains('open')) { if (r.tile) removeTile('bus'); ba.classList.remove('kt32hid'); }
+      if (!ba.classList.contains('open')) { if (r.tile) removeTile('bus'); if (ba.classList.contains('kt32hid')) ba.classList.remove('kt32hid'); }
       else if (r.tile) syncTile(r);
     }).observe(ba, { attributes: true, attributeFilter: ['class'], childList: true, subtree: true });
   }
