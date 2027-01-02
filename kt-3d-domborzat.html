@@ -2,11 +2,11 @@
 <html lang="hu">
 <head>
 <meta charset="utf-8">
-<meta name="kt-version" content="KT 3D v0.1.32.5">
+<meta name="kt-version" content="KT 3D v0.1.32.6">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#050b18">
-<title>KT 3D v0.1.32.5</title>
+<title>KT 3D v0.1.32.6</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="https://185-208-226-186.sslip.io/maps/lib/maplibre-gl.css">
 <style>
@@ -1277,7 +1277,7 @@
 
 <div id="hudTopLeft">
   <div id="hudHeader">
-    <div id="verBadge"><span class="ver-dot"></span><span>v0.1.32.5</span></div>
+    <div id="verBadge"><span class="ver-dot"></span><span>v0.1.32.6</span></div>
     <button id="btnLayerDrawer" type="button" aria-controls="layerDrawer" aria-expanded="true" aria-label="Rétegek és járműszűrők" title="Rétegek és járműszűrők megnyitása / bezárása">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
         <path d="m12 2 10 5-10 5L2 7l10-5Z"/>
@@ -1474,6 +1474,14 @@
   if (prev && prev.clean === false) {
     var last = prev.entries.length ? prev.entries[prev.entries.length - 1] : null;
     var suspected = !!(last && last.ev !== 'heartbeat' && last.ev !== 'unload');
+    if (last && last.ev === 'heartbeat') {
+      var bootT = 0;
+      for (var bi = prev.entries.length - 1; bi >= 0; bi--) {
+        if (prev.entries[bi].ev === 'boot') { bootT = Date.parse(prev.entries[bi].t) || 0; break; }
+      }
+      var lastT = Date.parse(last.t) || 0;
+      if (bootT && lastT >= bootT && (lastT - bootT) < 10000) suspected = true;
+    }
     prev.suspected = suspected;
     try { localStorage.setItem(KEY, JSON.stringify(prev)); } catch (e) {}
     state.entries = prev.entries.slice(-MAX);
@@ -6667,7 +6675,7 @@ var stopLineBadges = (function() {
 // Diagnostics & test hooks
 
 window.__kt3d = {
-  version: 'KT 3D v0.1.32.5',
+  version: 'KT 3D v0.1.32.6',
   map: map,
   state: state,
   get profile() { return state.activeProfile; },
@@ -11564,9 +11572,12 @@ function kt325LinesOf(geom) {
   return [];
 }
 
+let kt325RoadCache = null;
+let kt325RoadCacheN = -1;
 function kt325CollectRoads() {
   let feats = [];
   try { feats = map.querySourceFeatures('omt', { sourceLayer: 'transportation' }) || []; } catch (_) { feats = []; }
+  if (kt325RoadCache && feats.length === kt325RoadCacheN) return kt325RoadCache;
   const roads = [];
   feats.forEach(f => {
     const cls = f.properties && f.properties.class;
@@ -11574,12 +11585,43 @@ function kt325CollectRoads() {
     if (!buf) return;
     kt325LinesOf(f.geometry).forEach(line => roads.push({ line, buf }));
   });
+  const cell = 0.00045;
+  const idx = new Map();
+  roads.forEach(r => {
+    const line = r.line;
+    for (let i = 1; i < line.length; i++) {
+      const ax = line[i - 1][0], ay = line[i - 1][1], bx = line[i][0], by = line[i][1];
+      const pad = (r.buf + 2) / 75000;
+      const x0 = Math.floor((Math.min(ax, bx) - pad) / cell), x1 = Math.floor((Math.max(ax, bx) + pad) / cell);
+      const y0 = Math.floor((Math.min(ay, by) - pad) / cell), y1 = Math.floor((Math.max(ay, by) + pad) / cell);
+      if ((x1 - x0) > 40 || (y1 - y0) > 40) continue;
+      for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) {
+        const k = x + ',' + y;
+        if (!idx.has(k)) idx.set(k, []);
+        idx.get(k).push({ ax, ay, bx, by, buf: r.buf });
+      }
+    }
+  });
+  roads.idx = idx;
+  roads.cell = cell;
+  kt325RoadCache = roads;
+  kt325RoadCacheN = feats.length;
   return roads;
 }
 
 function kt325OnRoad(lon, lat, roads) {
   const m = kt325M(lat);
   const px = lon * m.mLon, py = lat * m.mLat;
+  if (roads && roads.idx) {
+    const arr = roads.idx.get(Math.floor(lon / roads.cell) + ',' + Math.floor(lat / roads.cell));
+    if (!arr) return false;
+    for (const seg of arr) {
+      const ax = seg.ax * m.mLon, ay = seg.ay * m.mLat;
+      const bx = seg.bx * m.mLon, by = seg.by * m.mLat;
+      if (kt325DistPointSeg(px, py, ax, ay, bx, by) < seg.buf) return true;
+    }
+    return false;
+  }
   for (const r of roads) {
     const line = r.line;
     for (let i = 1; i < line.length; i++) {
@@ -11599,22 +11641,26 @@ function kt325InBuildingAny(lon, lat) {
 
 function kt325HubSpot(h, ring) {
   if (!map || !h || !ring || ring.length < 4) return { lon: h.lon, lat: h.lat };
+  const key = (h.name || '') + '|' + (+h.lon).toFixed(5) + ',' + (+h.lat).toFixed(5);
+  const cached = kt325HubSpotCache.get(key);
+  if (cached && cached.done) return cached.pt;
+  if (map.getZoom() < 14) return { lon: h.lon, lat: h.lat };
   try { kt325CollectParts(); } catch (_) {}
   const roads = kt325CollectRoads();
-  const key = (h.name || '') + '|' + (+h.lon).toFixed(5) + ',' + (+h.lat).toFixed(5);
-  const sig = key + '|' + roads.length + '|' + (kt325Parts ? kt325Parts.length : 0);
-  const cached = kt325HubSpotCache.get(key);
-  if (cached && cached.sig === sig) return cached.pt;
   const centroidFree = roads.length > 0 && !kt325OnRoad(h.lon, h.lat, roads) && !kt325InBuildingAny(h.lon, h.lat) && kt325PointInRing(h.lon, h.lat, ring);
   if (centroidFree || !roads.length) {
     const pt = { lon: h.lon, lat: h.lat };
-    if (roads.length) kt325HubSpotCache.set(key, { sig, pt });
+    if (roads.length) kt325HubSpotCache.set(key, { done: true, pt });
     return pt;
   }
   let minx = 180, miny = 90, maxx = -180, maxy = -90;
   ring.forEach(p => { if (p[0] < minx) minx = p[0]; if (p[0] > maxx) maxx = p[0]; if (p[1] < miny) miny = p[1]; if (p[1] > maxy) maxy = p[1]; });
   const m = kt325M(h.lat);
-  const dLon = 4 / m.mLon, dLat = 4 / m.mLat;
+  let step = 4;
+  const spanX = Math.max(1, (maxx - minx) * m.mLon), spanY = Math.max(1, (maxy - miny) * m.mLat);
+  const est = (spanX / step) * (spanY / step);
+  if (est > 1600) step = 4 * Math.sqrt(est / 1600);
+  const dLon = step / m.mLon, dLat = step / m.mLat;
   let best = null, bd = Infinity;
   for (let lon = minx; lon <= maxx; lon += dLon) {
     for (let lat = miny; lat <= maxy; lat += dLat) {
@@ -11626,7 +11672,7 @@ function kt325HubSpot(h, ring) {
     }
   }
   const pt = best || { lon: h.lon, lat: h.lat };
-  kt325HubSpotCache.set(key, { sig: sig, pt: pt });
+  kt325HubSpotCache.set(key, { done: !!roads.length, pt: pt });
   return pt;
 }
 
